@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Search the text of every chapter from the Write sidebar, and jump straight to each match.
+
 ## [0.31.1] - 2026-11-25
 
 ### Changed

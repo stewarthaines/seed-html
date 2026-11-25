@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { diffLines } from 'diff';
   import { randomUUID } from './lib/utils/uuid.js';
   import { workspaceOpfsPath } from './lib/plugins/contract.js';
@@ -115,6 +115,8 @@
   import { showToast } from './lib/stores/toast.svelte.js';
   import ReaderOverlay from './lib/components/reader/ReaderOverlay.svelte';
   import { writePublishSidecar } from './lib/services/publish/publish-sidecar.js';
+  import { chapterSearch, chapterSourcePath } from './lib/search/chapter-search-store.svelte.js';
+  import type { PendingEditorSelection } from './lib/search/chapter-search-store.svelte.js';
 
   // Extension manager instance
   let extensionManager = $state<ExtensionManager>();
@@ -781,6 +783,25 @@
   // A #fragment travelling with a chapter switch (preview link or history
   // Back/Forward), consumed by the preview once that chapter renders.
   let pendingPreviewFragment = $state<{ chapterId: string; fragment: string } | null>(null);
+
+  // A search hit travelling with a chapter switch, consumed by the editor once
+  // that chapter's text is loaded (process/CHAPTER_SEARCH.md). A fresh object
+  // per hit, so opening the same hit twice selects it twice.
+  let pendingEditorSelection = $state<PendingEditorSelection | null>(null);
+
+  // Chapter search follows the open book and its spine; every spine item is
+  // searched, and one without a plain-text source simply has no text.
+  $effect(() => {
+    const workspaceId = currentWorkspaceState?.id ?? null;
+    const ids = (currentWorkspaceState?.opf?.spine ?? []).map(item => item.idref);
+    untrack(() =>
+      chapterSearch.attach(workspaceId, ids, async (wsId, chapterId) => {
+        const path = chapterSourcePath(chapterId);
+        if (!(await fileStorage.fileExists(wsId, path))) return null;
+        return fileStorage.readTextFile(wsId, path);
+      })
+    );
+  });
 
   // Suppresses the view-history effect for the view change that history
   // itself caused (Back/Forward restoring a view must not push a new entry).
@@ -2291,9 +2312,11 @@
         itemId: string;
         fragment?: string;
         fromHistory?: boolean;
+        selection?: { start: number; end: number; query: string };
       }>;
-      const { itemId, fragment, fromHistory } = customEvent.detail;
+      const { itemId, fragment, fromHistory, selection } = customEvent.detail;
       pendingPreviewFragment = fragment ? { chapterId: itemId, fragment } : null;
+      pendingEditorSelection = selection ? { chapterId: itemId, ...selection } : null;
       // Record BEFORE selecting: the baseline entry needs the chapter being left.
       recordChapterInHistory(itemId, fragment, fromHistory ?? false);
       appState.selectChapter(itemId);
@@ -2357,6 +2380,18 @@
       void regenerateAllChapters(detail.workspaceId);
     }
 
+    // Chapter search re-reads chapters whose source changed on disk.
+    const handleSourceFilesChanged = (event: Event) => {
+      const paths = (event as CustomEvent<{ paths?: string[] }>).detail?.paths ?? [];
+      chapterSearch.invalidate(undefined, paths);
+    };
+    const handleSourceTextSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{ workspaceId: string; path: string }>).detail;
+      if (detail) chapterSearch.invalidate(detail.workspaceId, [detail.path]);
+    };
+    window.addEventListener('seed:source-files-changed', handleSourceFilesChanged);
+    window.addEventListener('seed:source-text-saved', handleSourceTextSaved);
+
     window.addEventListener('select-spine-item', handleSelectSpineItem);
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('seed:swap-recovered', handleSwapRecovered);
@@ -2365,6 +2400,8 @@
 
     return () => {
       window.removeEventListener('select-spine-item', handleSelectSpineItem);
+      window.removeEventListener('seed:source-files-changed', handleSourceFilesChanged);
+      window.removeEventListener('seed:source-text-saved', handleSourceTextSaved);
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('seed:swap-recovered', handleSwapRecovered);
       window.removeEventListener('hashchange', handleHashChange);
@@ -2446,6 +2483,7 @@
       <WriteSidebar
         {isExpanded}
         readOnly={structureLocked}
+        canSearch={!isReadOnly}
         label={spineLabel}
         count={chapterCount}
         onToggle={() => layoutStore.toggleSidebar()}
@@ -2625,6 +2663,8 @@
             onWorkspaceUpdate={updatedWorkspace => {
               if (appState) appState.workspace = updatedWorkspace;
             }}
+            {pendingEditorSelection}
+            onEditorSelectionConsumed={() => (pendingEditorSelection = null)}
           />
         {:else}
           <div class="view-loading">{$t('Loading project…')}</div>

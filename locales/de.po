@@ -63,6 +63,10 @@ msgstr "{count} Dateien können nicht verschoben werden"
 msgid "{count} maps in the book"
 msgstr ""
 
+#: src/lib/components/search/ChapterSearchResults.svelte
+msgid "{count} matches"
+msgstr ""
+
 #: src/lib/components/manifest/MoveReviewDialog.svelte
 msgid "{count} references updated"
 msgstr "{count} Verweise aktualisiert"
@@ -278,6 +282,10 @@ msgstr "vor 1 Tag"
 
 #: src/lib/components/spine/EditorPane.svelte
 msgid "1 file added to the manifest"
+msgstr ""
+
+#: src/lib/components/search/ChapterSearchResults.svelte
+msgid "1 match"
 msgstr ""
 
 #: src/lib/components/SpineItem.svelte
@@ -1002,6 +1010,7 @@ msgstr ""
 msgid "Clear filter"
 msgstr "Filter löschen"
 
+#: src/lib/components/shell/WriteSidebar.svelte
 #: src/lib/components/workspace/WorkspaceList.svelte
 msgid "Clear search"
 msgstr "Suche löschen"
@@ -3579,6 +3588,10 @@ msgstr "Keine Manifest-Elemente gefunden"
 msgid "No matches found."
 msgstr ""
 
+#: src/lib/components/search/ChapterSearchResults.svelte
+msgid "No matches."
+msgstr ""
+
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
 msgid "No matching file in the folder"
 msgstr "Keine passende Datei im Ordner"
@@ -4750,6 +4763,7 @@ msgid "search"
 msgstr ""
 
 #: plugins/place-maps/src/App.svelte
+#: src/lib/components/shell/WriteSidebar.svelte
 msgid "Search"
 msgstr ""
 
@@ -4764,6 +4778,10 @@ msgstr "Projekte durchsuchen"
 #: src/lib/components/workspace/WorkspaceList.svelte
 msgid "Search projects…"
 msgstr "Projekte durchsuchen…"
+
+#: src/lib/components/search/ChapterSearchResults.svelte
+msgid "Search results"
+msgstr ""
 
 #: plugins/place-maps/src/App.svelte
 msgid "Searching…"
@@ -4934,6 +4952,10 @@ msgstr "Ihre Änderungen gegenüber der gespeicherten Version anzeigen"
 #: src/lib/components/workspace/WorkspaceList.svelte
 msgid "Showing {filtered} of {total} workspaces"
 msgstr "{filtered} von {total} Arbeitsbereichen werden angezeigt"
+
+#: src/lib/components/search/ChapterSearchResults.svelte
+msgid "Showing the first {count} matches."
+msgstr ""
 
 #: plugins/photo-regions/src/App.svelte
 msgid "shown as"

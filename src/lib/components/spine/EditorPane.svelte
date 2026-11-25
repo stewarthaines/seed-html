@@ -36,7 +36,8 @@
   import { t } from '$lib/i18n';
   import { confirmDialog } from '$lib/components/confirm/confirm.svelte';
   import { RowsIcon, SquareIcon, ArrowUUpLeft, X, Lock } from 'phosphor-svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { isMatchAt, nearestMatch } from '$lib/search/chapter-search.js';
   import { FileStorageAPI } from '$lib/storage/index.js';
   import {
     importFileToManifest,
@@ -1007,8 +1008,32 @@
     textarea.scrollTop = Math.max(0, y - textarea.clientHeight / 2);
   }
 
-  // Export the findAndSelectText function for parent component access
-  export { findAndSelectText };
+  /**
+   * Select a chapter-search hit in `pane` (process/CHAPTER_SEARCH.md). The
+   * Changes view is closed first so the textarea exists. The range is checked
+   * against the textarea's current text; when an edit has moved the hit, the
+   * nearest occurrence of the query is selected instead, or the cursor goes
+   * to `start` when there is none.
+   */
+  async function selectRange(pane: 1 | 2, start: number, end: number, query: string) {
+    if (pane === 1) showDiff1 = false;
+    else showDiff2 = false;
+    await tick();
+    const textarea = pane === 1 ? pane1Textarea : pane2Textarea;
+    if (!textarea) return;
+    const text = textarea.value;
+    let range: { start: number; end: number } | null = isMatchAt(text, query, start, end)
+      ? { start, end }
+      : nearestMatch(text, query, start);
+    if (!range) {
+      const at = Math.min(start, text.length);
+      range = { start: at, end: at };
+    }
+    selectTextRange(textarea, range.start, range.end);
+  }
+
+  // Export for parent component access
+  export { findAndSelectText, selectRange };
 </script>
 
 <!-- Grouped <option>s for a file picker: the chapter plain text as a bare
