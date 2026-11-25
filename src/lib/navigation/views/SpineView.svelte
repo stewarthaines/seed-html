@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, onDestroy, untrack } from 'svelte';
+  import { onMount, onDestroy, untrack, tick } from 'svelte';
+  import type { PendingEditorSelection } from '../../search/chapter-search-store.svelte.js';
   import { navigationStore } from '../navigation-store';
   import type {
     WorkspaceService,
@@ -78,6 +79,8 @@
     placeMapsPluginUrl = null,
     onPreviewUpdate,
     onWorkspaceUpdate,
+    pendingEditorSelection = null,
+    onEditorSelectionConsumed,
   }: {
     workspace: WorkspaceState;
     workspaceService: WorkspaceService;
@@ -120,6 +123,10 @@
     }) => void;
     /** Report a manifest change (content-derived properties) back to app state. */
     onWorkspaceUpdate?: (workspace: WorkspaceState) => void;
+    /** A search hit to select once its chapter's text is in the editor. */
+    pendingEditorSelection?: PendingEditorSelection | null;
+    /** Called once the pending selection has been applied (or found unusable). */
+    onEditorSelectionConsumed?: () => void;
   } = $props();
 
   // Component state - using $state() for reactivity in Svelte 5
@@ -290,7 +297,14 @@
   // file. This component only wires lifecycle (invalidateWorkspace /
   // flushAll / destroy) and the post-save preview side effects.
   const pendingSaves = createPendingSaves({
-    write: (wsId, path, content) => workspaceService.writeFile(wsId, path, content),
+    write: async (wsId, path, content) => {
+      await workspaceService.writeFile(wsId, path, content);
+      // Chapter search re-reads saved chapter sources; the bridge's
+      // seed:source-files-changed does not fire for the editor's own saves.
+      window.dispatchEvent(
+        new CustomEvent('seed:source-text-saved', { detail: { workspaceId: wsId, path } })
+      );
+    },
   });
 
   // Simple reactive store variables - assigned imperatively in handleFileSelect
@@ -1614,6 +1628,45 @@
     // Call onViewLeave
     onViewLeave();
   });
+
+  // A search hit is applied once its chapter is loaded and the editor is up:
+  // after a switch (the load ends, EditorPane remounts) or straight away when
+  // the chapter is already open. Checking the loaded item, not selectedItemId,
+  // keeps a hit for chapter C out of chapter B's text when B's load finishes
+  // after C was clicked.
+  $effect(() => {
+    const pending = pendingEditorSelection;
+    if (!pending || isLoading || readOnly || !editorPaneRef) return;
+    if (selectedItem?.id !== pending.chapterId || selectedItemId !== pending.chapterId) return;
+    if (applyingSelection === pending) return;
+    untrack(() => void applyEditorSelection(pending));
+  });
+
+  /** The hit being applied, so an effect re-run mid-apply doesn't apply it twice. */
+  let applyingSelection: PendingEditorSelection | null = null;
+
+  async function applyEditorSelection(pending: PendingEditorSelection) {
+    applyingSelection = pending;
+    const textPath = `SOURCE/text/${pending.chapterId}.txt`;
+    let pane: 1 | 2;
+    if (paneState.pane1.selectedFileValue === 'text') pane = 1;
+    else if (paneState.mode === 'dual' && paneState.pane2.selectedFileValue === 'text') pane = 2;
+    else {
+      // Neither visible pane shows the chapter's text: pane 1 switches to it,
+      // saved like any pane choice (the user chose sticky, CHAPTER_SEARCH.md).
+      pane = 1;
+      await handleFileSelect({
+        detail: { pane: 1, filePath: textPath, fileType: 'text' },
+      } as CustomEvent);
+    }
+    // The pending object may have been replaced while the pane switched.
+    if (pendingEditorSelection !== pending) return;
+    onEditorSelectionConsumed?.();
+    const paneFile = pane === 1 ? paneState.pane1.filePath : paneState.pane2.filePath;
+    if (paneFile !== textPath) return;
+    await tick();
+    editorPaneRef?.selectRange(pane, pending.start, pending.end, pending.query);
+  }
 
   // React to prop changes - only reload when selectedItemId actually changes
   $effect(() => {
