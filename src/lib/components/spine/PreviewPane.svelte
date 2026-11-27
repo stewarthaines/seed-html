@@ -92,7 +92,6 @@
     previewIncludeHead = DEFAULT_PREVIEW.includeHead,
     isFixedLayout = false,
     renditionViewport = undefined,
-    advancedMode = false,
     onSavePreviewData = undefined,
     getPagedStartPage = undefined,
     spineNeighbors = undefined,
@@ -152,8 +151,6 @@
     /** rendition:viewport string ("width=W, height=H") — drives the fixed-layout
      *  page box in the device presets. Defaults apply when absent or invalid. */
     renditionViewport?: string;
-    /** Advanced mode: the generated-Source view is hidden from the dropdown in basic mode. */
-    advancedMode?: boolean;
     /** Persist per-chapter data a preview head.xml script saved via `window.seed`
      *  (process/PREVIEW_BRIDGE.md). The app owns the path (built from `idref`);
      *  the iframe supplies only the slot + text. */
@@ -998,8 +995,6 @@
   // The Source view is the one dropdown entry that is not a device preset, so
   // it needs its own key — without it a reload fell back to `selectedDevice`,
   // silently restoring the device chosen BEFORE the author switched to Source.
-  // Cleared on mount when advanced mode is off (the option is hidden there, so
-  // a restored Source view would be unleaveable).
   const showSource = persisted('seedhtml_preview_source', false, asBoolean);
   // Source view rendering: the collapsible tree (http-only — the vendored
   // viewer is fetched from the app origin) or a raw <pre>. Tree is the default;
@@ -1150,7 +1145,7 @@
   );
 
   // The device switch: one button per family (Fill · Phone · Tablet · E-reader ·
-  // READ.html · Print, plus Source in advanced mode); a family's sizes are a
+  // READ.html · Print · Source); a family's sizes are a
   // second row of chips (Standard / Plus, Compact / Extra Large, Print / Proofs).
   type DeviceFamily = 'fill' | 'phone' | 'tablet' | 'ereader' | 'read' | 'print' | 'source';
   const FAMILY_OF_CATEGORY: Record<string, DeviceFamily> = {
@@ -1182,7 +1177,7 @@
         { id: 'print', label: $t('Print'), devices: byFamily.print ?? [] },
       ];
       const families = all.filter(f => f.devices.length > 0);
-      if (advancedMode) families.push({ id: 'source', label: $t('Source'), devices: [] });
+      families.push({ id: 'source', label: $t('Source'), devices: [] });
       return families;
     }
   );
@@ -1343,12 +1338,8 @@
   // the chosen device's dimensions/scaling.
   function handleViewSelect(value: string, which: 1 | 2 = 1): void {
     if (value === 'source') {
-      // The Source view is advanced-only; ignore the selection in basic mode
-      // (the option is also hidden from the dropdown there).
-      if (advancedMode) {
-        if (which === 1) showSource.current = true;
-        else showSource2.current = true;
-      }
+      if (which === 1) showSource.current = true;
+      else showSource2.current = true;
       return;
     }
     const wasSource = which === 1 ? showSource.current : showSource2.current;
@@ -1365,16 +1356,6 @@
       handleDeviceChange(value, which);
     }
   }
-
-  // The Source entry is advanced-only and hidden from the dropdown in basic
-  // mode, so a persisted Source view must not survive advanced mode being
-  // turned off — the author would have no control to leave it. Runs on mount
-  // and whenever the mode flips.
-  $effect(() => {
-    if (advancedMode) return;
-    if (showSource.current) showSource.current = false;
-    if (showSource2.current) showSource2.current = false;
-  });
 
   onMount(() => {
     // Print and READ.html previews are HTTP-only; never start on them under file://.
@@ -1499,9 +1480,7 @@
              presets follow under their category groups. The option list is shared
              with the split's second dropdown. -->
         {#snippet deviceOptions()}
-          {#if advancedMode}
-            <option value="source">{$t('Source')}</option>
-          {/if}
+          <option value="source">{$t('Source')}</option>
           {#each responsiveDevices as device}
             <option value={device.id}>{$t('Responsive')}</option>
           {/each}

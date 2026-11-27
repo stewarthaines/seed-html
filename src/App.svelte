@@ -67,7 +67,6 @@
   import OPFPreview from './lib/components/metadata/OPFPreview.svelte';
   import PreviewPane from './lib/components/spine/PreviewPane.svelte';
   import { layoutStore } from './lib/stores/layout';
-  import { advancedMode } from './lib/stores/advanced-mode';
   import { t, currentLocale } from './lib/i18n';
   import { EnhancedAppState } from './lib/app-state-enhanced.svelte.js';
   import { FileStorageAPI } from './lib/storage/index.js';
@@ -153,20 +152,15 @@
   // BlobURLManager will be created after FileStorageAPI is initialized
   let blobURLManager = $state<BlobURLManager>();
 
-  // Whether any project exists — gates the app-level Advanced mode toggle in
-  // Settings (you create a project first, then opt in). Refreshed on mount and
-  // whenever the workspace list changes (the `workspace-list-refresh` event).
-  let hasProjects = $state(false);
   // The dc:identifiers of every book here, for the publish plugin's shelf
-  // ("known on this device" versus importable). Refreshed with the list.
+  // ("known on this device" versus importable). Refreshed on mount and whenever
+  // the workspace list changes (the `workspace-list-refresh` event).
   let knownIdentifiers = $state<string[]>([]);
-  async function refreshHasProjects() {
+  async function refreshKnownIdentifiers() {
     try {
       const workspaces = (await appState?.listWorkspaces()) ?? [];
-      hasProjects = workspaces.length > 0;
       knownIdentifiers = await listWorkspaceIdentifiers(fileStorage, workspaces);
     } catch {
-      hasProjects = false;
       knownIdentifiers = [];
     }
   }
@@ -423,7 +417,7 @@
     const id = currentWorkspaceId;
     if (!id || !appState) return;
     await appState.deleteWorkspace(id);
-    await refreshHasProjects();
+    await refreshKnownIdentifiers();
     deleteOpen = false;
     navigationStore.navigateTo('workspace');
   }
@@ -432,7 +426,7 @@
     const id = currentWorkspaceId;
     if (!id || !appState) return;
     await appState.duplicateWorkspace(id, title);
-    await refreshHasProjects();
+    await refreshKnownIdentifiers();
     duplicateOpen = false;
     window.dispatchEvent(new CustomEvent('workspace-list-refresh'));
     navigationStore.navigateTo('workspace');
@@ -1347,8 +1341,8 @@
       // Clear hash to clean up URL after successful import
       location.hash = '';
 
-      // A project now exists — refresh the Advanced-mode toggle's gate.
-      await refreshHasProjects();
+      // A new book — refresh the identifiers the publish plugin knows.
+      await refreshKnownIdentifiers();
     } catch (error) {
       console.error('Failed to import EPUB:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -1614,8 +1608,8 @@
       navigationStore.navigateTo('metadata');
     }
 
-    // A project now exists — let the Advanced-mode toggle's gate know.
-    await refreshHasProjects();
+    // A new book — refresh the identifiers the publish plugin knows.
+    await refreshKnownIdentifiers();
   };
 
   // Generate a cover from the metadata view: make a fresh SVG + PNG from the
@@ -2270,8 +2264,8 @@
         }
         availableExtensions = await loadExtensionCatalog();
 
-        // Seed the Advanced-mode toggle's gate from whether any project exists.
-        await refreshHasProjects();
+        // Seed the identifiers the publish plugin knows.
+        await refreshKnownIdentifiers();
 
         // A first visit lands on the Books shelf; a returning visit restores the
         // last view (the navigation store's own default is About). The store
@@ -2396,7 +2390,7 @@
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('seed:swap-recovered', handleSwapRecovered);
     window.addEventListener('hashchange', handleHashChange);
-    window.addEventListener('workspace-list-refresh', refreshHasProjects);
+    window.addEventListener('workspace-list-refresh', refreshKnownIdentifiers);
 
     return () => {
       window.removeEventListener('select-spine-item', handleSelectSpineItem);
@@ -2405,7 +2399,7 @@
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('seed:swap-recovered', handleSwapRecovered);
       window.removeEventListener('hashchange', handleHashChange);
-      window.removeEventListener('workspace-list-refresh', refreshHasProjects);
+      window.removeEventListener('workspace-list-refresh', refreshKnownIdentifiers);
       appState?.cleanup();
       transformEngine?.cleanup();
     };
@@ -2501,7 +2495,6 @@
             selectedItemId={selectedSpineItemId}
             {isExpanded}
             readOnly={structureLocked}
-            advancedMode={advancedMode.current}
             onWorkspaceUpdate={updatedWorkspace => {
               if (appState) appState.workspace = updatedWorkspace;
             }}
@@ -2560,11 +2553,11 @@
           onCreateNewRequested={openCreateDialog}
           onDeleteWorkspace={async id => {
             await (appState?.deleteWorkspace(id) ?? Promise.resolve());
-            await refreshHasProjects();
+            await refreshKnownIdentifiers();
           }}
           onDuplicateWorkspace={async (id, title) => {
             const newId = (await appState?.duplicateWorkspace(id, title)) ?? '';
-            await refreshHasProjects();
+            await refreshKnownIdentifiers();
             return newId;
           }}
           onLoadWorkspace={id => appState?.loadWorkspace(id) ?? Promise.resolve()}
@@ -2574,7 +2567,6 @@
           onLoadCoverImage={id => appState?.getWorkspaceCoverImage(id) ?? Promise.resolve(null)}
           onEpubImportRequested={handleEpubImport}
           {currentWorkspaceId}
-          advancedMode={advancedMode.current}
           onWorkspaceOpened={openBookView}
         />
       {:else if contentView === 'cover'}
@@ -2595,7 +2587,6 @@
           <MetadataEditor
             bind:workspace={appState.workspace}
             {metadataService}
-            advancedMode={advancedMode.current}
             readOnly={structureLocked}
             onMetadataChanged={handleMetadataChanged}
             onFieldFocus={handleMetadataFieldFocus}
@@ -2609,7 +2600,6 @@
           <ManifestContainer
             workspace={currentWorkspaceState}
             {workspaceService}
-            advancedMode={advancedMode.current}
             readOnly={structureLocked}
             refreshToken={manifestRefreshToken}
             onItemSelect={handleManifestItemSelect}
@@ -2655,7 +2645,6 @@
             audioClipService={appState.getAudioClipService()}
             readOnly={isReadOnly}
             {runScripts}
-            advancedMode={advancedMode.current}
             {audioPluginUrl}
             {photoPluginUrl}
             {placeMapsPluginUrl}
@@ -2728,7 +2717,6 @@
           workspace={currentWorkspaceState}
           focusedField={focusedMetadataField}
           tabFields={activeMetadataTabFields}
-          isAdvancedMode={advancedMode.current}
           readOnly={structureLocked}
           {workspaceService}
           coverSettings={appState?.epubSettings?.cover}
@@ -2796,7 +2784,6 @@
             isFixedLayout={currentWorkspaceState?.opf?.metadata?.renditionLayout ===
               'pre-paginated'}
             renditionViewport={currentWorkspaceState?.opf?.metadata?.renditionViewport}
-            advancedMode={advancedMode.current}
           />
         {:else}
           <div class="placeholder-content">
@@ -2834,7 +2821,6 @@
       {publishPluginUrl}
       getPublishDirHandle={() => publishService.getOutputDirectoryHandle()}
       readOnly={isReadOnly}
-      {hasProjects}
       onExtensionAssets={handleExtensionAssets}
       onWorkspaceFilesChanged={id => appState?.invalidateWorkspaceCache(id)}
       onTogglePlugin={(id, enabled) => {
@@ -2857,7 +2843,6 @@
     <CreateProjectDialog
       {textFormats}
       defaultLanguage={$currentLocale}
-      advancedMode={advancedMode.current}
       onCreate={async data => {
         await handleCreateProject(data);
         showCreateDialog = false;

@@ -7,7 +7,6 @@
     currentId,
     currentTitle = '',
     linear: initialLinear,
-    advancedMode = false,
     onSave,
     onClose,
   }: {
@@ -17,8 +16,6 @@
     currentTitle?: string;
     /** Current linear reading-order flag (checked = in the reading order). */
     linear: boolean;
-    /** Advanced mode: the linear reading-order toggle is hidden in basic mode. */
-    advancedMode?: boolean;
     onSave: (next: { newId: string; linear: boolean; title: string }) => Promise<void>;
     onClose: () => void;
   } = $props();
@@ -99,20 +96,18 @@
       <input bind:value={id} id="edit-spine-id" type="text" class="edit-input" disabled={saving} />
     </div>
 
-    {#if advancedMode}
-      <div class="edit-check">
-        <input
-          bind:checked={linear}
-          id="edit-spine-linear"
-          type="checkbox"
-          class="edit-checkbox"
-          disabled={saving}
-        />
-        <label class="edit-check-label" for="edit-spine-linear">
-          <span>{$t('Include in the linear reading order')}</span>
-        </label>
-      </div>
-    {/if}
+    <div class="edit-check">
+      <input
+        bind:checked={linear}
+        id="edit-spine-linear"
+        type="checkbox"
+        class="edit-checkbox"
+        disabled={saving}
+      />
+      <label class="edit-check-label" for="edit-spine-linear">
+        <span>{$t('Include in the linear reading order')}</span>
+      </label>
+    </div>
 
     {#if error}
       <p class="edit-error" role="alert">{error}</p>

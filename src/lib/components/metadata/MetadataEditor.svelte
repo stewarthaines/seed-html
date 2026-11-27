@@ -18,7 +18,6 @@
   interface Props {
     workspace?: WorkspaceState | null;
     metadataService: MetadataService;
-    advancedMode?: boolean;
     /** Read-only EPUB: fields are shown but disabled (tabs still switch). */
     readOnly?: boolean;
     onMetadataChanged?: (detail: { field: string; value: any }) => void;
@@ -29,7 +28,6 @@
   let {
     workspace = $bindable(null),
     metadataService,
-    advancedMode = false,
     readOnly = false,
     onMetadataChanged,
     onFieldFocus,
@@ -45,10 +43,11 @@
     workspace?.opf.manifest.find(item => item.properties?.includes('cover-image'))?.id
   );
 
-  // Details is one page: the basic fields, then, in Advanced mode, a disclosure
-  // holding the advanced and accessibility fields. Its open state is remembered.
+  // Details is one page: the basic fields, then a disclosure holding the
+  // advanced and accessibility fields. Its open state is remembered, and while
+  // it is open the basic fields show every refinement too.
   const advancedOpen = persisted('seedhtml_metadata_advanced_open', false, asBoolean);
-  const showAdvanced = $derived(advancedMode && advancedOpen.current);
+  const showAdvanced = $derived(advancedOpen.current);
   let saving = $state(false);
   let error = $state<string | null>(null);
 
@@ -218,7 +217,7 @@
           {metadata}
           {validationErrors}
           {saving}
-          {advancedMode}
+          showAllFields={showAdvanced}
           onfieldChange={handleFieldChange}
           onfieldSave={handleFieldSave}
           onfieldFocus={handleFieldFocus}
@@ -228,64 +227,60 @@
         />
       </fieldset>
 
-      {#if advancedMode}
-        <div class="details-advanced">
-          <button
-            type="button"
-            class="btn btn-link details-advanced-toggle"
-            aria-expanded={advancedOpen.current}
-            aria-controls="metadata-panel-advanced"
-            onclick={() => (advancedOpen.current = !advancedOpen.current)}
-          >
-            {$t('Advanced details')}
-          </button>
-          <span class="details-advanced-hint">
-            {$t('Publisher, rights, subjects, accessibility')}
-          </span>
-        </div>
-        {#if advancedOpen.current}
-          <!-- The Advanced fields gate per column (see AdvancedFields), so the
+      <div class="details-advanced">
+        <button
+          type="button"
+          class="btn btn-link details-advanced-toggle"
+          aria-expanded={advancedOpen.current}
+          aria-controls="metadata-panel-advanced"
+          onclick={() => (advancedOpen.current = !advancedOpen.current)}
+        >
+          {$t('Advanced details')}
+        </button>
+        <span class="details-advanced-hint">
+          {$t('Publisher, rights, subjects, accessibility')}
+        </span>
+      </div>
+      {#if advancedOpen.current}
+        <!-- The Advanced fields gate per column (see AdvancedFields), so the
                Custom metadata section's adopt buttons — which write app settings,
                not the book — stay usable on read-only books. -->
-          <fieldset
-            class="fields-fieldset"
-            class:is-readonly={readOnly}
-            id="metadata-panel-advanced"
-            tabindex="-1"
-          >
-            <h3 class="details-section">{$t('Advanced')}</h3>
-            <AdvancedFields
-              {metadata}
-              {validationErrors}
-              {saving}
-              {advancedMode}
-              {readOnly}
-              {coverImageId}
-              onfieldChange={handleFieldChange}
-              onfieldSave={handleFieldSave}
-              onfieldFocus={handleFieldFocus}
-              onarrayAdd={handleArrayAdd}
-              onarrayRemove={handleArrayRemove}
-            />
-          </fieldset>
-          <fieldset
-            class="fields-fieldset"
-            class:is-readonly={readOnly}
-            disabled={readOnly}
-            id="metadata-panel-accessibility"
-            tabindex="-1"
-          >
-            <h3 class="details-section">{$t('Accessibility')}</h3>
-            <AccessibilityFields
-              {metadata}
-              {validationErrors}
-              {saving}
-              onfieldChange={handleFieldChange}
-              onfieldSave={handleFieldSave}
-              onfieldFocus={handleFieldFocus}
-            />
-          </fieldset>
-        {/if}
+        <fieldset
+          class="fields-fieldset"
+          class:is-readonly={readOnly}
+          id="metadata-panel-advanced"
+          tabindex="-1"
+        >
+          <AdvancedFields
+            {metadata}
+            {validationErrors}
+            {saving}
+            {readOnly}
+            {coverImageId}
+            onfieldChange={handleFieldChange}
+            onfieldSave={handleFieldSave}
+            onfieldFocus={handleFieldFocus}
+            onarrayAdd={handleArrayAdd}
+            onarrayRemove={handleArrayRemove}
+          />
+        </fieldset>
+        <fieldset
+          class="fields-fieldset"
+          class:is-readonly={readOnly}
+          disabled={readOnly}
+          id="metadata-panel-accessibility"
+          tabindex="-1"
+        >
+          <h3 class="details-section">{$t('Accessibility')}</h3>
+          <AccessibilityFields
+            {metadata}
+            {validationErrors}
+            {saving}
+            onfieldChange={handleFieldChange}
+            onfieldSave={handleFieldSave}
+            onfieldFocus={handleFieldFocus}
+          />
+        </fieldset>
       {/if}
     {/if}
   </div>

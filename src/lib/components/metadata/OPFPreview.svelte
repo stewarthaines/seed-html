@@ -17,7 +17,6 @@
     workspace: WorkspaceState;
     focusedField?: keyof EPUBMetadata | null;
     tabFields?: string[];
-    isAdvancedMode?: boolean;
     readOnly?: boolean;
     workspaceService?: WorkspaceService;
     /** Persisted cover hue/mode/title/author, seeding the cover controls in the summary view. */
@@ -29,7 +28,6 @@
     workspace,
     focusedField = null,
     tabFields = [],
-    isAdvancedMode = false,
     readOnly = false,
     workspaceService,
     coverSettings,
@@ -39,12 +37,11 @@
   let highlightedContent = $state<string>('');
   let error = $state<string | null>(null);
 
-  // Advanced mode shows the OPF source by default, with a second tab for the
-  // metadata summary (so the cover generator stays reachable in advanced mode).
-  // Remember the selected tab (content.opf vs Summary) across reloads.
+  // Two tabs: the metadata summary (where the cover generator lives), shown by
+  // default, and the content.opf source. The selected tab is remembered.
   const activeTab = persisted<'opf' | 'summary'>(
     'seedhtml_metadata_right_tab',
-    'opf',
+    'summary',
     asEnum(['opf', 'summary'])
   );
 
@@ -89,73 +86,61 @@
   };
 </script>
 
-{#if isAdvancedMode}
-  <div class="opf-preview">
-    <PaneHeader>
-      <div class="opf-tab-bar" tabindex="-1">
-        <MetadataTab
-          id="opf"
-          label="content.opf"
-          active={activeTab.current === 'opf'}
-          onSelect={({ tabId }) => (activeTab.current = tabId as 'opf' | 'summary')}
-        />
-        <MetadataTab
-          id="summary"
-          label={$t('Summary')}
-          active={activeTab.current === 'summary'}
-          onSelect={({ tabId }) => (activeTab.current = tabId as 'opf' | 'summary')}
-        />
-      </div>
-    </PaneHeader>
+<div class="opf-preview">
+  <PaneHeader>
+    <div class="opf-tab-bar" tabindex="-1">
+      <MetadataTab
+        id="opf"
+        label="content.opf"
+        active={activeTab.current === 'opf'}
+        onSelect={({ tabId }) => (activeTab.current = tabId as 'opf' | 'summary')}
+      />
+      <MetadataTab
+        id="summary"
+        label={$t('Summary')}
+        active={activeTab.current === 'summary'}
+        onSelect={({ tabId }) => (activeTab.current = tabId as 'opf' | 'summary')}
+      />
+    </div>
+  </PaneHeader>
 
-    <!-- The tab strip's aria-controls names this panel. -->
-    {#if activeTab.current === 'summary'}
-      <div class="summary-panel" id="metadata-panel-summary">
-        <SimpleMetadataView
-          {workspace}
-          {focusedField}
-          {readOnly}
-          {workspaceService}
-          {coverSettings}
-          {onGenerateCover}
-          showHeader={false}
-        />
+  <!-- The tab strip's aria-controls names this panel. -->
+  {#if activeTab.current === 'summary'}
+    <div class="summary-panel" id="metadata-panel-summary">
+      <SimpleMetadataView
+        {workspace}
+        {focusedField}
+        {readOnly}
+        {workspaceService}
+        {coverSettings}
+        {onGenerateCover}
+      />
+    </div>
+  {:else if error}
+    <div class="error-state" id="metadata-panel-opf">
+      <p class="error-message">{error}</p>
+      <button type="button" class="btn btn-secondary" onclick={updateHighlighting}>
+        {$t('Retry')}
+      </button>
+    </div>
+  {:else if highlightedContent}
+    <div class="preview-body" id="metadata-panel-opf">
+      <div class="text-preview">
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <pre
+          class="text-content highlighted-xml"
+          dir="ltr"
+          tabindex="0"
+          role="region"
+          aria-label={$t('OPF source preview')}>{@html highlightedContent}</pre>
       </div>
-    {:else if error}
-      <div class="error-state" id="metadata-panel-opf">
-        <p class="error-message">{error}</p>
-        <button type="button" class="btn btn-secondary" onclick={updateHighlighting}>
-          {$t('Retry')}
-        </button>
-      </div>
-    {:else if highlightedContent}
-      <div class="preview-body" id="metadata-panel-opf">
-        <div class="text-preview">
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <pre
-            class="text-content highlighted-xml"
-            dir="ltr"
-            tabindex="0"
-            role="region"
-            aria-label={$t('OPF source preview')}>{@html highlightedContent}</pre>
-        </div>
-      </div>
-    {:else}
-      <div class="no-content" id="metadata-panel-opf">
-        <p>{$t('No content available')}</p>
-      </div>
-    {/if}
-  </div>
-{:else}
-  <SimpleMetadataView
-    {workspace}
-    {focusedField}
-    {readOnly}
-    {workspaceService}
-    {coverSettings}
-    {onGenerateCover}
-  />
-{/if}
+    </div>
+  {:else}
+    <div class="no-content" id="metadata-panel-opf">
+      <p>{$t('No content available')}</p>
+    </div>
+  {/if}
+</div>
 
 <style>
   .opf-preview {

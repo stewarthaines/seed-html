@@ -48,7 +48,7 @@ export interface ContentMetadata {
   wordCount?: number;
 }
 
-// SOURCE directory items for Advanced Mode
+// SOURCE directory items, listed in the Files view
 export interface SourceItem {
   path: string; // Relative path within SOURCE directory
   name: string; // File name

@@ -33,7 +33,6 @@
   let {
     workspace = null,
     workspaceService,
-    advancedMode = true,
     readOnly = false,
     refreshToken = 0,
     onItemSelect,
@@ -42,7 +41,6 @@
   }: {
     workspace?: WorkspaceState | null;
     workspaceService: WorkspaceService;
-    advancedMode?: boolean;
     /** Read-only EPUB: no upload/delete. */
     readOnly?: boolean;
     /** Bump to force a reload of the file list (e.g. after a SOURCE/data delete). */
@@ -139,15 +137,10 @@
         }
       }
 
-      // Load SOURCE items if advanced mode is enabled
-      if (advancedMode) {
-        try {
-          sourceItems = await workspaceService.listSourceFiles(workspace);
-        } catch (error) {
-          console.warn('Failed to load SOURCE items:', error);
-          sourceItems = [];
-        }
-      } else {
+      try {
+        sourceItems = await workspaceService.listSourceFiles(workspace);
+      } catch (error) {
+        console.warn('Failed to load SOURCE items:', error);
         sourceItems = [];
       }
 
@@ -425,9 +418,9 @@
   // Reload the file list only when something it displays could have changed:
   // the workspace itself, the manifest's content (id/href/media-type/properties
   // — a signature string, so a save that replaces the workspace object without
-  // changing the manifest does not re-fire this), the advanced-mode toggle, or
-  // an explicit refresh nudge (SOURCE/data deletes and patchset applies don't
-  // change the manifest but do change bytes on disk, so they get fresh sizes).
+  // changing the manifest does not re-fire this), or an explicit refresh nudge
+  // (SOURCE/data deletes and patchset applies don't change the manifest but do
+  // change bytes on disk, so they get fresh sizes).
   // loadManifest is called through untrack so its deep workspace reads don't
   // re-broaden the dependencies this gate narrows.
   const workspaceId = $derived(workspace?.id);
@@ -435,7 +428,6 @@
   let lastRefreshToken: number | null = null;
   $effect(() => {
     void manifestSig;
-    void advancedMode;
     const freshSizes = lastRefreshToken !== null && refreshToken !== lastRefreshToken;
     lastRefreshToken = refreshToken;
     if (workspaceId) {
@@ -510,7 +502,6 @@
     {sourceItems}
     {unmanifestedItems}
     {seedHtmlPresent}
-    {advancedMode}
     {readOnly}
     {validationErrors}
     {selectedItem}

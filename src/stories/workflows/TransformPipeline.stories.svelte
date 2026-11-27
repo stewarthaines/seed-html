@@ -3,7 +3,6 @@
   import { within, waitFor, fireEvent } from 'storybook/test';
   import App from '../../App.svelte';
   import { seedProject } from '../utils/seed-project';
-  import { advancedMode } from '../../lib/stores/advanced-mode';
   import transformTextJS from '../../assets/universal/transformText.js?raw';
 
   // Guards the transform-pipeline invalidation contract: a settings change
@@ -80,14 +79,9 @@ function transformDOM(htmlDocument) {
    * Shared loader: a seeded project whose pipeline runs the universal text
    * transform plus the marker DOM transform. Wired by hand because the
    * seedProject `extensions` option needs the dev-served /extensions/ catalog,
-   * which test:stories does not provide. Advanced Mode is forced on (the EPUB
-   * Settings section and the editor's transform-file entries need it) — set
-   * through the store, not raw localStorage, because the persisted store reads
-   * its value at module load, before loaders run.
+   * which test:stories does not provide.
    */
   async function seedMarkerProject(title) {
-    advancedMode.current = true;
-
     const seeded = await seedProject({ title, author: 'Storybook', view: 'spine' });
 
     const { fileStorage, workspaceId } = seeded;
@@ -128,71 +122,68 @@ function transformDOM(htmlDocument) {
     docs: {
       description: {
         story:
-          'Opens a chapter and waits for the marker transform to stamp the persisted XHTML, removes that transform in Settings → EPUB Settings, then edits the chapter and asserts the freshly persisted XHTML no longer carries the marker — i.e. the render pipeline picked up the settings change.',
+          'Opens a chapter and waits for the marker transform to stamp the persisted XHTML, removes that transform in Settings › Content transforms, then edits the chapter and asserts the freshly persisted XHTML no longer carries the marker — i.e. the render pipeline picked up the settings change.',
       },
     },
   }}
   play={async ({ canvas, userEvent, loaded }) => {
     const { seeded } = loaded;
     const ch1Path = chapterPath(seeded, 'chapter01');
-    try {
-      // The app boots and restores the seeded workspace — wait for its title.
-      await canvas.findByText('Transform Pipeline Book', {}, { timeout: 60000 });
+    // The app boots and restores the seeded workspace — wait for its title.
+    await canvas.findByText('Transform Pipeline Book', {}, { timeout: 60000 });
 
-      // Open the first chapter; its render must run BOTH transforms and
-      // persist the marker into the chapter's XHTML.
-      const chapter = await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 60000 });
-      await userEvent.click(chapter);
-      await pollFile(seeded, ch1Path, content => content.includes(MARKER));
+    // Open the first chapter; its render must run BOTH transforms and
+    // persist the marker into the chapter's XHTML.
+    const chapter = await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 60000 });
+    await userEvent.click(chapter);
+    await pollFile(seeded, ch1Path, content => content.includes(MARKER));
 
-      // Settings → EPUB Settings (disclosure, collapsed by default) → remove
-      // the marker transform from the DOM Transforms list.
-      await userEvent.click(await canvas.findByTestId('nav-settings', {}, { timeout: 30000 }));
-      await userEvent.click(await canvas.findByText('EPUB Settings', {}, { timeout: 30000 }));
-      const row = (await canvas.findByText('transformMarker.js', {}, { timeout: 30000 })).closest(
-        'li'
-      );
-      if (!row) throw new Error('transformMarker.js row not found in the DOM Transforms list');
-      await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    // Settings › Content transforms → remove the marker transform from the
+    // page transforms list (each row's name carries its path as a title).
+    await userEvent.click(await canvas.findByTestId('nav-settings', {}, { timeout: 30000 }));
+    await userEvent.click(
+      await canvas.findByTestId('settings-section-transforms', {}, { timeout: 30000 })
+    );
+    const row = (await canvas.findByTitle(MARKER_TRANSFORM_PATH, {}, { timeout: 30000 })).closest(
+      'li'
+    );
+    if (!row) throw new Error('transformMarker.js row not found in the DOM Transforms list');
+    await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
 
-      // The save is optimistic — wait until it actually reaches settings.json
-      // before rendering again.
-      await pollFile(
-        seeded,
-        'SOURCE/settings.json',
-        content => !JSON.parse(content).dom_transforms.includes(MARKER_TRANSFORM_PATH)
-      );
+    // The save is optimistic — wait until it actually reaches settings.json
+    // before rendering again.
+    await pollFile(
+      seeded,
+      'SOURCE/settings.json',
+      content => !JSON.parse(content).dom_transforms.includes(MARKER_TRANSFORM_PATH)
+    );
 
-      // Back to the chapter (the chapter column lives under Write); type a
-      // sentinel so a fresh render persists.
-      await userEvent.click(await canvas.findByTestId('nav-write', {}, { timeout: 30000 }));
-      await userEvent.click(
-        await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 30000 })
-      );
-      // Advanced Mode shows a chapter-title textbox too — target the content
-      // pane by its accessible name, which is the file it holds.
-      const editor = await canvas.findByRole(
-        'textbox',
-        { name: 'chapter01.txt' },
-        { timeout: 60000 }
-      );
-      await userEvent.click(editor);
-      await userEvent.keyboard('{End}');
-      await userEvent.type(editor, '\n\nSentinel line after removing the transform.');
+    // Back to the chapter (the chapter column lives under Write); type a
+    // sentinel so a fresh render persists.
+    await userEvent.click(await canvas.findByTestId('nav-write', {}, { timeout: 30000 }));
+    await userEvent.click(
+      await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 30000 })
+    );
+    // Other textboxes can show too — target the content pane by its
+    // accessible name, which is the file it holds.
+    const editor = await canvas.findByRole(
+      'textbox',
+      { name: 'chapter01.txt' },
+      { timeout: 60000 }
+    );
+    await userEvent.click(editor);
+    await userEvent.keyboard('{End}');
+    await userEvent.type(editor, '\n\nSentinel line after removing the transform.');
 
-      // The render that persisted the sentinel ran AFTER the settings change,
-      // so it must no longer carry the marker.
-      const finalXhtml = await pollFile(seeded, ch1Path, content =>
-        content.includes('Sentinel line after removing the transform.')
+    // The render that persisted the sentinel ran AFTER the settings change,
+    // so it must no longer carry the marker.
+    const finalXhtml = await pollFile(seeded, ch1Path, content =>
+      content.includes('Sentinel line after removing the transform.')
+    );
+    if (finalXhtml.includes(MARKER)) {
+      throw new Error(
+        'Stale transform scripts: the render after removing the DOM transform still applied it.'
       );
-      if (finalXhtml.includes(MARKER)) {
-        throw new Error(
-          'Stale transform scripts: the render after removing the DOM transform still applied it.'
-        );
-      }
-    } finally {
-      // Don't leak Advanced Mode into other stories sharing this browser.
-      advancedMode.current = false;
     }
   }}
 >
@@ -214,55 +205,50 @@ function transformDOM(htmlDocument) {
     const { seeded } = loaded;
     const ch1Path = chapterPath(seeded, 'chapter01');
     const MARKER_V2 = 'MARKER-DOM-TRANSFORM-V2';
-    try {
-      await canvas.findByText('Transform Live Edit Book', {}, { timeout: 60000 });
+    await canvas.findByText('Transform Live Edit Book', {}, { timeout: 60000 });
 
-      // Open the chapter and wait for the v1 marker to reach the persisted XHTML.
-      const chapter = await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 60000 });
-      await userEvent.click(chapter);
-      await pollFile(seeded, ch1Path, content => content.includes(MARKER));
+    // Open the chapter and wait for the v1 marker to reach the persisted XHTML.
+    const chapter = await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 60000 });
+    await userEvent.click(chapter);
+    await pollFile(seeded, ch1Path, content => content.includes(MARKER));
 
-      // Switch pane 1 to the transform script via the files menu (transform
-      // entries are Advanced-mode-only, forced on in the loader).
-      await userEvent.click(
-        await canvas.findByRole('button', { name: 'Also in this chapter' }, { timeout: 30000 })
+    // Switch pane 1 to the transform script via the files menu.
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Also in this chapter' }, { timeout: 30000 })
+    );
+    await userEvent.click(
+      await canvas.findByRole('menuitemradio', { name: 'transformMarker.js' }, { timeout: 30000 })
+    );
+
+    // The pane loads the script from storage; wait until it's in the editor.
+    const editor = await canvas.findByRole(
+      'textbox',
+      { name: 'transformMarker.js' },
+      { timeout: 30000 }
+    );
+    await waitFor(
+      () => {
+        if (!editor.value.includes('transformDOM')) {
+          throw new Error('transform script not loaded into the pane yet');
+        }
+      },
+      { timeout: 30000 }
+    );
+
+    // Rewrite the script in place (same path, same settings list — only the
+    // content changes). fireEvent.input rather than keyboard typing: the
+    // script contains {} which userEvent.type treats as key syntax.
+    await fireEvent.input(editor, {
+      target: { value: MARKER_TRANSFORM.replace(MARKER, MARKER_V2) },
+    });
+
+    // The auto-save must invalidate the script cache and re-render: the v2
+    // marker reaches the persisted chapter, and v1's is gone from it.
+    const finalXhtml = await pollFile(seeded, ch1Path, content => content.includes(MARKER_V2));
+    if (finalXhtml.includes(MARKER)) {
+      throw new Error(
+        'Stale transform scripts: the render after editing the script still used the old version.'
       );
-      await userEvent.click(
-        await canvas.findByRole('menuitemradio', { name: 'transformMarker.js' }, { timeout: 30000 })
-      );
-
-      // The pane loads the script from storage; wait until it's in the editor.
-      const editor = await canvas.findByRole(
-        'textbox',
-        { name: 'transformMarker.js' },
-        { timeout: 30000 }
-      );
-      await waitFor(
-        () => {
-          if (!editor.value.includes('transformDOM')) {
-            throw new Error('transform script not loaded into the pane yet');
-          }
-        },
-        { timeout: 30000 }
-      );
-
-      // Rewrite the script in place (same path, same settings list — only the
-      // content changes). fireEvent.input rather than keyboard typing: the
-      // script contains {} which userEvent.type treats as key syntax.
-      await fireEvent.input(editor, {
-        target: { value: MARKER_TRANSFORM.replace(MARKER, MARKER_V2) },
-      });
-
-      // The auto-save must invalidate the script cache and re-render: the v2
-      // marker reaches the persisted chapter, and v1's is gone from it.
-      const finalXhtml = await pollFile(seeded, ch1Path, content => content.includes(MARKER_V2));
-      if (finalXhtml.includes(MARKER)) {
-        throw new Error(
-          'Stale transform scripts: the render after editing the script still used the old version.'
-        );
-      }
-    } finally {
-      advancedMode.current = false;
     }
   }}
 >

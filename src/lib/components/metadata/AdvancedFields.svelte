@@ -15,7 +15,6 @@
     metadata?: EPUBMetadata;
     validationErrors?: ValidationResult[];
     saving?: boolean;
-    advancedMode?: boolean;
     /** Read-only book: standard fields disable wholesale; the Custom metadata
         section self-gates so discovery/adoption stays interactive. */
     readOnly?: boolean;
@@ -32,7 +31,6 @@
     metadata = { title: '', language: [], identifier: '' },
     validationErrors = [],
     saving = false,
-    advancedMode = false,
     readOnly = false,
     coverImageId = undefined,
     onfieldChange,
@@ -172,7 +170,6 @@
           <SubjectEditor
             subjects={metadata.subject}
             {saving}
-            {advancedMode}
             {getFieldError}
             {onfieldSave}
             {onfieldFocus}
@@ -183,7 +180,7 @@
           field="contributor"
           creators={metadata.contributor ?? []}
           {saving}
-          {advancedMode}
+          showAllFields
           legend={$t('Contributors')}
           addLabel={$t('Add Another Contributor')}
           namePlaceholder={$t('Contributor name')}

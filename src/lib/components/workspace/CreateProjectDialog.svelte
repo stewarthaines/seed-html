@@ -23,16 +23,12 @@
   let {
     textFormats,
     defaultLanguage,
-    advancedMode = false,
     onCreate,
     onClose,
   }: {
     /** Catalog entries that provide a text transform (markup languages). */
     textFormats: ExtensionCatalogEntry[];
     defaultLanguage: string;
-    /** Advanced mode: the text-format picker is hidden in basic mode, which
-     *  always creates a Djot project. */
-    advancedMode?: boolean;
     onCreate: (data: CreateProjectData) => Promise<void>;
     onClose: () => void;
   } = $props();
@@ -50,10 +46,9 @@
   // initial values once; untrack makes that intent explicit (no reactive capture).
   let title = $state(DEFAULT_TITLE);
   let language = $state(untrack(() => defaultLanguage));
-  // Djot is the default in both modes — it's the right choice unless the author
-  // specifically wants another format. Basic mode hides the picker entirely;
-  // advanced mode shows Djot as the recommended pick with the rest in a
-  // disclosure. Fall back to the first available format, then plain text.
+  // Djot is the default — it's the right choice unless the author specifically
+  // wants another format. The picker shows Djot as the recommended pick with
+  // the rest in a disclosure. Fall back to the first available format, then plain text.
   let selectedId = $state(
     untrack(() => textFormats.find(e => e.id === DJOT)?.id ?? textFormats[0]?.id ?? PLAIN)
   );
@@ -219,7 +214,7 @@
         </div>
       {/snippet}
 
-      {#if advancedMode && textFormats.length > 0}
+      {#if textFormats.length > 0}
         <fieldset class="create-formats" disabled={creating}>
           <legend class="create-label">{$t('Text format')}</legend>
           {#if recommended}

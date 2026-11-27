@@ -2,7 +2,6 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import App from '../../App.svelte';
   import { seedProject } from '../utils/seed-project';
-  import { advancedMode } from '../../lib/stores/advanced-mode';
 
   // Screenshot recipes for the advanced reference
   // (docs/user/seed.html-advanced-reference/). These document Advanced Mode, so the
@@ -32,7 +31,6 @@
       // Set the mode through the store, not raw localStorage: the persisted
       // store reads its value at module load (before loaders run), so a raw
       // write wouldn't flip the already-initialised in-memory value.
-      advancedMode.current = true;
       // markdown-it supplies the text transform (transformMarkdown.js); prism
       // supplies a DOM transform (transformPrism.js) — the exact pipeline the
       // illustration shows: transformDom.js then transformPrism.js.

@@ -36,7 +36,6 @@
   import { t, currentLocale, setLocale, availableLocales } from '../../i18n';
   import { LOCALE_CONFIGS } from '../../i18n/locale-config.js';
   import { themeStore } from '../../stores/theme.js';
-  import { advancedMode } from '../../stores/advanced-mode.js';
   import { pagedDevicePreviews } from '../../stores/paged-device-previews.js';
   import { MARGIN_MM } from '../../pdf/pdf-export.js';
   import { FileStorageAPI } from '../../storage/index.js';
@@ -81,11 +80,8 @@
      * Projects-list cache can't see it — this lets App drop the stale entry.
      */
     onWorkspaceFilesChanged?: (id: string) => void;
-    /** Read-only EPUB: advanced mode is locked and extensions can't be added. */
+    /** Read-only EPUB: extensions can't be added and book settings can't change. */
     readOnly?: boolean;
-    /** Whether any project exists — the app-level Advanced mode toggle only shows
-        once the project list is populated (create a project first, then opt in). */
-    hasProjects?: boolean;
     onSettingsChanged?: () => void;
     /** Apply accepted track-changes patchset items to the current project. */
     onApplyPatchset?: (resolved: ResolvedChange[]) => Promise<void>;
@@ -110,7 +106,6 @@
     onExtensionAssets,
     onWorkspaceFilesChanged,
     readOnly = false,
-    hasProjects = false,
     onSettingsChanged,
     onApplyPatchset,
     onTranslationAction,
@@ -199,10 +194,7 @@
 
   // Handle extension import
   async function handleExtensionImport(event: Event): Promise<void> {
-    // Check advanced mode first
-    if (!isAdvancedMode) {
-      return;
-    }
+    if (readOnly) return;
 
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -404,7 +396,7 @@
     { value: 'legal', label: 'US Legal' },
   ];
 
-  // Advanced mode: free-form `size` / `margin` strings passed through verbatim to
+  // Free-form `size` / `margin` strings passed through verbatim to
   // Paged.js. Stored beside the presets (never replacing them) so switching back to
   // a preset round-trips; a non-empty custom value flips its select to "Custom".
   const customSizeActive = $derived(!!epubSettings?.print?.custom_size);
@@ -790,9 +782,6 @@
     }
   }
 
-  // Derived states. Advanced mode is a single app-level preference (the global
-  // store), no longer per-workspace.
-  const isAdvancedMode = $derived(advancedMode.current);
   // Extension ids already imported into the current project (dir name === id).
   const installedExtensionIds = $derived(new Set(extensions.map(e => e.name)));
 
@@ -980,7 +969,7 @@
         summary: `${themeSummaryLabel} · ${LOCALE_CONFIGS[$currentLocale]?.name ?? $currentLocale}`,
       },
     ];
-    if (isAdvancedMode && availablePlugins.length > 0) {
+    if (availablePlugins.length > 0) {
       items.push({
         id: 'plugins',
         label: $t('Plugins'),
@@ -996,7 +985,7 @@
   const bookSections = $derived.by((): SectionItem[] => {
     if (!canEditSettings) return [];
     const items: SectionItem[] = [];
-    if (isAdvancedMode && canEditEPUBSettings) {
+    if (canEditEPUBSettings) {
       items.push({
         id: 'format',
         label: $t('Format'),
@@ -1021,7 +1010,7 @@
     if (canEditEPUBSettings && !readOnly) {
       items.push({ id: 'translations', label: $t('Translations') });
     }
-    if (isAdvancedMode && canEditEPUBSettings) {
+    if (canEditEPUBSettings) {
       items.push({
         id: 'track-changes',
         label: $t('Track changes'),
@@ -1032,7 +1021,7 @@
   });
 
   // The open section is remembered across sheets and reloads. When the remembered
-  // one is not available right now (no book open, Basic mode), the first listed
+  // one is not available right now (no book open), the first listed
   // section shows instead — without overwriting the remembered choice.
   const rememberedSection = settingsSection;
   const allSections = $derived([...youSections, ...bookSections]);
@@ -1387,21 +1376,6 @@
               {/each}
             </select>
           </div>
-          <!-- Advanced mode: shown once at least one project exists (create a
-               project first, then opt in). -->
-          {#if hasProjects}
-            <div class="setting-group">
-              <label class="setting-label">
-                <input
-                  type="checkbox"
-                  checked={advancedMode.current}
-                  onchange={e =>
-                    (advancedMode.current = (e.currentTarget as HTMLInputElement).checked)}
-                />
-                <span class="setting-text">{$t('Advanced mode')}</span>
-              </label>
-            </div>
-          {/if}
           <!-- Off falls the device presets back to the built-in scrolling
                preview. Shown over http only (the reader engine needs the
                origin); READ.html is unaffected. -->
@@ -1496,7 +1470,7 @@
               type="file"
               accept=".js"
               onchange={handleExtensionImport}
-              disabled={extensionsLoading}
+              disabled={extensionsLoading || readOnly}
             />
           </div>
           {#if extensionsLoading}
@@ -1510,7 +1484,7 @@
                   <ExtensionItem
                     {extension}
                     {workspaceId}
-                    {isAdvancedMode}
+                    {readOnly}
                     {extensionManager}
                     onRemove={() => handleExtensionRemoval(extension.name)}
                   />
@@ -1641,7 +1615,7 @@
                 <GeneratorSettings
                   framed={false}
                   {workspaceId}
-                  {isAdvancedMode}
+                  {readOnly}
                   onChanged={() => onSettingsChanged?.()}
                 />
               </div>
@@ -1860,8 +1834,7 @@
           </div>
         {:else if activeSection === 'pdf'}
           <!-- Print settings: minimal page geometry for the PDF export / print
-               preview. HTTP-only (gated on the Paged.js pipeline's availability)
-               and shown to all users (not just advanced). -->
+               preview. HTTP-only (gated on the Paged.js pipeline's availability). -->
           <div class="setting-group">
             <label for="print-page-size" class="setting-label-text">
               {$t('Page size')}
@@ -1878,9 +1851,7 @@
               {#each PAGE_SIZE_OPTIONS as opt (opt.value)}
                 <option value={opt.value}>{opt.label}</option>
               {/each}
-              {#if isAdvancedMode || customSizeActive}
-                <option value="custom">{$t('Custom…')}</option>
-              {/if}
+              <option value="custom">{$t('Custom…')}</option>
             </select>
             {#if customSizeActive}
               <!-- i18n-ignore: literal CSS value, not prose -->
@@ -1920,9 +1891,7 @@
               <option value="narrow">{$t('Narrow')}</option>
               <option value="normal">{$t('Normal')}</option>
               <option value="wide">{$t('Wide')}</option>
-              {#if isAdvancedMode || customMarginActive}
-                <option value="custom">{$t('Custom…')}</option>
-              {/if}
+              <option value="custom">{$t('Custom…')}</option>
             </select>
             {#if customMarginActive}
               <!-- i18n-ignore: literal CSS value, not prose -->

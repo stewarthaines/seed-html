@@ -16,7 +16,6 @@
     sourceItems = [],
     unmanifestedItems = [],
     seedHtmlPresent = false,
-    advancedMode = true,
     readOnly = false,
     validationErrors = [],
     selectedItem = null,
@@ -38,7 +37,6 @@
     /** Whether the embedded editor (SEED.html) is present — shown as a
         non-deletable payload row next to SEED.zip. */
     seedHtmlPresent?: boolean;
-    advancedMode?: boolean;
     /** Read-only EPUB: no Load File button, no per-row delete. */
     readOnly?: boolean;
     validationErrors?: ValidationResult[];
@@ -80,33 +78,20 @@
   // Combine and filter items
   const allItems = $derived([
     ...manifestItems.map(item => ({ ...item, _type: 'manifest' as const })),
-    // Always show content.opf in both modes
+    // content.opf, then the individual SOURCE files
     {
       name: 'content.opf',
       path: 'content.opf',
       size: undefined,
       _type: 'opf' as const,
     },
-    // Advanced mode: show individual SOURCE files
-    ...(advancedMode ? sourceItems.map(item => ({ ...item, _type: 'source' as const })) : []),
+    ...sourceItems.map(item => ({ ...item, _type: 'source' as const })),
     // Strays ride the 'source' plumbing (selection, preview, download) but are
     // grouped separately below. Distinguishable by path: real SOURCE items
     // always start with SOURCE/.
     ...unmanifestedItems.map(item => ({ ...item, _type: 'source' as const })),
-    // Non-advanced mode: show the bundled editor-source archive placeholder
-    ...(!advancedMode
-      ? [
-          {
-            name: SOURCE_ARCHIVE_NAME,
-            path: SOURCE_ARCHIVE_NAME,
-            size: undefined,
-            _type: 'source-zip' as const,
-            isPlaceholder: true,
-          },
-        ]
-      : []),
     // The embedded editor build (SEED.html) — a non-manifest payload, shown in
-    // both modes next to SEED.zip. Informational and non-deletable.
+    // the SEED.zip group. Informational and non-deletable.
     ...(seedHtmlPresent
       ? [
           {
@@ -145,13 +130,6 @@
         return (
           sourceItem.name.toLowerCase().includes(searchText) ||
           sourceItem.path.toLowerCase().includes(searchText)
-        );
-      } else if (item._type === 'source-zip') {
-        // Editor-source archive placeholder
-        const sourceZipItem = item as any;
-        return (
-          sourceZipItem.name.toLowerCase().includes(searchText) ||
-          sourceZipItem.path.toLowerCase().includes(searchText)
         );
       } else {
         // OPF item
@@ -204,7 +182,6 @@
     const source = filteredItems.filter(
       i =>
         (i._type === 'source' && (i as SourceItem).path.startsWith('SOURCE/')) ||
-        i._type === 'source-zip' ||
         i._type === 'seed-html'
     );
     const strays = filteredItems.filter(
@@ -323,7 +300,7 @@
 
   const canMultiSelect = (
     item: ManifestItem | SourceItem,
-    type: 'manifest' | 'source' | 'opf' | 'source-zip' | 'seed-html'
+    type: 'manifest' | 'source' | 'opf' | 'seed-html'
   ): boolean => type === 'manifest' && (item as ManifestItem).mediaType !== 'application/xhtml+xml';
 
   // Range-eligible ids in on-screen order (collapsed groups excluded, so a
@@ -341,17 +318,14 @@
   const handleRowClick = (
     event: MouseEvent | KeyboardEvent,
     item: ManifestItem | SourceItem | any,
-    type: 'manifest' | 'source' | 'opf' | 'source-zip' | 'seed-html'
+    type: 'manifest' | 'source' | 'opf' | 'seed-html'
   ) => {
     // SEED.html is an informational, non-selectable payload row.
     if (type === 'seed-html') return;
-    // Treat source-zip as 'source' for compatibility with parent component
-    const dispatchType = type === 'source-zip' ? 'source' : type;
-
     if (!canMultiSelect(item, type)) {
       anchorId = null;
       onMultiSelectChange?.(new Set());
-      onItemSelect?.({ item, type: dispatchType });
+      onItemSelect?.({ item, type });
       return;
     }
 
@@ -362,7 +336,7 @@
       const b = visibleMultiIds.indexOf(id);
       if (a !== -1 && b !== -1) {
         onMultiSelectChange?.(new Set(rangeIds(visibleMultiIds, a, b)));
-        onItemSelect?.({ item, type: dispatchType });
+        onItemSelect?.({ item, type });
         return;
       }
       // The anchor is no longer visible — fall through to a plain select.
@@ -373,18 +347,18 @@
       else next.add(id);
       anchorId = id;
       onMultiSelectChange?.(next);
-      onItemSelect?.({ item, type: dispatchType });
+      onItemSelect?.({ item, type });
       return;
     }
     anchorId = id;
     onMultiSelectChange?.(new Set([id]));
-    onItemSelect?.({ item, type: dispatchType });
+    onItemSelect?.({ item, type });
   };
 
   const handleRowKeyDown = (
     event: KeyboardEvent,
     item: ManifestItem | SourceItem | any,
-    type: 'manifest' | 'source' | 'opf' | 'source-zip' | 'seed-html'
+    type: 'manifest' | 'source' | 'opf' | 'seed-html'
   ) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -399,7 +373,7 @@
 
   const isItemSelected = (
     item: ManifestItem | SourceItem | any,
-    type: 'manifest' | 'source' | 'opf' | 'source-zip' | 'seed-html'
+    type: 'manifest' | 'source' | 'opf' | 'seed-html'
   ) => {
     // An active multi-selection is the sole source of truth for manifest-row
     // highlighting — falling through to the single-selection match would leave
@@ -412,13 +386,11 @@
     // SEED.html is never selectable.
     if (type === 'seed-html') return false;
 
-    // Treat source-zip as 'source' for selection comparison
-    const compareType = type === 'source-zip' ? 'source' : type;
-    if (selectedItemType !== compareType) return false;
+    if (selectedItemType !== type) return false;
 
     if (type === 'manifest') {
       return (item as ManifestItem).id === (selectedItem as ManifestItem).id;
-    } else if (type === 'source' || type === 'source-zip') {
+    } else if (type === 'source') {
       return (item as SourceItem).path === (selectedItem as SourceItem).path;
     } else {
       return (item as any).path === (selectedItem as any).path;
@@ -600,7 +572,6 @@
                   class:selected={isSelected}
                   class:error={hasError}
                   class:source-item={itemType === 'source'}
-                  class:source-zip-item={itemType === 'source-zip'}
                   class:seed-html-item={itemType === 'seed-html'}
                   class:opf-item={itemType === 'opf'}
                   tabindex="0"
@@ -617,7 +588,7 @@
                     <span class="item-href" dir="ltr">
                       {itemType === 'manifest'
                         ? (item as ManifestItem).href
-                        : itemType === 'source' || itemType === 'source-zip'
+                        : itemType === 'source'
                           ? (item as SourceItem).path || (item as any).path
                           : (item as any).path}
                     </span>
@@ -817,13 +788,11 @@
     background-color: var(--color-bg-error);
   }
 
-  .manifest-row.source-zip-item,
   .manifest-row.seed-html-item {
     font-style: italic;
     background-color: var(--color-bg-muted, rgba(0, 0, 0, 0.05));
   }
 
-  .manifest-row.source-zip-item .item-href,
   .manifest-row.seed-html-item .item-href {
     color: var(--color-text-secondary);
   }

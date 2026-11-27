@@ -2,7 +2,6 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { waitFor } from 'storybook/test';
   import App from '../../App.svelte';
-  import { advancedMode } from '../../lib/stores/advanced-mode';
 
   // Screenshot recipes for the user manual (docs/user/seed.html-user-manual/).
   // Each story drives the real app to the exact state a manual illustration
@@ -34,7 +33,6 @@
       // created with Djot). Set through the store (not raw localStorage) so it
       // reliably overrides an advanced-mode story that ran earlier in the same
       // browser.
-      advancedMode.current = false;
       return {};
     },
   ]}
@@ -85,7 +83,6 @@
   tags={['!test']}
   loaders={[
     async () => {
-      advancedMode.current = false;
       return {};
     },
   ]}

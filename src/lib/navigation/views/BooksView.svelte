@@ -30,7 +30,6 @@
     onWorkspaceOpened,
     onWorkspaceChanged,
     currentWorkspaceId = null,
-    advancedMode = false,
   }: {
     onListWorkspaces: () => Promise<WorkspaceInfo[]>;
     onCreateNewRequested: () => void;
@@ -45,7 +44,6 @@
     onWorkspaceOpened?: (workspaceId: string) => void;
     onWorkspaceChanged?: (workspaceId: string | null) => void;
     currentWorkspaceId?: string | null;
-    advancedMode?: boolean;
   } = $props();
 
   let workspaces = $state<WorkspaceInfo[]>([]);
@@ -305,11 +303,7 @@
   </div>
 
   {#if showOpdsDialog}
-    <OPDSImportDialog
-      {advancedMode}
-      onImport={handleOpdsImport}
-      onClose={() => (showOpdsDialog = false)}
-    />
+    <OPDSImportDialog onImport={handleOpdsImport} onClose={() => (showOpdsDialog = false)} />
   {/if}
 
   {#if duplicateTarget}

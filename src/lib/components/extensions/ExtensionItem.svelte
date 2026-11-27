@@ -7,12 +7,19 @@
   interface Props {
     extension: ExtensionInfo;
     workspaceId: string;
-    isAdvancedMode: boolean;
+    /** Read-only book: the licence and removal are locked. */
+    readOnly?: boolean;
     extensionManager: ExtensionManager;
     onRemove: () => void;
   }
 
-  const { extension, workspaceId, isAdvancedMode, extensionManager, onRemove }: Props = $props();
+  const {
+    extension,
+    workspaceId,
+    readOnly = false,
+    extensionManager,
+    onRemove,
+  }: Props = $props();
 
   // State
   let showLicense = $state(false);
@@ -55,7 +62,7 @@
   }
 
   function handleLicenseChange(): void {
-    if (!isAdvancedMode) return;
+    if (readOnly) return;
 
     // Clear existing timeout
     if (saveTimeout) {
@@ -138,7 +145,7 @@
           type="button"
           class="btn btn-danger btn-sm"
           onclick={() => (confirming = true)}
-          disabled={!isAdvancedMode}
+          disabled={readOnly}
         >
           {$t('Remove')}
         </button>
@@ -157,7 +164,7 @@
       <textarea
         class="license-textarea"
         placeholder={$t('Paste {name} license text here', { name: extension.name })}
-        readonly={!isAdvancedMode}
+        readonly={readOnly}
         bind:value={licenseText}
         oninput={handleLicenseChange}
         disabled={isLoading}

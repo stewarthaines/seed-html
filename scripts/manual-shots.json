@@ -1,25 +1,21 @@
 {
-  "$comment": "Manual screenshot manifest: output image path -> the Storybook story that produces the state, the element to clip to, the app mode the shot documents, and optionally a viewport ({ width, height }, default 1280x800) so the layout fits the crop. Regenerate with `npm run manual-shots` (Storybook must be running). Stories live in src/stories/manual-shots/.",
+  "$comment": "Manual screenshot manifest: output image path -> the Storybook story that produces the state, the element to clip to, and optionally a viewport ({ width, height }, default 1280x800) so the layout fits the crop. Regenerate with `npm run manual-shots` (Storybook must be running). Stories live in src/stories/manual-shots/.",
   "shots": {
     "docs/user/seed.html-user-manual/Images/screen-new-project.png": {
       "story": "manual-shots-user-manual--new-project-dialog-basic-mode",
-      "clip": ".create-dialog",
-      "mode": "basic"
+      "clip": ".create-dialog"
     },
     "docs/user/seed.html-user-manual/Images/screen-import-catalog.png": {
       "story": "manual-shots-user-manual--import-from-catalog",
-      "clip": ".opds-dialog",
-      "mode": "basic"
+      "clip": ".opds-dialog"
     },
     "docs/user/seed.html-advanced-reference/Images/screenshot-epub-settings.png": {
       "story": "manual-shots-advanced-reference--epub-settings-transform-pipeline",
-      "clip": ".transform-pipeline-settings",
-      "mode": "advanced"
+      "clip": ".transform-pipeline-settings"
     },
     "docs/user/seed.html-first-book/Images/screen-books.png": {
       "story": "manual-shots-first-book--books-screen",
       "clip": ".app-shell",
-      "mode": "basic",
       "viewport": {
         "width": 800,
         "height": 300
@@ -27,13 +23,11 @@
     },
     "docs/user/seed.html-first-book/Images/screen-new-book.png": {
       "story": "manual-shots-first-book--new-book-dialog",
-      "clip": ".create-dialog",
-      "mode": "basic"
+      "clip": ".create-dialog"
     },
     "docs/user/seed.html-first-book/Images/screen-write.png": {
       "story": "manual-shots-first-book--write-and-preview",
       "clip": ".app-body",
-      "mode": "basic",
       "viewport": {
         "width": 1280,
         "height": 380
@@ -42,7 +36,6 @@
     "docs/user/seed.html-first-book/Images/screen-chapters.png": {
       "story": "manual-shots-first-book--two-chapters",
       "clip": ".write-sidebar",
-      "mode": "basic",
       "viewport": {
         "width": 1280,
         "height": 240
@@ -50,18 +43,15 @@
     },
     "docs/user/seed.html-first-book/Images/screen-phone.png": {
       "story": "manual-shots-first-book--phone-view",
-      "clip": ".preview-pane-container",
-      "mode": "basic"
+      "clip": ".preview-pane-container"
     },
     "docs/user/seed.html-first-book/Images/screen-download.png": {
       "story": "manual-shots-first-book--packaged",
-      "clip": ".card.primary",
-      "mode": "basic"
+      "clip": ".card.primary"
     },
     "docs/user/seed.html-recipes/Images/screen-family-finished.png": {
       "story": "manual-shots-family-history--finished-chapter",
       "clip": "iframe.preview-iframe",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -71,7 +61,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-panel.png": {
       "story": "manual-shots-family-history--record-and-panel",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -81,7 +70,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-tree.png": {
       "story": "manual-shots-family-history--family-tree",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -91,7 +79,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-path.png": {
       "story": "manual-shots-family-history--path-tree",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -101,7 +88,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-lifelines.png": {
       "story": "manual-shots-family-history--lifelines",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -111,7 +97,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-photo.png": {
       "story": "manual-shots-family-history--photograph-with-faces",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -121,7 +106,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-regions-panel.png": {
       "story": "manual-shots-family-history--photo-regions-panel",
       "clip": ".insert-panel-host",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 1800
@@ -131,7 +115,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-portraits.png": {
       "story": "manual-shots-family-history--portraits",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -141,7 +124,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-index.png": {
       "story": "manual-shots-family-history--index-of-people",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -151,7 +133,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-finding.png": {
       "story": "manual-shots-family-history--record-problem",
       "clip": ".main-content",
-      "mode": "basic",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -161,7 +142,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-transforms.png": {
       "story": "manual-shots-family-history--page-transforms",
       "clip": ".dom-transform-list",
-      "mode": "advanced",
       "viewport": {
         "width": 1300,
         "height": 900
@@ -171,7 +151,6 @@
     "docs/user/seed.html-recipes/Images/screen-family-chapters.png": {
       "story": "manual-shots-family-history--chapter-list",
       "clip": ".write-sidebar",
-      "mode": "basic",
       "ready": "body[data-shot-ready]",
       "viewport": {
         "width": 1000,
