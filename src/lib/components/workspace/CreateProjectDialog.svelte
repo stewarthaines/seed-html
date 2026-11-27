@@ -49,16 +49,23 @@
   // Djot is the default — it's the right choice unless the author specifically
   // wants another format. The picker shows Djot as the recommended pick with
   // the rest in a disclosure. Fall back to the first available format, then plain text.
-  let selectedId = $state(
-    untrack(() => textFormats.find(e => e.id === DJOT)?.id ?? textFormats[0]?.id ?? PLAIN)
+  const defaultId = $derived(
+    textFormats.find(e => e.id === DJOT)?.id ?? textFormats[0]?.id ?? PLAIN
   );
+  let selectedId = $state(untrack(() => defaultId));
+  // The catalog can arrive after the dialog opens: until the author picks a
+  // format, follow the default as it loads rather than keeping plain text.
+  let formatChosen = $state(false);
+  $effect(() => {
+    if (!formatChosen) selectedId = defaultId;
+  });
   // The recommended row (Djot) and the disclosed rest. When Djot isn't in the
   // catalog there is nothing to recommend — the flat list renders instead.
   const recommended = $derived(textFormats.find(e => e.id === DJOT) ?? null);
   const otherFormats = $derived(textFormats.filter(e => e.id !== DJOT));
-  // Open the disclosure from the start only when the preselected format lives
-  // inside it (i.e. Djot is absent); afterwards it keeps the user's state.
-  const othersInitiallyOpen = untrack(() => !textFormats.some(e => e.id === DJOT));
+  // Open the disclosure only when the preselected format lives inside it (Djot
+  // is absent); the attribute only changes with that, so a toggle by the user
+  // stands.
   // null = follow the title-derived hue; a number = explicit user choice.
   let coverHue = $state<number | null>(null);
   const effectiveHue = $derived(coverHue ?? titleHue(title.trim() || DEFAULT_TITLE));
@@ -185,7 +192,13 @@
       {#snippet formatRadio(ext: ExtensionCatalogEntry, isRecommended: boolean)}
         <div class="create-radio-row">
           <label class="create-radio">
-            <input type="radio" name="text-format" value={ext.id} bind:group={selectedId} />
+            <input
+              type="radio"
+              name="text-format"
+              value={ext.id}
+              bind:group={selectedId}
+              onchange={() => (formatChosen = true)}
+            />
             <span class="create-radio-text">
               <span class="create-radio-name">
                 {ext.name}
@@ -220,14 +233,20 @@
           {#if recommended}
             {@render formatRadio(recommended, true)}
           {/if}
-          <details class="create-formats-other" open={othersInitiallyOpen}>
+          <details class="create-formats-other" open={recommended === null}>
             <summary class="create-formats-summary">{$t('Other formats')}</summary>
             <div class="create-formats-list">
               {#each otherFormats as ext (ext.id)}
                 {@render formatRadio(ext, false)}
               {/each}
               <label class="create-radio">
-                <input type="radio" name="text-format" value={PLAIN} bind:group={selectedId} />
+                <input
+                  type="radio"
+                  name="text-format"
+                  value={PLAIN}
+                  bind:group={selectedId}
+                  onchange={() => (formatChosen = true)}
+                />
                 <span class="create-radio-text"
                   >{$t('Plain text')}
                   <span class="create-radio-desc"
