@@ -1,6 +1,6 @@
 # Remove Advanced mode
 
-Status: plan, revised 2026-11-27. Reviewed by Fable on 2026-11-26. The user decided on 2026-11-27 that the User Manual and the Advanced Reference retire with this change. Not started.
+Status: Phase 1 done on branch `remove-advanced-mode` 2026-11-27 (validate, build and story tests pass; fresh-profile pass in playwright-b on an editable and a read-only book), not yet committed or merged. Phase 2 not started. Reviewed by Fable on 2026-11-26. The user decided on 2026-11-27 that the User Manual and the Advanced Reference retire with this change.
 
 ## Goal
 
@@ -138,15 +138,15 @@ Topics the retired books covered that the remaining three books do not yet cover
 
 ## Checklist
 
-- [ ] Branch `remove-advanced-mode` cut from `main`
-- [ ] Phase 1: store, checkbox, gates, props and `hasProjects` removed
-- [ ] Phase 1: read-only guards on extension import, licence editing and generators
-- [ ] Phase 1: in-field extras follow the `Advanced details` disclosure
-- [ ] Phase 1: Details right pane defaults to Summary
-- [ ] Phase 1: manifest lists SOURCE files; placeholder gone
-- [ ] Phase 1: comments, stories, `manual-shots.json` mode field, capture script, `a11y-scan.mjs`
-- [ ] Phase 1: strings removed and extracted
-- [ ] Phase 1: validate, build and story tests pass; lint cap checked; fresh-profile pass on an editable and a read-only book
+- [x] Branch `remove-advanced-mode` cut from `main`
+- [x] Phase 1: store, checkbox, gates, props and `hasProjects` removed
+- [x] Phase 1: read-only guards on extension import, licence editing and generators
+- [x] Phase 1: in-field extras follow the `Advanced details` disclosure
+- [x] Phase 1: Details right pane defaults to Summary
+- [x] Phase 1: manifest lists SOURCE files; placeholder gone
+- [x] Phase 1: comments, stories, `manual-shots.json` mode field, capture script, `a11y-scan.mjs`
+- [x] Phase 1: strings removed and extracted
+- [x] Phase 1: validate, build and story tests pass; lint cap checked; fresh-profile pass on an editable and a read-only book
 - [ ] Phase 1 merged to `main`
 - [ ] Phase 2: two manuals deleted with their `BOOKS` entries, stories and shots
 - [ ] Phase 2: references to the retired manuals reworded (book.css comments, first-book outline, `docs/user/CLAUDE.md`, `DEPLOYMENT.md`, `DECISIONS.md`, `STORYBOOK.md`)
