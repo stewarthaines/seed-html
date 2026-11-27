@@ -51,26 +51,12 @@ export const BOOKS = [
     description:
       'How extensions combine in one kind of book, starting with family histories: records, trees, lifelines and named faces in photographs.',
   },
-  {
-    folder: 'seed.html-user-manual',
-    slug: 'user-manual',
-    title: 'User Manual',
-    description: 'How to make, check and publish a book with SEED.html.',
-  },
-  {
-    folder: 'seed.html-advanced-reference',
-    slug: 'advanced-reference',
-    title: 'Advanced Reference',
-    description:
-      'How to extend a book with scripts, extensions and generators, for readers who know JavaScript and EPUB.',
-    extensions: ['highlight'],
-  },
 ];
 
 /**
  * An outline section's chapter title. Outlines mark progress after two or more
  * spaces ("Extensions  (drafted)"); a parenthesis after one space is part of
- * the title ("Go further (Advanced Mode)").
+ * the title ("Add a picture (optional)").
  */
 function outlineTitle(text) {
   const marker = text.search(/ {2,}\(/);

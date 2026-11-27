@@ -206,7 +206,7 @@ npm run build:i18n && npm run build:plugins && npm run deploy
 
 ## Docs Site
 
-The user manual and advanced reference are also published as web pages under `/docs/<language>/<book>/`, built from the same chapter files in `docs/user/` by Eleventy through the app's own markdown-it transform (design: `process/DOCS_SITE.md`).
+The books in `docs/user/` registered in `BOOKS` (`docs/site/lib/books.js`) are published as web pages under `/docs/<language>/<book>/`, built from their chapter files by Eleventy through the app's own djot and markdown-it transforms (design: `process/DOCS_SITE.md`).
 
 - `npm run build:docs` writes `dist/docs/` and its Pagefind search index; `npm run dev:docs` serves it at http://localhost:8080/docs/ with live reload, building into its own `dist-docs-dev/` so a running dev server and a build or validate never write the same files.
 - The docs build also writes the release feed, `dist/releases.xml`, from the newest releases in `CHANGELOG.md` (design: `process/RELEASE_FEED.md`). It fails when a release heading is malformed, a published release has no list items, or the newest release is not the `package.json` version, so cut the changelog section with the version bump. Push to Codeberg before deploying: feed entries link to the changelog on the GitHub mirror.

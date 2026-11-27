@@ -162,7 +162,7 @@ saveWorkspaceSettings(workspaceId: string, settings: WorkspaceSettings): Promise
 
 ```typescript
 const settings = await settingsManager.loadWorkspaceSettings('workspace-123');
-settings.editor.advanced_mode = true;
+settings.editor.preview_delay_ms = 800;
 await settingsManager.saveWorkspaceSettings('workspace-123', settings);
 ```
 
@@ -185,7 +185,7 @@ const defaults = settingsManager.getDefaultWorkspaceSettings();
 // Returns: {
 //   bust_cache: false,
 //   draft_id: 0,
-//   editor: { advanced_mode: false, preview_delay_ms: 500 }
+//   editor: { preview_delay_ms: 500 }
 // }
 ```
 
@@ -525,7 +525,6 @@ interface WorkspaceSettings {
   draft_id: number; // Current draft version number
   editor?: {
     preview_delay_ms: number; // Delay before preview updates (100-2000)
-    advanced_mode: boolean; // Show advanced features and JSON preview
   };
 }
 ```
@@ -671,7 +670,6 @@ async function loadWorkspaceSettings(workspaceId: string): Promise<WorkspaceSett
       draft_id: metadata.draft_id ?? 0,
       editor: metadata.editor ?? {
         preview_delay_ms: 500,
-        advanced_mode: false,
       },
     };
   } catch {

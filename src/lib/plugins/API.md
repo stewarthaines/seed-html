@@ -226,7 +226,7 @@ The three frames may be alive at once (the Settings sheet opens over Share). The
 
 ## Enablement
 
-Plugin enablement is user-controlled in **Settings**, gated behind **Project Settings → Advanced Mode**. When Advanced Mode is on, the settings page shows a list of available plugins, each with an **enable/disable checkbox**. A plugin's surface uses the plugin only when it is available _and_ enabled; otherwise the core feature is shown.
+Plugin enablement is user-controlled in **Settings › Plugins**, which lists the available plugins, each with an **enable/disable checkbox**. A plugin's surface uses the plugin only when it is available _and_ enabled; otherwise the core feature is shown.
 
 Enabled state is persisted via the settings service.
 

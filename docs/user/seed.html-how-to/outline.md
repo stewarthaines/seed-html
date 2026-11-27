@@ -1,6 +1,6 @@
 # How-to Guides — Outline
 
-Task guides for readers who have made a book (Your First Book) and now want one particular thing done. Each `##` section is one chapter, `Text/<slug>.dj`, its `#` heading matching the section title; sections with no chapter yet are planned and the docs site skips them. Begun 2026-11-10 against the app at localhost:5173 (Basic Mode).
+Task guides for readers who have made a book (Your First Book) and now want one particular thing done. Each `##` section is one chapter, `Text/<slug>.dj`, its `#` heading matching the section title; sections with no chapter yet are planned and the docs site skips them. Begun 2026-11-10 against the app at localhost:5173.
 
 Each guide is named for the reader's goal, not the feature. It opens with one sentence on when you would want it, then numbered steps, then only what the reader needs to know to finish. One way to do the task, the plainest; no tour of alternatives, no explanation of how it works (that belongs in a later "How SEED.html works" book). Djot, one line per paragraph; controls are `[Label]{.ui}`, form fields `*Field*`.
 
@@ -40,7 +40,7 @@ Groups (the docs site lists chapters flat, in this order): Start, Write, Describ
 
 ## Let readers choose servings or a reading level
 
-`let-readers-choose-servings-or-a-reading-level` — Advanced Mode, Settings › Content transforms › Reader choices; frontmatter `choices:`, `:choose:{of=…}`, `when=`; recipe blocks with the quantity shorthand; `mode: cover` for practice.
+`let-readers-choose-servings-or-a-reading-level` — Settings › Content transforms › Reader choices; frontmatter `choices:`, `:choose:{of=…}`, `when=`; recipe blocks with the quantity shorthand; `mode: cover` for practice.
 
 ## Use your own cover image
 
@@ -48,11 +48,11 @@ Groups (the docs site lists chapters flat, in this order): Start, Write, Describ
 
 ## Fill in the details a catalog shows
 
-`fill-in-the-details-a-catalog-shows` — Book › Details: title, creators, languages, description; the rest is Advanced Mode.
+`fill-in-the-details-a-catalog-shows` — Book › Details: title, creators, languages, description; the rest is under Advanced details.
 
 ## Describe your book's accessibility
 
-`describe-your-books-accessibility` — Advanced Mode, Advanced details › Accessibility: summary, features, hazards.
+`describe-your-books-accessibility` — Book › Details › Advanced details › Accessibility: summary, features, hazards.
 
 ## Find accessibility problems
 
@@ -95,4 +95,4 @@ None yet. Candidates, each a story in `src/stories/manual-shots/` with an entry 
 - Once a cover is your own image, the Cover view offers no way back to a generated cover.
 - The chapter ID error ("Invalid ID format…") is an untranslated English string from the spine service.
 - The folder sync window says "{n} file(s) unchanged": the count is not pluralised.
-- Details in Basic Mode shows Rendition Properties (layout, page progression, orientation, spread, flow), which a new author is unlikely to need.
+- Details shows Rendition Properties (layout, page progression, orientation, spread, flow), which a new author is unlikely to need.

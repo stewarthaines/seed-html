@@ -1,18 +1,6 @@
 {
   "$comment": "Manual screenshot manifest: output image path -> the Storybook story that produces the state, the element to clip to, and optionally a viewport ({ width, height }, default 1280x800) so the layout fits the crop. Regenerate with `npm run manual-shots` (Storybook must be running). Stories live in src/stories/manual-shots/.",
   "shots": {
-    "docs/user/seed.html-user-manual/Images/screen-new-project.png": {
-      "story": "manual-shots-user-manual--new-project-dialog-basic-mode",
-      "clip": ".create-dialog"
-    },
-    "docs/user/seed.html-user-manual/Images/screen-import-catalog.png": {
-      "story": "manual-shots-user-manual--import-from-catalog",
-      "clip": ".opds-dialog"
-    },
-    "docs/user/seed.html-advanced-reference/Images/screenshot-epub-settings.png": {
-      "story": "manual-shots-advanced-reference--epub-settings-transform-pipeline",
-      "clip": ".transform-pipeline-settings"
-    },
     "docs/user/seed.html-first-book/Images/screen-books.png": {
       "story": "manual-shots-first-book--books-screen",
       "clip": ".app-shell",
