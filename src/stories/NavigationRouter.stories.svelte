@@ -56,7 +56,7 @@
 
     const settings = await canvas.findByTestId('nav-settings', {}, { timeout: 20000 });
     await userEvent.click(settings);
-    await canvas.findByRole('heading', { name: /Settings/i }, { timeout: 20000 });
+    await canvas.findByRole('heading', { level: 2, name: /Settings/i }, { timeout: 20000 });
   }}
 >
   <App />
