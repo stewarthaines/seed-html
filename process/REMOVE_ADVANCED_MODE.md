@@ -1,6 +1,6 @@
 # Remove Advanced mode
 
-Status: Phase 1 done on branch `remove-advanced-mode` 2026-11-27 (validate, build and story tests pass; fresh-profile pass in playwright-b on an editable and a read-only book), not yet committed or merged. Phase 2 not started. Reviewed by Fable on 2026-11-26. The user decided on 2026-11-27 that the User Manual and the Advanced Reference retire with this change.
+Status: Phases 1 and 2 done on branch `remove-advanced-mode` 2026-11-27; Phase 1 committed, not yet merged to `main`. Release not started. Reviewed by Fable on 2026-11-26. The user decided on 2026-11-27 that the User Manual and the Advanced Reference retire with this change.
 
 ## Goal
 
@@ -148,11 +148,11 @@ Topics the retired books covered that the remaining three books do not yet cover
 - [x] Phase 1: strings removed and extracted
 - [x] Phase 1: validate, build and story tests pass; lint cap checked; fresh-profile pass on an editable and a read-only book
 - [ ] Phase 1 merged to `main`
-- [ ] Phase 2: two manuals deleted with their `BOOKS` entries, stories and shots
-- [ ] Phase 2: references to the retired manuals reworded (book.css comments, first-book outline, `docs/user/CLAUDE.md`, `DEPLOYMENT.md`, `DECISIONS.md`, `STORYBOOK.md`)
-- [ ] Phase 2: mode removed from Your First Book, How-to Guides and Book Recipes
-- [ ] Phase 2: developer docs updated
-- [ ] Phase 2: shots regenerated and checked; validate passes; final grep clean
+- [x] Phase 2: two manuals deleted with their `BOOKS` entries, stories and shots
+- [x] Phase 2: references to the retired manuals reworded (book.css comments, first-book outline, `docs/user/CLAUDE.md`, `DEPLOYMENT.md`, `DECISIONS.md`, `STORYBOOK.md`)
+- [x] Phase 2: mode removed from Your First Book, How-to Guides and Book Recipes
+- [x] Phase 2: developer docs updated
+- [x] Phase 2: shots regenerated and checked; validate passes; final grep clean
 - [ ] Phase 2 merged to `main`
 - [ ] Release: changelog lines, `DECISIONS.md` entry, metrics
 - [ ] Told the user about the in-app manual copies, the sample catalog and the deploy
