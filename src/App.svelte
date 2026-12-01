@@ -1496,6 +1496,10 @@
         const started = performance.now();
         await manager.switchToSpineItem(item.idref);
         await manager.forcePreviewUpdate();
+        // The chapter's XHTML is saved with its own hrefs; the blob URLs were
+        // only for this render. Revoke them so a book with more pictures than
+        // the manager's cap renders to the end.
+        scratchBlobs.cleanup();
         const ms = Math.round(performance.now() - started);
         const error = lastError as string | null;
         results.push(

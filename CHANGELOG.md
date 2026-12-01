@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Search the text of every chapter from the Write sidebar, and jump straight to each match.
 
+### Fixed
+
+- Re-rendering every chapter before packaging now reaches the end of a book with many pictures.
+
 ## [0.31.1] - 2026-11-25
 
 ### Changed
