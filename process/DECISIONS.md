@@ -46,5 +46,5 @@ Settled and declined items, one entry each, newest first within a section. Read 
 
 - **Deploys are local and separate from pushing.** `npm run build:i18n && npm run build:plugins && npm run deploy` (wrangler to Cloudflare Pages). Codeberg CI deploys were disabled 2026-07-18 because runners were unavailable; the workflow is `workflow_dispatch` only. Releases also publish the npm package from `npm-package/` (`docs/DEPLOYMENT.md`).
 - **The Codeberg repository is private; GitHub is the public mirror.** Reader-facing links use `github.com/stewarthaines/seed-html`. `origin` stays Codeberg.
-- **The user manual ships as a sample SEED EPUB read inside the app.** Screenshots of the whole app are redundant there; illustrate with cropped affordances (`docs/user/CLAUDE.md`).
+- **~~The user manual ships as a sample SEED EPUB read inside the app.~~** Superseded 2026-11-27: the User Manual and the Advanced Reference are retired (`process/REMOVE_ADVANCED_MODE.md`). Still in force for the remaining docs books, which are read as EPUBs too: prefer cropped affordances to whole-app screenshots (`docs/user/CLAUDE.md`).
 - **Extension descriptions are one or two sentences of benefit**, never usage documentation; extensions render untranslated, so brevity counts twice.

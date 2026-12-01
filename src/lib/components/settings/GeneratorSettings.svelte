@@ -4,7 +4,7 @@
   Project Settings → Generators. Lets the user define a generator by hand: a name,
   optional description, a list of options, and a script file (exporting
   generateText(ctx, options)). Mirrors the "Import JavaScript Extension" flow and is
-  advanced-mode gated. Persists via the generator-store (SOURCE/generators/<id>/).
+  locked on a read-only book. Persists via the generator-store (SOURCE/generators/<id>/).
 -->
 <script lang="ts">
   import { t } from '$lib/i18n';
@@ -23,14 +23,15 @@
 
   let {
     workspaceId,
-    isAdvancedMode = false,
+    readOnly = false,
     group = 'project-settings',
     open = false,
     onChanged,
     framed = true,
   }: {
     workspaceId: string;
-    isAdvancedMode?: boolean;
+    /** Read-only book: generators can't be created, edited or removed. */
+    readOnly?: boolean;
     /** Accordion group this section belongs to (SettingsSection `name`). */
     group?: string;
     /** Start expanded. */
@@ -234,7 +235,7 @@ function generateText(ctx, options) {
   }
 
   async function handleSave(): Promise<void> {
-    if (!isAdvancedMode || saving) return;
+    if (readOnly || saving) return;
     error = null;
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -296,7 +297,7 @@ function generateText(ctx, options) {
   }
 
   async function handleRemove(id: string): Promise<void> {
-    if (!isAdvancedMode) return;
+    if (readOnly) return;
     error = null;
     try {
       await deleteGenerator(fileStorage, workspaceId, id);
@@ -334,7 +335,7 @@ function generateText(ctx, options) {
                 type="button"
                 class="btn btn-secondary btn-sm"
                 onclick={() => startEdit(g)}
-                disabled={!isAdvancedMode}
+                disabled={readOnly}
               >
                 {$t('Edit')}
               </button>
@@ -364,7 +365,7 @@ function generateText(ctx, options) {
                   type="button"
                   class="btn btn-danger btn-sm"
                   onclick={() => (confirmingId = g.manifest.id)}
-                  disabled={!isAdvancedMode}
+                  disabled={readOnly}
                 >
                   {$t('Remove')}
                 </button>
@@ -376,25 +377,22 @@ function generateText(ctx, options) {
     {/if}
 
     <!-- Create / overwrite -->
-    <div class="gs-create" class:disabled={!isAdvancedMode}>
+    <div class="gs-create" class:disabled={readOnly}>
       <h4>{editingId ? $t('Edit generator') : $t('Add a generator')}</h4>
       {#if !editingId}
         <p class="gs-help">
           {$t("Create scaffolds a starter script, editable from the chapter editor's file menu.")}
         </p>
       {/if}
-      {#if !isAdvancedMode}
-        <p class="advanced-mode-note">{$t('Advanced Mode required for extension management')}</p>
-      {/if}
 
       <div class="gs-field">
         <label class="gs-label" for="gs-name">{$t('Name')}</label>
-        <input id="gs-name" class="gs-input" bind:value={name} disabled={!isAdvancedMode} />
+        <input id="gs-name" class="gs-input" bind:value={name} disabled={readOnly} />
       </div>
 
       <div class="gs-field">
         <label class="gs-label" for="gs-desc">{$t('Description')}</label>
-        <input id="gs-desc" class="gs-input" bind:value={description} disabled={!isAdvancedMode} />
+        <input id="gs-desc" class="gs-input" bind:value={description} disabled={readOnly} />
       </div>
 
       <div class="gs-options">
@@ -404,7 +402,7 @@ function generateText(ctx, options) {
             type="button"
             class="btn btn-secondary btn-sm"
             onclick={addOption}
-            disabled={!isAdvancedMode}
+            disabled={readOnly}
           >
             {$t('Add option')}
           </button>
@@ -418,7 +416,7 @@ function generateText(ctx, options) {
               onchange={e =>
                 patchOption(i, { type: e.currentTarget.value as GeneratorOption['type'] })}
               aria-label={$t('Option type')}
-              disabled={!isAdvancedMode}
+              disabled={readOnly}
             >
               {#each optionTypeLabels as ot (ot.value)}
                 <option value={ot.value}>{ot.label}</option>
@@ -430,7 +428,7 @@ function generateText(ctx, options) {
               value={row.name}
               oninput={e => patchOption(i, { name: e.currentTarget.value })}
               aria-label={$t('Option key')}
-              disabled={!isAdvancedMode}
+              disabled={readOnly}
             />
             <input
               class="gs-input"
@@ -438,7 +436,7 @@ function generateText(ctx, options) {
               value={row.label}
               oninput={e => patchOption(i, { label: e.currentTarget.value })}
               aria-label={$t('Option label')}
-              disabled={!isAdvancedMode}
+              disabled={readOnly}
             />
             {#if row.type === 'boolean'}
               <label class="gs-check">
@@ -446,7 +444,7 @@ function generateText(ctx, options) {
                   type="checkbox"
                   checked={row.boolDefault}
                   onchange={e => patchOption(i, { boolDefault: e.currentTarget.checked })}
-                  disabled={!isAdvancedMode}
+                  disabled={readOnly}
                 />
                 <span>{$t('Default on')}</span>
               </label>
@@ -457,7 +455,7 @@ function generateText(ctx, options) {
                 value={row.choices}
                 oninput={e => patchOption(i, { choices: e.currentTarget.value })}
                 aria-label={$t('Choices')}
-                disabled={!isAdvancedMode}
+                disabled={readOnly}
               />
             {:else}
               <input
@@ -466,7 +464,7 @@ function generateText(ctx, options) {
                 value={row.textDefault}
                 oninput={e => patchOption(i, { textDefault: e.currentTarget.value })}
                 aria-label={$t('Default value')}
-                disabled={!isAdvancedMode}
+                disabled={readOnly}
               />
             {/if}
             <button
@@ -474,7 +472,7 @@ function generateText(ctx, options) {
               class="btn btn-danger btn-sm"
               onclick={() => removeOption(i)}
               aria-label={$t('Remove option')}
-              disabled={!isAdvancedMode}
+              disabled={readOnly}
             >
               <X size={14} aria-hidden="true" />
             </button>
@@ -501,7 +499,7 @@ function generateText(ctx, options) {
           type="button"
           class="btn btn-primary btn-sm"
           onclick={handleSave}
-          disabled={!isAdvancedMode || saving}
+          disabled={readOnly || saving}
         >
           {saving ? $t('Saving…') : editingId ? $t('Save changes') : $t('Create generator')}
         </button>
@@ -687,12 +685,5 @@ function generateText(ctx, options) {
   .gs-actions {
     display: flex;
     justify-content: flex-end;
-  }
-
-  .advanced-mode-note {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--color-text-tertiary);
-    font-style: italic;
   }
 </style>

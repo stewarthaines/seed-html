@@ -82,7 +82,6 @@
     transformWarnings = [],
     availableFiles1 = [],
     availableFiles2 = [],
-    advancedMode = false,
     editorMode = 'single',
     pane1SelectedFile = '',
     pane2SelectedFile = '',
@@ -135,9 +134,6 @@
         | 'preview-head'
         | 'generator';
     }>;
-    /** Basic mode hides JavaScript/transform entries from the file dropdowns —
-        JS isn't exposed as editable there. */
-    advancedMode?: boolean;
     editorMode?: 'single' | 'dual';
     pane1SelectedFile?: string;
     pane2SelectedFile?: string;
@@ -174,26 +170,13 @@
     onWorkspaceUpdate?: (workspace: WorkspaceState) => void;
   } = $props();
 
-  // Basic mode hides JavaScript, transform-script, generator and preview-head
-  // entries, so power-user surfaces aren't offered as editable; text, CSS and
-  // translation references stay (translators aren't power users).
-  const isEditableInBasicMode = (type: string) =>
-    type === 'text' || type === 'locale-text' || type === 'css';
-  const visibleFiles1 = $derived(
-    advancedMode ? availableFiles1 : availableFiles1.filter(f => isEditableInBasicMode(f.type))
-  );
-  const visibleFiles2 = $derived(
-    advancedMode ? availableFiles2 : availableFiles2.filter(f => isEditableInBasicMode(f.type))
-  );
-
   // The files menu of a pane: the chapter's own text first, then the files that
-  // shape every chapter, then the scripts that make chapters. Basic mode sees
-  // only the first two (visibleFiles1 is already filtered).
+  // shape every chapter, then the scripts that make chapters.
   const OPEN_SECOND_PANE = '__open-second-pane';
   const menuGroupOf = (type: string): 'chapter' | 'every' | 'made' =>
     type === 'text' || type === 'locale-text' ? 'chapter' : type === 'css' ? 'every' : 'made';
   function filesMenuItemsFor(pane: 1 | 2): MenuItem[] {
-    const visible = pane === 1 ? visibleFiles1 : visibleFiles2;
+    const visible = pane === 1 ? availableFiles1 : availableFiles2;
     const selected = pane === 1 ? pane1SelectedFile : pane2SelectedFile;
     const groups: { key: 'chapter' | 'every' | 'made'; label: string }[] = [
       { key: 'chapter', label: $t('This chapter') },

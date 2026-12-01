@@ -105,20 +105,12 @@ async function ensureWorkspaceInner(page) {
 }
 
 // Seed a throwaway extension so the per-extension rows (ExtensionItem) get scanned —
-// they're data-dependent and otherwise never render. Requires advanced mode (which also
-// reveals the full project settings). Idempotent: skips if one already exists (it
-// persists in OPFS across the light/dark passes).
+// they're data-dependent and otherwise never render. Idempotent: skips if one
+// already exists (it persists in OPFS across the light/dark passes).
 async function ensureDemoExtension(page) {
   await clickNav(page, 'Settings');
-  // The sheet shows one section at a time: Advanced mode lives under You ›
-  // Advanced mode, the extension import under This book › Format (which
-  // only lists once advanced mode is on).
-  await page.locator('[data-testid="settings-section-advanced"]').first().click();
-  const advanced = page.getByRole('checkbox', { name: /Advanced mode/i }).first();
-  if ((await advanced.count()) && !(await advanced.isChecked())) {
-    await advanced.check();
-    await page.waitForTimeout(400);
-  }
+  // The sheet shows one section at a time: the extension import is under
+  // This book › Format.
   await page.locator('[data-testid="settings-section-format"]').first().click();
   await page.waitForTimeout(400);
   if ((await page.locator('.extension-item').count()) === 0) {
@@ -188,7 +180,7 @@ async function scanAllViews(page, theme) {
     }
     if (await visit('Share')) await scan('Share');
     if (await visit('Book')) {
-      // Navigation is reached from Contents in advanced mode, not a section.
+      // Navigation is reached from Contents, not a section.
       for (const name of ['Contents', 'Details', 'Files']) {
         if (await visit(name)) await scan(name);
       }
@@ -208,12 +200,12 @@ async function scanAllViews(page, theme) {
       console.warn(`\nWARN [${theme}]: could not open the Spine editor: ${e.message}`);
     }
 
-    // Re-scan Settings with advanced mode on and an extension installed, so the
+    // Re-scan Settings with an extension installed, so the
     // per-extension rows (ExtensionItem) — which only render when extensions exist —
     // get checked in both themes.
     try {
       await ensureDemoExtension(page);
-      await scan('Settings (advanced + extension)');
+      await scan('Settings (with an extension)');
     } catch (e) {
       console.warn(`\nWARN [${theme}]: could not seed/scan extensions: ${e.message}`);
     }

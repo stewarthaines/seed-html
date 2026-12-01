@@ -45,13 +45,13 @@ export interface PrintSettings {
   page_size: string;
   margin: 'narrow' | 'normal' | 'wide';
   /**
-   * Advanced mode: free-form CSS `@page size` value (e.g. '140mm 216mm') passed
+   * Free-form CSS `@page size` value (e.g. '140mm 216mm') passed
    * through verbatim to Paged.js. When set (non-empty) it overrides `page_size`,
    * which is preserved so switching back to a preset round-trips.
    */
   custom_size?: string;
   /**
-   * Advanced mode: free-form CSS `margin` value (e.g. '20mm 15mm 25mm 15mm')
+   * Free-form CSS `margin` value (e.g. '20mm 15mm 25mm 15mm')
    * passed through verbatim to Paged.js. When set (non-empty) it overrides the
    * `margin` preset, which is preserved for round-tripping.
    */

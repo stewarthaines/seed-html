@@ -1,9 +1,8 @@
 /*
- * book.css — How-to Guides
+ * book.css — Book Recipes
  *
- * The User Manual's affordance styles (seed.html-user-manual/Styles/book.css),
- * less its icon glyphs and the "Try it" callout, which this book does not use.
- * Keep the shared rules in step with that file.
+ * Affordance styles shared by the docs books (first-book, how-to, recipes).
+ * Keep the shared rules in step across the three files.
  */
 
 /* --- Names of on-screen controls -------------------------------------------
@@ -38,7 +37,7 @@ img.figure {
 }
 
 /* Cropped UI screenshots (raster PNGs). Combine with .figure for layout:
- *   ![alt](../Images/screen-new-project.png){.figure .screenshot} */
+ *   ![alt](../Images/screen-new-book.png){.figure .screenshot} */
 img.screenshot {
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 6px;

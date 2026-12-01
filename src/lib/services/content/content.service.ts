@@ -201,7 +201,7 @@ export class ContentService {
         },
         {
           // Empty preview <head> fragment. Authors add inline <style>/<script> here
-          // (Advanced mode → "Preview: head.xml" in the editor) for authoring-time
+          // ("Preview: head.xml" in the editor) for authoring-time
           // feedback; it's injected into the preview only, never the packaged EPUB.
           path: 'SOURCE/preview/head.xml',
           content: '',

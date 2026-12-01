@@ -11,7 +11,9 @@
     identifierType?: string;
     additionalIdentifiers?: IdentifierEntry[];
     saving?: boolean;
-    advancedMode?: boolean;
+    /** Show every refinement, not only those already populated (the Details
+        page's "Advanced details" disclosure is open). */
+    showAllFields?: boolean;
     getFieldError?: (name: string) => string;
     onfieldChange?: (event: CustomEvent<{ field: string; value: any }>) => void;
     onfieldSave?: (event: CustomEvent<{ field: string; value: any }>) => void;
@@ -24,7 +26,7 @@
     identifierType = '',
     additionalIdentifiers = [],
     saving = false,
-    advancedMode = false,
+    showAllFields = false,
     getFieldError = () => '',
     onfieldChange,
     onfieldSave,
@@ -32,9 +34,10 @@
     ongenerateIdentifier,
   }: Props = $props();
 
-  // Advanced refinements show in advanced mode, or when already populated.
-  const showType = $derived(advancedMode || !!identifierType?.trim());
-  const showAdditional = $derived(advancedMode || additionalIdentifiers.length > 0);
+  // Refinements show when the Advanced details disclosure is open, or when
+  // already populated.
+  const showType = $derived(showAllFields || !!identifierType?.trim());
+  const showAdditional = $derived(showAllFields || additionalIdentifiers.length > 0);
 
   const typeOptions = $derived(
     IDENTIFIER_TYPE_OPTIONS.map(o => ({ value: o.value, label: $t(o.label) }))

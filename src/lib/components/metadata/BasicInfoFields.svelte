@@ -16,7 +16,8 @@
     metadata?: EPUBMetadata;
     validationErrors?: ValidationResult[];
     saving?: boolean;
-    advancedMode?: boolean;
+    /** Show every refinement (the "Advanced details" disclosure is open). */
+    showAllFields?: boolean;
     onfieldChange?: (event: CustomEvent<{ field: string; value: any }>) => void;
     onfieldSave?: (event: CustomEvent<{ field: string; value: any }>) => void;
     onfieldFocus?: (event: CustomEvent<{ field: keyof EPUBMetadata | null }>) => void;
@@ -29,7 +30,7 @@
     metadata = { title: '', language: [], identifier: '' },
     validationErrors = [],
     saving = false,
-    advancedMode = false,
+    showAllFields = false,
     onfieldChange,
     onfieldSave,
     onfieldFocus,
@@ -99,7 +100,7 @@
           titleFileAs={metadata.titleFileAs}
           additionalTitles={metadata.additionalTitles}
           {saving}
-          {advancedMode}
+          {showAllFields}
           {getFieldError}
           {onfieldChange}
           {onfieldSave}
@@ -121,7 +122,7 @@
           identifierType={metadata.identifierType}
           additionalIdentifiers={metadata.additionalIdentifiers}
           {saving}
-          {advancedMode}
+          {showAllFields}
           {getFieldError}
           {onfieldChange}
           {onfieldSave}
@@ -134,7 +135,7 @@
         field="creator"
         creators={metadata.creator ?? []}
         {saving}
-        {advancedMode}
+        {showAllFields}
         legend={$t('Creators')}
         addLabel={$t('Add Another Creator')}
         namePlaceholder={$t('Creator name')}

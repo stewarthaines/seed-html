@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25\n"
-"PO-Revision-Date: 2026-11-25\n"
+"POT-Creation-Date: 2026-11-27\n"
+"PO-Revision-Date: 2026-11-27\n"
 "Language: en\n"
 "Language-Team: \n"
 "Last-Translator: \n"
@@ -498,21 +498,12 @@ msgstr ""
 msgid "Additional title"
 msgstr ""
 
-#: src/lib/components/metadata/MetadataEditor.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Advanced"
 msgstr ""
 
 #: src/lib/components/metadata/MetadataEditor.svelte
 msgid "Advanced details"
-msgstr ""
-
-#: src/lib/navigation/views/SettingsView.svelte
-msgid "Advanced mode"
-msgstr ""
-
-#: src/lib/components/settings/GeneratorSettings.svelte
-msgid "Advanced Mode required for extension management"
 msgstr ""
 
 #: src/lib/components/spine/sr-walk.ts
@@ -3291,10 +3282,6 @@ msgstr ""
 
 #: src/App.svelte
 msgid "Metadata"
-msgstr ""
-
-#: src/lib/components/metadata/SimpleMetadataView.svelte
-msgid "Metadata Summary"
 msgstr ""
 
 #: src/lib/components/spine/PreviewSurface.svelte

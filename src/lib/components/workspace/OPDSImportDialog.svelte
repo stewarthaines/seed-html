@@ -17,13 +17,9 @@
   let {
     onImport,
     onClose,
-    advancedMode = false,
   }: {
     onImport: (sourceUrl: string) => Promise<void>;
     onClose: () => void;
-    /** Advanced mode reveals the free-form catalog URL + Fetch; basic mode is
-        limited to the built-in/saved feeds in the dropdown. */
-    advancedMode?: boolean;
   } = $props();
 
   let url = $state('');
@@ -199,30 +195,27 @@
       {/if}
     </div>
 
-    <!-- Advanced mode only: fetch an arbitrary catalog URL. Basic mode sticks to
-         the built-in/saved feeds in the dropdown above. -->
-    {#if advancedMode}
-      <div class="opds-url-row">
-        <input
-          bind:this={urlInput}
-          bind:value={url}
-          type="url"
-          class="opds-url-input"
-          placeholder={$t('https://example.com/catalog.json')}
-          aria-label={$t('Catalog URL')}
-          onkeydown={handleUrlKeydown}
-          disabled={loading || importing}
-        />
-        <button
-          type="button"
-          class="btn btn-primary"
-          onclick={fetchFeed}
-          disabled={!url.trim() || loading || importing}
-        >
-          {loading ? $t('Loading…') : $t('Fetch')}
-        </button>
-      </div>
-    {/if}
+    <!-- Or fetch any catalog by its address. -->
+    <div class="opds-url-row">
+      <input
+        bind:this={urlInput}
+        bind:value={url}
+        type="url"
+        class="opds-url-input"
+        placeholder={$t('https://example.com/catalog.json')}
+        aria-label={$t('Catalog URL')}
+        onkeydown={handleUrlKeydown}
+        disabled={loading || importing}
+      />
+      <button
+        type="button"
+        class="btn btn-primary"
+        onclick={fetchFeed}
+        disabled={!url.trim() || loading || importing}
+      >
+        {loading ? $t('Loading…') : $t('Fetch')}
+      </button>
+    </div>
 
     {#if error}
       <p class="opds-error" role="alert">{error}</p>

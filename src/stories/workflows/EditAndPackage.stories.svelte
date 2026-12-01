@@ -53,8 +53,13 @@
     const chapter = await canvas.findByTestId('spine-item-chapter01', {}, { timeout: 60000 });
     await userEvent.click(chapter);
 
-    // Append a line in the chapter editor (the plain-text pane).
-    const editor = await canvas.findByRole('textbox', {}, { timeout: 60000 });
+    // Append a line in the chapter editor, found by its accessible name (the
+    // file it holds) so other textboxes on the page don't make it ambiguous.
+    const editor = await canvas.findByRole(
+      'textbox',
+      { name: 'chapter01.txt' },
+      { timeout: 60000 }
+    );
     await userEvent.click(editor);
     await userEvent.keyboard('{End}');
     await userEvent.type(editor, '\n\nA line typed by the workflow story.');
@@ -66,8 +71,9 @@
     const packageButton = await canvas.findByTestId('package-epub', {}, { timeout: 15000 });
     await userEvent.click(packageButton);
 
-    // The packaged artifact appears in the Publish list (Download action row).
-    await canvas.findByRole('button', { name: 'Download' }, { timeout: 60000 });
+    // The packaged artifact appears in the Publish list (Download action row);
+    // the view can offer more than one Download button.
+    await canvas.findAllByRole('button', { name: 'Download' }, { timeout: 60000 });
   }}
 >
   <App />

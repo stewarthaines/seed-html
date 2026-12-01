@@ -60,7 +60,7 @@ export const MARGIN_MM: Record<PrintSettings['margin'], number> = {
  * left the screen at the chosen size while Chrome printed onto its default paper.
  * It stays overridable by the book's own CSS (linked after this). Undefined
  * settings resolve to the previous defaults (A4 / 18mm / page numbers on).
- * Advanced-mode `custom_size` / `custom_margin` strings pass through verbatim
+ * `custom_size` / `custom_margin` strings pass through verbatim
  * and take precedence over the presets.
  */
 function printPageCss(print: PrintSettings | undefined): string {

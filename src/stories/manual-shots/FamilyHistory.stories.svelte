@@ -2,7 +2,6 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { waitFor } from 'storybook/test';
   import App from '../../App.svelte';
-  import { advancedMode } from '../../lib/stores/advanced-mode';
   import { seedProject } from '../utils/seed-project';
   import { familyHistoryBook, photoMarkup, MARGARET_RECORD } from './family-history-book';
 
@@ -40,12 +39,10 @@
 
   /**
    * Seed the family with `demo` as the chapter to open. `plugins` lists the
-   * plugin ids to switch on; every other story runs with none. `advanced`
-   * turns on Advanced Mode, for shots of the settings it reveals.
+   * plugin ids to switch on; every other story runs with none.
    */
-  function seedWith(id, title, sourceText, { plugins = [], advanced = false } = {}) {
+  function seedWith(id, title, sourceText, { plugins = [] } = {}) {
     return async () => {
-      advancedMode.current = advanced;
       // Start from the default preview: a device or setting chosen in an
       // earlier story persists in this browser.
       for (const key of Object.keys(localStorage)) {
@@ -364,7 +361,7 @@ married: 1890-04-09
 
 <Story
   name="Page Transforms"
-  loaders={[seedWith(undefined, undefined, undefined, { advanced: true })]}
+  loaders={[seedWith()]}
   parameters={{
     docs: {
       description: {

@@ -2,14 +2,12 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { waitFor } from 'storybook/test';
   import App from '../../App.svelte';
-  import { advancedMode } from '../../lib/stores/advanced-mode';
   import { seedProject } from '../utils/seed-project';
 
   // Screenshot recipes for the Your First Book tutorial
   // (docs/user/seed.html-first-book/). Each story drives the real app to the
   // state one illustration shows and ends there; scripts/capture-manual-shots.js
-  // photographs the element named in scripts/manual-shots.json. The tutorial
-  // documents Basic Mode only.
+  // photographs the element named in scripts/manual-shots.json.
   //
   // The seeded stories install the djot extension, so the book matches what
   // New book makes: djot chapters and the djot text transform.
@@ -43,16 +41,9 @@
 
   const MORNING = ['# Morning', '', 'By morning the sea was calm again.'].join('\n');
 
-  /** Basic Mode, set through the store so it overrides an earlier advanced story. */
-  async function basicMode() {
-    advancedMode.current = false;
-    return {};
-  }
-
   /** The tutorial's book with one or both chapters written, opened on Write. */
   function seedTutorialBook(chapterCount) {
     return async () => {
-      advancedMode.current = false;
       // Start from the default preview (Fill, no theme or text size): a device
       // or setting chosen in an earlier story persists in this browser.
       for (const key of Object.keys(localStorage)) {
@@ -96,7 +87,6 @@
 
 <Story
   name="Books Screen"
-  loaders={[basicMode]}
   parameters={{
     docs: {
       description: {
@@ -123,7 +113,6 @@
 
 <Story
   name="New Book Dialog"
-  loaders={[basicMode]}
   parameters={{
     docs: {
       description: {

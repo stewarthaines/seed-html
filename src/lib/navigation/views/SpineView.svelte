@@ -73,7 +73,6 @@
     transformEngine = null as any,
     readOnly = false,
     runScripts = false,
-    advancedMode = false,
     audioPluginUrl = null,
     photoPluginUrl = null,
     placeMapsPluginUrl = null,
@@ -94,8 +93,6 @@
     /** A book made elsewhere previews with its scripts only when this is on
      *  for the book (process/PREVIEW_SERVED_BOOK.md). */
     runScripts?: boolean;
-    /** Basic mode hides JavaScript/transform entries from the file dropdown. */
-    advancedMode?: boolean;
     /** Resolved iframe src for the audio clip panel plugin (supersedes the
         built-in audio clip editor when set). */
     audioPluginUrl?: string | null;
@@ -558,9 +555,9 @@
           });
         }
 
-        // Preview-only <head> fragment (Advanced mode). Authoring-time CSS/JS that
-        // surfaces hidden markup in the preview without touching the published
-        // XHTML. Gated like JS entries; created on first save for older projects.
+        // Preview-only <head> fragment. Authoring-time CSS/JS that surfaces hidden
+        // markup in the preview without touching the published XHTML. Created on
+        // first save for older projects.
         files.push({
           value: 'preview-head',
           label: basename(previewHeadPath),
@@ -573,7 +570,7 @@
       // Generator scripts — editable here alongside transforms. They run on demand
       // from the Generators panel (not the render pipeline); listing them lets you
       // view/edit the source. Their own 'generator' type (JS syntax; grouped apart
-      // from reading-system JS) — also keeps them Advanced-mode-only.
+      // from reading-system JS).
       for (const gen of context.generators) {
         files.push({
           value: `generator-${gen.manifest.id}`,
@@ -1722,7 +1719,6 @@
       bind:this={editorPaneRef}
       {availableFiles1}
       {availableFiles2}
-      {advancedMode}
       transformError={$transformError}
       transformWarnings={$transformWarnings}
       editorMode={paneState.mode}

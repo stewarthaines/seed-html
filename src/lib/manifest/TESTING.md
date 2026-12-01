@@ -496,13 +496,12 @@ describe('Cache Management', () => {
 });
 ```
 
-### Advanced Mode Features
+### SOURCE Directory Features
 
 **Test Scenarios:**
 
 - ✅ SOURCE directory listing
 - ✅ SOURCE file content access
-- ✅ Advanced mode detection
 - ✅ SOURCE.zip extraction integration
 
 ## 3. Storybook Stories
@@ -835,7 +834,7 @@ export const INVALID_MANIFEST_ITEMS = [
 
 - All WorkspaceManager interactions
 - Cache management operations
-- Advanced mode functionality
+- SOURCE directory operations
 - Concurrent operation handling
 
 **Error Handling:**

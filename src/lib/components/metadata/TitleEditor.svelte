@@ -10,7 +10,9 @@
     titleFileAs?: string;
     additionalTitles?: TitleEntry[];
     saving?: boolean;
-    advancedMode?: boolean;
+    /** Show every refinement, not only those already populated (the Details
+        page's "Advanced details" disclosure is open). */
+    showAllFields?: boolean;
     getFieldError?: (name: string) => string;
     onfieldChange?: (event: CustomEvent<{ field: string; value: any }>) => void;
     onfieldSave?: (event: CustomEvent<{ field: string; value: any }>) => void;
@@ -22,17 +24,17 @@
     titleFileAs = '',
     additionalTitles = [],
     saving = false,
-    advancedMode = false,
+    showAllFields = false,
     getFieldError = () => '',
     onfieldChange,
     onfieldSave,
     onfieldFocus,
   }: Props = $props();
 
-  // Advanced refinements show in advanced mode, or whenever they already carry a
-  // value (so populated metadata is never hidden).
-  const showFileAs = $derived(advancedMode || !!titleFileAs?.trim());
-  const showAdditional = $derived(advancedMode || additionalTitles.length > 0);
+  // Refinements show when the Advanced details disclosure is open, or whenever
+  // they already carry a value (so populated metadata is never hidden).
+  const showFileAs = $derived(showAllFields || !!titleFileAs?.trim());
+  const showAdditional = $derived(showAllFields || additionalTitles.length > 0);
 
   // Additional titles use the EPUB title-type vocabulary minus "main" (that is
   // the primary title above).

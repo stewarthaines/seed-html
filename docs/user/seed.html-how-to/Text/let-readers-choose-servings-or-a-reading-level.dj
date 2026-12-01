@@ -2,11 +2,8 @@
 
 In a recipe book, readers can choose how many people they are cooking for and which measures they use, and the quantities change to match. In a language course, readers can choose a level, and the text they do not need stays hidden until they tap it. This works in books written in Djot, in reading apps that run a book's scripts.
 
-This feature is in Advanced Mode.
-
-1. Click [Settings]{.ui}, then [General]{.ui}, and tick [Advanced mode]{.ui}.
-2. Click [Content transforms]{.ui}. Find [Reader choices]{.ui} and click [Add to project]{.ui}. Close the settings.
-3. At the very top of your first chapter, list the choices between two lines of three hyphens. Give each choice a label and its values, in order. Every reader starts on the first value.
+1. Click [Settings]{.ui}, then [Content transforms]{.ui}. Find [Reader choices]{.ui} and click [Add to project]{.ui}. Close the settings.
+2. At the very top of your first chapter, list the choices between two lines of three hyphens. Give each choice a label and its values, in order. Every reader starts on the first value.
 
 ``` yaml
 ---
@@ -22,13 +19,13 @@ choices:
 ---
 ```
 
-4. Where the reader should choose, write a line like this one. It becomes a row of buttons.
+3. Where the reader should choose, write a line like this one. It becomes a row of buttons.
 
 ```
 :choose:{of=measure}
 ```
 
-5. Mark text that belongs to one value with `when=`. A word or phrase goes in square brackets, followed by its value. A paragraph gets its value on the line above it.
+4. Mark text that belongs to one value with `when=`. A word or phrase goes in square brackets, followed by its value. A paragraph gets its value on the line above it.
 
 ```
 Add [500 ml]{when=measure:metric}[1 pint]{when=measure:imperial}[2 cups]{when=measure:volume} of water.

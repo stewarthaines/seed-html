@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25\n"
-"PO-Revision-Date: 2026-11-25\n"
+"POT-Creation-Date: 2026-11-27\n"
+"PO-Revision-Date: 2026-11-27\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -517,7 +517,6 @@ msgstr "Zusätzliche Informationen"
 msgid "Additional title"
 msgstr "Zusätzlicher Titel"
 
-#: src/lib/components/metadata/MetadataEditor.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Advanced"
 msgstr "Erweitert"
@@ -525,14 +524,6 @@ msgstr "Erweitert"
 #: src/lib/components/metadata/MetadataEditor.svelte
 msgid "Advanced details"
 msgstr "Erweiterte Angaben"
-
-#: src/lib/navigation/views/SettingsView.svelte
-msgid "Advanced mode"
-msgstr "Erweiterter Modus"
-
-#: src/lib/components/settings/GeneratorSettings.svelte
-msgid "Advanced Mode required for extension management"
-msgstr "Für die Erweiterungsverwaltung ist der erweiterte Modus erforderlich"
 
 #: src/lib/components/spine/sr-walk.ts
 msgid "afterword"
@@ -3311,10 +3302,6 @@ msgstr "Nachricht:"
 #: src/App.svelte
 msgid "Metadata"
 msgstr "Metadaten"
-
-#: src/lib/components/metadata/SimpleMetadataView.svelte
-msgid "Metadata Summary"
-msgstr "Metadaten-Zusammenfassung"
 
 #: src/lib/components/spine/PreviewSurface.svelte
 msgid "Missing files"

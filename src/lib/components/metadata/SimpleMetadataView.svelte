@@ -19,18 +19,9 @@
     coverSettings?: { hue?: number; mode?: CoverMode; title?: string; author?: string };
     /** Kept for the caller's sake; the Cover screen generates covers now. */
     onGenerateCover?: (hue?: number, mode?: CoverMode) => Promise<void>;
-    // When embedded under an external tab strip (advanced mode), hide the built-in
-    // "Metadata Summary" header so it isn't doubled up.
-    showHeader?: boolean;
   }
 
-  let {
-    workspace,
-    focusedField = null,
-    workspaceService,
-    coverSettings,
-    showHeader = true,
-  }: Props = $props();
+  let { workspace, focusedField = null, workspaceService, coverSettings }: Props = $props();
 
   let metadata = $derived(workspace?.opf?.metadata);
 
@@ -108,12 +99,6 @@
 </script>
 
 <div class="simple-metadata-view">
-  {#if showHeader}
-    <div class="preview-header">
-      <span class="file-name">{$t('Metadata Summary')}</span>
-    </div>
-  {/if}
-
   {#if metadata}
     <div class="preview-body">
       <div class="metadata-summary">
@@ -193,25 +178,6 @@
     background: var(--color-bg-primary);
     border-radius: var(--radius-md);
     overflow: hidden;
-  }
-
-  .preview-header {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    /* Match the sidebar/pane header height + grey (see PaneHeader) so top bars align. */
-    min-height: var(--touch-target-min);
-    padding: 0 var(--space-3);
-    background: var(--color-bg-tertiary);
-    border-bottom: 1px solid var(--color-border-default);
-    box-sizing: border-box;
-  }
-
-  .file-name {
-    font-family: var(--font-mono);
-    font-weight: var(--font-medium);
-    color: var(--color-text-primary);
   }
 
   .preview-body {

@@ -10,7 +10,9 @@
     field: CreatorMetadataFields;
     creators?: Creator[];
     saving?: boolean;
-    advancedMode?: boolean;
+    /** Show every refinement, not only those already populated (the Details
+        page's "Advanced details" disclosure is open). */
+    showAllFields?: boolean;
     legend: string;
     addLabel: string;
     namePlaceholder: string;
@@ -25,7 +27,7 @@
     field,
     creators = [],
     saving = false,
-    advancedMode = false,
+    showAllFields = false,
     legend,
     addLabel,
     namePlaceholder,
@@ -131,7 +133,7 @@
           </div>
         {/if}
 
-        {#if advancedMode || creator.fileAs?.trim()}
+        {#if showAllFields || creator.fileAs?.trim()}
           <div class="file-as-row">
             <TextMetadataField
               id="{field}-fileas-{index}"

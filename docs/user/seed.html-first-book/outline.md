@@ -1,6 +1,6 @@
 # Your First Book — Outline
 
-A tutorial, separate from the User Manual and the Advanced Reference: one path from nothing to a packaged EPUB open in a reading app, with no alternatives and no explanations of why. Alternatives belong in the how-to topics of the reworked manual; explanations in "How SEED.html works". Drafted 2026-11-10 against the app at localhost:5173 (the Books / Write / Book / Share layout).
+A tutorial, separate from the How-to Guides and the Book Recipes: one path from nothing to a packaged EPUB open in a reading app, with no alternatives and no explanations of why. Alternatives belong in the How-to Guides; explanations in "How SEED.html works". Drafted 2026-11-10 against the app at localhost:5173 (the Books / Write / Book / Share layout).
 
 Each `##` section is one chapter, `Text/<slug>.dj`, its `#` heading matching the section title. Djot, one line per paragraph; controls are `[Label]{.ui}`, form fields `*Field*`. The docs site (`npm run dev:docs`) renders `.dj` with the app's djot transform; the book is registered in `docs/site/lib/books.js`. Each chapter is one step, short enough to read on a phone beside the app.
 

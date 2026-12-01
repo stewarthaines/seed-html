@@ -7,9 +7,8 @@ import * as path from 'path';
  *
  * scripts/manual-shots.json maps each image path (inside a manual's Images/
  * directory) to the story that produces the state, the element to clip to,
- * the app mode the shot documents, optionally a `ready` selector the story
- * sets once it has reached its end state, and optionally a viewport
- * ({ width, height }, default 1280×800). Stories live under
+ * optionally a `ready` selector the story sets once it has reached its end
+ * state, and optionally a viewport ({ width, height }, default 1280×800). Stories live under
  * src/stories/manual-shots/ and end on the exact state to photograph.
  *
  * Images are written in place — review the resulting docs diff like any
@@ -38,8 +37,8 @@ async function captureManualShots() {
   let failures = 0;
 
   for (const [out, shot] of entries) {
-    // A fresh context per shot: clean localStorage keeps each recipe's app-mode
-    // loader deterministic (no leakage from a prior shot), and avoids the
+    // A fresh context per shot: clean localStorage keeps each recipe's loader
+    // deterministic (no leakage from a prior shot), and avoids the
     // slowdown of an accumulated context tipping heavy recipes over the wait.
     // A shot may set a smaller viewport so the app's layout fits the crop
     // (a short window keeps an editor shot from being mostly empty space).
@@ -49,7 +48,7 @@ async function captureManualShots() {
     });
     const page = await context.newPage();
     try {
-      console.log(`Capturing ${out} (${shot.mode} mode)...`);
+      console.log(`Capturing ${out}...`);
       await page.goto(`${SB_URL}/iframe.html?id=${shot.story}&viewMode=story`);
       // Network idle can never arrive (a 404 whose body nobody reads stays
       // in flight for Playwright), so it only bounds the wait. A shot whose

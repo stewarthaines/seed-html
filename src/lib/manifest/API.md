@@ -37,10 +37,9 @@ interface IManifestManager {
   getManifestOrder(workspaceId: string): Promise<string[]>;
   validateManifest(workspaceId: string): Promise<ValidationResult[]>;
 
-  // Advanced mode operations
+  // SOURCE directory operations
   listSourceItems(workspaceId: string): Promise<SourceItem[]>;
   getSourceItemContent(workspaceId: string, sourcePath: string): Promise<ArrayBuffer | string>;
-  isAdvancedModeEnabled(workspaceId: string): Promise<boolean>;
 
   // Utility operations
   generateItemId(fileName: string): string;
@@ -452,7 +451,7 @@ listSourceItems(workspaceId: string): Promise<SourceItem[]>
 **Side Effects:**
 
 - Lists contents of SOURCE directory via WorkspaceManager
-- May return empty array if Advanced Mode is disabled or SOURCE doesn't exist
+- May return an empty array if SOURCE doesn't exist
 
 **Usage:**
 
@@ -669,19 +668,14 @@ const file = fileInput.files[0];
 const binaryItem = await manager.createFileItem('workspace-123', file);
 ```
 
-### Advanced Mode Operations
+### SOURCE Directory Operations
 
 ```typescript
-// Check if advanced mode is enabled
-const isAdvanced = await manager.isAdvancedModeEnabled('workspace-123');
+// List SOURCE directory contents
+const sourceItems = await manager.listSourceItems('workspace-123');
 
-if (isAdvanced) {
-  // List SOURCE directory contents
-  const sourceItems = await manager.listSourceItems('workspace-123');
-
-  // Access SOURCE file content
-  const sourceContent = await manager.getSourceItemContent('workspace-123', 'settings.json');
-}
+// Access SOURCE file content
+const sourceContent = await manager.getSourceItemContent('workspace-123', 'settings.json');
 ```
 
 ## Testing Requirements
@@ -694,7 +688,7 @@ if (isAdvanced) {
 4. **Cache behavior** (cache hits, misses, invalidation, cleanup)
 5. **Validation logic** for all manifest item fields and constraints
 6. **File operations** with various file sizes and types
-7. **Advanced mode** functionality and SOURCE directory operations
+7. **SOURCE directory** operations
 
 ### Integration Tests Should Cover:
 

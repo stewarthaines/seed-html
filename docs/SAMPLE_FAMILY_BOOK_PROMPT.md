@@ -26,7 +26,7 @@ Use the Playwright MCP browser tools only (browser_navigate, browser_evaluate, b
 
 1. Navigate to SITE, wait 4 s.
 2. Click the "Projects" button, then the button with data-testid="create-project" (text "Create New"). In the dialog set the Title input to TITLE and click "Create". Wait 4 s. Confirm localStorage.seedhtml_app_workspace_id is set.
-3. Click the "Settings" nav button. If a button "Advanced mode" exists, click it (the extension catalog is hidden in Basic mode). Find the catalog card whose text contains "Family History" (choose the deepest element containing both that text and a button "Add to project") and click that button. Wait 6 s. Verify via OPFS that SOURCE/extensions/family-history/person.schema.json exists: navigator.storage.getDirectory() → workspaces/<workspace id>/SOURCE/extensions/family-history/
+3. Click the "Settings" nav button. Find the catalog card whose text contains "Family History" (choose the deepest element containing both that text and a button "Add to project") and click that button. Wait 6 s. Verify via OPFS that SOURCE/extensions/family-history/person.schema.json exists: navigator.storage.getDirectory() → workspaces/<workspace id>/SOURCE/extensions/family-history/
 4. Click the sidebar spine item [data-testid="spine-item-chapter01"], wait 1.5 s.
 5. For each chapter in order, one evaluate call per chapter:
    - First chapter: rename chapter01. Others: click the previous chapter's spine item, wait 0.6 s, click the button whose aria-label is "Append Item" (it has no text), wait 1.2 s, find the new spine item id by diffing [data-testid^="spine-item-"] before and after.
@@ -104,5 +104,5 @@ Everyone in the records, by surname.
 ## Notes for whoever runs it
 
 - The book is created in the private storage of the browser the agent drives. To use it elsewhere, set PACKAGE to yes and import the EPUB.
-- The two traps that cost time on the first run are already in the prompt: the catalog is hidden until Advanced mode is on, and an unquoted comma inside a YAML flow mapping splits the record, which the validator reports as a bad `partner`.
+- The trap that cost time on the first run is already in the prompt: an unquoted comma inside a YAML flow mapping splits the record, which the validator reports as a bad `partner`.
 - The extension's own documentation is the header of `extensions/family-history/transformFamily.js`; the record keys are in `extensions/family-history/person.schema.json`.
