@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Re-rendering every chapter before packaging now reaches the end of a book with many pictures.
+- In Safari, a picture used twice in a chapter, such as a photo with its faces in a portrait strip, shows in the preview again.
 
 ## [0.31.1] - 2026-11-25
 

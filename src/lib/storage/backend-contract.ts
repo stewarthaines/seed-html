@@ -158,6 +158,18 @@ export function describeBackendContract(def: BackendContractDef): void {
       expect(info.lastModified).toBeInstanceOf(Date);
     });
 
+    // Cached blob URLs are keyed on this time: one that moves between reads
+    // revokes a URL the moment its file is referenced again.
+    it('getFileInfo keeps the modification time between reads', async () => {
+      await backend.writeFile(WS, 'steady.bin', toBuffer(new Uint8Array(10)));
+
+      const first = await backend.getFileInfo(WS, 'steady.bin');
+      await backend.readFile(WS, 'steady.bin');
+      const second = await backend.getFileInfo(WS, 'steady.bin');
+
+      expect(second.lastModified.getTime()).toBe(first.lastModified.getTime());
+    });
+
     it('deleteFile removes the file', async () => {
       await backend.writeFile(WS, 'OEBPS/goner.txt', textBuffer('x'));
 

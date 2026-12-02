@@ -395,7 +395,11 @@ export class OPFSSyncBackend implements StorageBackend {
     if (!result.success) {
       throw new Error(result.error || 'Failed to get file info');
     }
-    return result.data?.fileInfo || { size: 0, lastModified: new Date() };
+    // No made-up stand-in: a "now" time would make every cached blob URL look
+    // stale (see blob-url-manager isStaleSnapshot).
+    const fileInfo = result.data?.fileInfo;
+    if (!fileInfo) throw new Error('File info missing from the storage worker reply');
+    return fileInfo;
   }
 
   async getQuota(): Promise<StorageQuota> {
@@ -1043,10 +1047,15 @@ export class FileStorageAPI {
       const fileHandle = await (backend as any).getFileHandle(workspaceId, filePath, false);
       return await fileHandle.getFile();
     } else if (backendType === 'opfs-sync') {
-      // For OPFS sync backend, fall back to reading content and creating File
+      // The worker backend can't hand over the stored File, so build one from
+      // its bytes — carrying the stored modification time, which is what
+      // tells a cached blob URL whether its file has changed. Info is read
+      // before the bytes: a write landing between the two reads then looks
+      // stale and is re-read, never old bytes under a new time.
+      const info = await this.getFileInfo(workspaceId, filePath);
       const content = await this.readFile(workspaceId, filePath);
       const fileName = filePath.split('/').pop() || 'file';
-      return new File([content], fileName);
+      return new File([content], fileName, { lastModified: info.lastModified.getTime() });
     } else {
       throw new Error('Direct file access not supported for IndexedDB backend');
     }
