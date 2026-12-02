@@ -352,8 +352,11 @@ interface FileStorageAPI {
   // OPFS optimization methods
   supportsDirectBlobURLs(): boolean;
   getFile(workspaceId: string, filePath: string): Promise<File>;
+  getFileInfo(workspaceId: string, filePath: string): Promise<{ size: number; lastModified: Date }>;
 }
 ```
+
+A cached URL is reused until its file changes: the manager stamps each OPFS blob with the file's `lastModified` and `size`, and on a cache hit compares that stamp against `getFileInfo` (metadata only, no bytes). Both backends must therefore report the stored modification time, unchanged between writes — `getFile` on the worker backend builds its `File` with that time. A time that moves on every call would revoke a URL the moment the same file is referenced again, leaving the first reference broken.
 
 ### Error Classes
 

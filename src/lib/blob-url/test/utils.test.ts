@@ -13,6 +13,7 @@ import type { BlobURLManagerConfig } from '../types.js';
 const mockFileStorage = {
   supportsDirectBlobURLs: vi.fn(() => true),
   getFile: vi.fn(),
+  getFileInfo: vi.fn(),
   readFile: vi.fn(),
   readTextFile: vi.fn(),
   writeFile: vi.fn(),
@@ -416,7 +417,11 @@ describe('Blob URL Manager Utilities', () => {
     });
 
     it('should reuse cached URLs efficiently', async () => {
-      mockFileStorage.getFile.mockResolvedValue(new File(['test'], 'test.file'));
+      mockFileStorage.getFile.mockResolvedValue(
+        new File(['test'], 'test.file', { lastModified: 1000 })
+      );
+      // The cache-hit check reads metadata only; the file is unchanged.
+      mockFileStorage.getFileInfo.mockResolvedValue({ size: 4, lastModified: new Date(1000) });
 
       // Create same URL multiple times - serialize to test caching properly
       // Note: We serialize these calls because createBlobURL is designed for serial usage.

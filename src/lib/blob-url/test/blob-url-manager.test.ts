@@ -13,6 +13,7 @@ import type { BlobURLManagerConfig } from '../types.js';
 const mockFileStorage = {
   supportsDirectBlobURLs: vi.fn(),
   getFile: vi.fn(),
+  getFileInfo: vi.fn(),
   readFile: vi.fn(),
   readTextFile: vi.fn(),
   writeFile: vi.fn(),
@@ -177,8 +178,9 @@ describe('BlobURLManager', () => {
     });
 
     it('should cache blob URLs by original href', async () => {
-      const mockFile = new File(['test'], 'test.jpg');
+      const mockFile = new File(['test'], 'test.jpg', { lastModified: 1000 });
       mockFileStorage.getFile.mockResolvedValue(mockFile);
+      mockFileStorage.getFileInfo.mockResolvedValue({ size: 4, lastModified: new Date(1000) });
       mockCreateObjectURL.mockReturnValue('blob:null/cached-url');
 
       const url1 = await manager.createBlobURL('images/test.jpg');
@@ -197,6 +199,8 @@ describe('BlobURLManager', () => {
       mockCreateObjectURL.mockReturnValueOnce('blob:null/first');
       const first = await manager.createBlobURL('Misc/parts.mpd');
 
+      // The cache-hit check reads metadata only.
+      mockFileStorage.getFileInfo.mockResolvedValue({ size: 5, lastModified: new Date(2000) });
       mockFileStorage.getFile.mockResolvedValue(
         new File(['newer'], 'parts.mpd', { lastModified: 2000 })
       );

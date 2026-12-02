@@ -533,16 +533,18 @@ export class BlobURLManager {
   /**
    * Whether a cached zero-copy blob's file has changed (or gone) since the
    * blob was made. Blobs made from a copy of the content never go stale.
+   * Reads the file's metadata only: on the worker backend, getFile would
+   * read every byte of the file on every cache hit.
    */
   private async isStaleSnapshot(filePath: string): Promise<boolean> {
     const stamp = this.snapshots.get(filePath);
     if (stamp === undefined || !this.activeWorkspaceId) return false;
     try {
-      const file = await this.fileStorage.getFile(
+      const info = await this.fileStorage.getFileInfo(
         this.activeWorkspaceId,
         this.resolveManifestPath(filePath)
       );
-      return snapshotStamp(file) !== stamp;
+      return stampOf(info.lastModified.getTime(), info.size) !== stamp;
     } catch {
       return true;
     }
@@ -631,6 +633,10 @@ export class BlobURLManager {
 }
 
 // What identifies one version of a stored file: its modification time and size.
+function stampOf(lastModified: number, size: number): string {
+  return `${lastModified}:${size}`;
+}
+
 function snapshotStamp(file: File): string {
-  return `${file.lastModified}:${file.size}`;
+  return stampOf(file.lastModified, file.size);
 }
