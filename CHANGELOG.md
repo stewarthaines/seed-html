@@ -13,9 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-04
+
 ### Added
 
 - Search the text of every chapter from the Write sidebar, and jump straight to each match.
+
+### Changed
+
+- Every feature is available to everyone: Advanced mode is gone, and so are the User Manual and Advanced Reference that went with it.
 
 ### Fixed
 
