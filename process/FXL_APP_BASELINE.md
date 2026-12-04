@@ -39,24 +39,24 @@ These held in every reader tested. A book that keeps to them should run in all o
 
 ## Where the readers differ
 
-| | Books, iOS | Books, macOS | Lis-a, Android |
-| --- | --- | --- | --- |
-| Engine (approx. Baseline) | 2025 on iPadOS 18.7; 2023 on iOS 16.7 | 2023 (macOS 13) | 2025 (Chrome 158) |
-| Origin | `ibooksimg://<hash>`, follows the book's iCloud copy | same | `https://readium`, pages in an iframe |
-| Module tags / inserted modules / import maps | no / no / no | no / no / no | no / yes / yes |
-| Book file fetch | status 0, no type | status 0, no type | 200, typed |
-| Blob URLs, `createImageBitmap`, `instantiateStreaming` | no | no | yes |
-| localStorage / IndexedDB / OPFS | yes / yes / no | yes / yes / not tested | no / yes / yes |
-| Cookies, Cache API | no | no | yes |
-| Network | none | none | open |
-| Frame rate | 30 | 60 | 60 |
-| Reader takes a gesture | silently (no `pointercancel`) | not tested | with `pointercancel` |
-| Plain button taps | iPad: reach the page, clicks lost on quick repeats; iPhone: never reach the page | clicks lost on fast repeats | all clicks arrive |
-| Keyboard | on-screen keyboard not tested | none reaches the page (arrows turn pages) | typing works; keys arrive as "Unidentified" |
-| Range input | not tested | disabled | not tested |
-| Audio after a tap | inside and 1 s after | not tested | inside and 1 s after |
-| `epubReadingSystem` | yes | yes | no |
-| Missing | service workers, `vibrate`, camera/mic, fullscreen | the same, and `speechSynthesis` | SharedWorker, `speechSynthesis`, fullscreen |
+|                                                        | Books, iOS                                                                       | Books, macOS                              | Lis-a, Android                              |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------- |
+| Engine (approx. Baseline)                              | 2025 on iPadOS 18.7; 2023 on iOS 16.7                                            | 2023 (macOS 13)                           | 2025 (Chrome 158)                           |
+| Origin                                                 | `ibooksimg://<hash>`, follows the book's iCloud copy                             | same                                      | `https://readium`, pages in an iframe       |
+| Module tags / inserted modules / import maps           | no / no / no                                                                     | no / no / no                              | no / yes / yes                              |
+| Book file fetch                                        | status 0, no type                                                                | status 0, no type                         | 200, typed                                  |
+| Blob URLs, `createImageBitmap`, `instantiateStreaming` | no                                                                               | no                                        | yes                                         |
+| localStorage / IndexedDB / OPFS                        | yes / yes / no                                                                   | yes / yes / not tested                    | no / yes / yes                              |
+| Cookies, Cache API                                     | no                                                                               | no                                        | yes                                         |
+| Network                                                | none                                                                             | none                                      | open                                        |
+| Frame rate                                             | 30                                                                               | 60                                        | 60                                          |
+| Reader takes a gesture                                 | silently (no `pointercancel`)                                                    | not tested                                | with `pointercancel`                        |
+| Plain button taps                                      | iPad: reach the page, clicks lost on quick repeats; iPhone: never reach the page | clicks lost on fast repeats               | all clicks arrive                           |
+| Keyboard                                               | on-screen keyboard not tested                                                    | none reaches the page (arrows turn pages) | typing works; keys arrive as "Unidentified" |
+| Range input                                            | not tested                                                                       | disabled                                  | not tested                                  |
+| Audio after a tap                                      | inside and 1 s after                                                             | not tested                                | inside and 1 s after                        |
+| `epubReadingSystem`                                    | yes                                                                              | yes                                       | no                                          |
+| Missing                                                | service workers, `vibrate`, camera/mic, fullscreen                               | the same, and `speechSynthesis`           | SharedWorker, `speechSynthesis`, fullscreen |
 
 ## What this means for the platform
 
