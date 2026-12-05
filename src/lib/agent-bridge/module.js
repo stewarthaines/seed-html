@@ -242,7 +242,8 @@ export function start(ctx) {
       // prompt has already had its reminder cue. What earns a cue is a write
       // that failed for a reason they would otherwise discover much later — a
       // stale hash, an open editor, a verification mismatch.
-      if (request.tool === 'write_file' && !error?.denied && !error?.unanswered) play('error');
+      const isWrite = request.tool === 'write_file' || request.tool === 'edit_file';
+      if (isWrite && !error?.denied && !error?.unanswered) play('error');
       send(JSON.stringify({ id: request.id, ok: false, error: String(error?.message ?? error) }));
     } finally {
       endActivity();
@@ -334,7 +335,29 @@ async function handleTool(ctx, session, ui, tool, params) {
       if (file.size > 512 * 1024) return { binary: true, size: file.size, hash };
       // NUL byte in the first KB → binary; report size only
       if (bytes.slice(0, 1024).includes(0)) return { binary: true, size: file.size, hash };
-      return { text: new TextDecoder().decode(bytes), size: file.size, hash };
+      const text = new TextDecoder().decode(bytes);
+      const { offset, limit } = params;
+      if (offset === undefined && limit === undefined) return { text, size: file.size, hash };
+      // A slice of lines, with the whole file's hash: enough to form an edit
+      // without carrying a long chapter through the agent's context.
+      for (const [name, value] of [
+        ['offset', offset],
+        ['limit', limit],
+      ]) {
+        if (value !== undefined && !(Number.isInteger(value) && value >= 1)) {
+          throw new Error(`${name} must be a whole number of lines, 1 or more`);
+        }
+      }
+      const lines = text.split('\n');
+      const start = (offset ?? 1) - 1;
+      const end = limit === undefined ? lines.length : start + limit;
+      return {
+        text: lines.slice(start, end).join('\n'),
+        offset: start + 1,
+        lines: lines.length,
+        size: file.size,
+        hash,
+      };
     }
     case 'get_rendered_xhtml': {
       const rendered = ctx.getRenderedXhtml();
@@ -419,6 +442,8 @@ async function handleTool(ctx, session, ui, tool, params) {
     }
     case 'write_file':
       return writeFile(ctx, session, ui, params);
+    case 'edit_file':
+      return editFile(ctx, session, ui, params);
     case 'create_chapter':
       return createChapter(ctx, session, ui, params);
     // Render, package and validate (process/BRIDGE_HANDOVER_TOOLS.md, section
@@ -548,8 +573,8 @@ function unanswered(reason, what = 'write') {
   return error;
 }
 
-async function writeFile(ctx, session, ui, params) {
-  const { path, text, base64, expectedHash } = params;
+/** Refuse a path agents may not write, with the reason. */
+function assertWritable(path) {
   if (typeof path !== 'string') throw new Error('path required');
   if (!isWritablePath(path)) {
     throw new Error(
@@ -557,6 +582,20 @@ async function writeFile(ctx, session, ui, params) {
         '(sources, transforms, styles, media) — never generated XHTML, the OPF, or settings'
     );
   }
+}
+
+// States only what is known (a mistyped hash and a concurrent edit look
+// identical from here), and deliberately does NOT include the current hash:
+// handing it back invites a blind retry that would skip the safety property —
+// seeing the current content before overwriting it.
+const STALE_HASH =
+  "expected_hash does not match the file's current content — read the file again and retry with the hash from that read";
+
+const NO_FILE = 'file does not exist — creating files is not supported (modify-in-place only)';
+
+async function writeFile(ctx, session, ui, params) {
+  const { path, text, base64, expectedHash } = params;
+  assertWritable(path);
   let bytes;
   if (typeof text === 'string') bytes = new TextEncoder().encode(text);
   else if (typeof base64 === 'string') bytes = base64ToBytes(base64);
@@ -591,21 +630,11 @@ async function writeFile(ctx, session, ui, params) {
     try {
       currentFile = await (await resolveFile(dir, path)).getFile();
     } catch {
-      throw new Error(
-        'file does not exist — creating files is not supported (modify-in-place only)'
-      );
+      throw new Error(NO_FILE);
     }
     const currentBytes = new Uint8Array(await currentFile.arrayBuffer());
     currentText = isText ? new TextDecoder().decode(currentBytes) : null;
-    if ((await contentHash(currentBytes)) !== expectedHash) {
-      // States only what is known (a mistyped hash and a concurrent edit look
-      // identical from here), and deliberately does NOT include the current
-      // hash: handing it back invites a blind retry that would skip the
-      // safety property — seeing the current content before overwriting it.
-      throw new Error(
-        "expected_hash does not match the file's current content — read the file again and retry with the hash from that read"
-      );
-    }
+    if ((await contentHash(currentBytes)) !== expectedHash) throw new Error(STALE_HASH);
     // Dirty check applies to text files only (binary never opens in a text pane).
     if (ctx.isFileDirty(path, currentText)) {
       throw new Error(
@@ -681,6 +710,95 @@ async function writeFile(ctx, session, ui, params) {
     ...(reviewMode ? { reviewMode: true } : {}),
     ...(baseCaptured ? { baseCaptured } : {}),
   };
+}
+
+// --- edit_file (process/BRIDGE_PATCH_WRITE.md) -----------------------------------
+
+/**
+ * Apply edits to text, in order: each old_str must occur exactly once in the
+ * text as the earlier edits left it, and is replaced by its new_str. All or
+ * nothing — the first problem throws, naming the edit by position, and the
+ * text is never partly changed.
+ *
+ * Messages never quote the file: tool errors reach the agent outside the
+ * untrusted-data envelope, so they carry positions and counts, not content.
+ */
+export function applyEdits(text, edits) {
+  if (!Array.isArray(edits) || edits.length === 0) {
+    throw new Error('edits required: a non-empty list of { old_str, new_str }');
+  }
+  let out = text;
+  edits.forEach((edit, i) => {
+    const which = `edit ${i + 1} of ${edits.length}`;
+    const oldStr = edit?.old_str;
+    const newStr = edit?.new_str;
+    if (typeof oldStr !== 'string' || typeof newStr !== 'string') {
+      throw new Error(`${which}: old_str and new_str must both be strings — nothing was written`);
+    }
+    if (!oldStr) throw new Error(`${which}: old_str is empty — nothing was written`);
+    if (oldStr === newStr) {
+      throw new Error(`${which}: new_str is the same as old_str — nothing was written`);
+    }
+    const found = [];
+    for (let at = out.indexOf(oldStr); at !== -1; at = out.indexOf(oldStr, at + 1)) found.push(at);
+    if (found.length === 0) {
+      throw new Error(
+        `${which}: old_str was not found${i > 0 ? ' in the text the earlier edits left' : ''} — nothing was written; read the file again and retry`
+      );
+    }
+    if (found.length > 1) {
+      const lines = found.slice(0, 10).map(at => out.slice(0, at).split('\n').length);
+      throw new Error(
+        `${which}: old_str occurs ${found.length} times (lines ${lines.join(', ')}${found.length > 10 ? ', …' : ''}) — add surrounding text to make it unique; nothing was written`
+      );
+    }
+    out = out.slice(0, found[0]) + newStr + out.slice(found[0] + oldStr.length);
+  });
+  if (out === text) throw new Error('the edits leave the file unchanged — nothing was written');
+  return out;
+}
+
+/**
+ * Change part of a text file without the agent resending all of it. The edits
+ * are applied here, to the bytes the hash names, and the full new text goes
+ * through writeFile — so consent, the code-diff review, the dirty check, the
+ * recheck after the prompt, track-changes capture and the read-back ack are
+ * the write path's own, not a second copy.
+ */
+async function editFile(ctx, session, ui, params) {
+  const { path, edits, expectedHash } = params;
+  assertWritable(path);
+  if (typeof expectedHash !== 'string') {
+    throw new Error('expectedHash required — read the file first and pass its hash');
+  }
+  const dir = await ctx.getWorkspaceDir();
+  if (!dir) throw new Error('no project open');
+  let file;
+  try {
+    file = await (await resolveFile(dir, path)).getFile();
+  } catch {
+    throw new Error(NO_FILE);
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if ((await contentHash(bytes)) !== expectedHash) throw new Error(STALE_HASH);
+  // Edits keep every byte they do not touch, so the text must survive the
+  // round trip exactly: a lenient decode would replace bad bytes, and the
+  // default one drops a byte-order mark.
+  let text;
+  try {
+    if (bytes.slice(0, 1024).includes(0)) throw new Error('binary');
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(
+      'not a UTF-8 text file — edits apply to text files only; use seed_write_file instead'
+    );
+  }
+  const result = await writeFile(ctx, session, ui, {
+    path,
+    text: applyEdits(text, edits),
+    expectedHash,
+  });
+  return { ...result, edits: edits.length };
 }
 
 // --- create_chapter (process/BRIDGE_HANDOVER_TOOLS.md, section 1) ---------------
@@ -892,6 +1010,8 @@ function describeActivity(tool, params) {
       return path ? `reading ${path}…` : 'reading a file…';
     case 'write_file':
       return path ? `writing ${path}…` : 'writing a file…';
+    case 'edit_file':
+      return path ? `editing ${path}…` : 'editing a file…';
     case 'list_files':
       return 'listing project files…';
     case 'project_info':
@@ -938,6 +1058,14 @@ function describeAction(tool, params, result) {
       ? `wrote ${params.path} (${result.size} bytes, ${result.hash?.slice(0, 8) ?? '?'})` +
           (result.baseCaptured ? ' — base kept for track changes' : '')
       : `write ${params.path}`;
+  if (tool === 'edit_file' && params && typeof params.path === 'string') {
+    const count = Array.isArray(params.edits) ? params.edits.length : 0;
+    const edits = `${count} edit${count === 1 ? '' : 's'}`;
+    return result
+      ? `edited ${params.path} (${edits}, ${result.size} bytes, ${result.hash?.slice(0, 8) ?? '?'})` +
+          (result.baseCaptured ? ' — base kept for track changes' : '')
+      : `edit ${params.path} (${edits})`;
+  }
   if (tool === 'list_files') return 'listed project files';
   if (tool === 'get_rendered_xhtml') return 'read rendered chapter';
   if (tool === 'get_selection') return 'read last click';

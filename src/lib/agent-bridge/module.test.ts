@@ -7,7 +7,7 @@
  * crypto/microtask polling keeps working while the test jumps ninety seconds.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { start, isWritablePath, isCodePath } from './module.js';
+import { start, isWritablePath, isCodePath, applyEdits } from './module.js';
 
 class FakeWebSocket {
   static last: FakeWebSocket | null = null;
@@ -1149,6 +1149,196 @@ describe('agent bridge module', () => {
       'ws-1'
     );
     expect(ctx.writeTextFile).not.toHaveBeenCalled();
+  });
+
+  describe('edit_file', () => {
+    const edit = (old_str: string, new_str: string) => ({ old_str, new_str });
+    const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')];
+
+    it('applyEdits: in order, each against the text the earlier edits left', () => {
+      expect(applyEdits('one two three', [edit('one', '1'), edit('1 two', 'x')])).toBe('x three');
+      expect(applyEdits('a\nb\nc', [edit('b\n', '')])).toBe('a\nc');
+    });
+
+    it('applyEdits: a miss, a repeat or an empty edit throws without quoting the text', () => {
+      expect(() => applyEdits('secret text', [edit('absent', 'x')])).toThrow(
+        /edit 1 of 1: old_str was not found — nothing was written/
+      );
+      expect(() => applyEdits('ab', [edit('a', 'c'), edit('a', 'd')])).toThrow(
+        /edit 2 of 2: old_str was not found in the text the earlier edits left/
+      );
+      const repeat = () => applyEdits('x\ny\nx\n', [edit('x', 'z')]);
+      expect(repeat).toThrow(/occurs 2 times \(lines 1, 3\)/);
+      expect(repeat).not.toThrow(/y/);
+      expect(() => applyEdits('x', [])).toThrow(/edits required/);
+      expect(() => applyEdits('x', [edit('', 'y')])).toThrow(/old_str is empty/);
+      expect(() => applyEdits('x', [edit('x', 'x')])).toThrow(/same as old_str/);
+      expect(() => applyEdits('x', [edit('x', 'y'), edit('y', 'x')])).toThrow(
+        /leave the file unchanged/
+      );
+      expect(() => applyEdits('x', [{ old_str: 'x' }])).toThrow(/must both be strings/);
+    });
+
+    it('lands the full new text through the write path, after the same prompt', async () => {
+      const { ctx } = makeContext();
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const before = socket.sent.length;
+      socket.onmessage?.({
+        data: JSON.stringify({
+          id: 1,
+          tool: 'edit_file',
+          params: {
+            path: 'OEBPS/Styles/page.css',
+            edits: [edit('red', 'blue')],
+            expectedHash: await sha256('body { color: red }'),
+          },
+        }),
+      });
+      await waitFor(() => buttons(ctx.mountEl).some(b => b.textContent === 'Allow once'));
+      buttons(ctx.mountEl)
+        .find(b => b.textContent === 'Allow once')!
+        .click();
+      await waitFor(() => socket.sent.length > before);
+      expect(JSON.parse(socket.sent[socket.sent.length - 1])).toMatchObject({
+        id: 1,
+        ok: true,
+        result: {
+          written: true,
+          verified: true,
+          edits: 1,
+          hash: await sha256('body { color: blue }'),
+        },
+      });
+      expect(ctx.writeTextFile).toHaveBeenCalledWith(
+        'OEBPS/Styles/page.css',
+        'body { color: blue }',
+        'ws-1'
+      );
+      const items = [...ctx.mountEl.querySelectorAll('li')].map(li => li.textContent);
+      expect(items.some(t => t?.includes('edited OEBPS/Styles/page.css (1 edit, 20 bytes'))).toBe(
+        true
+      );
+    });
+
+    it('a miss asks nothing and writes nothing', async () => {
+      const { ctx } = makeContext();
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const response = await socket.receive({
+        id: 1,
+        tool: 'edit_file',
+        params: {
+          path: 'OEBPS/Styles/page.css',
+          edits: [edit('green', 'blue')],
+          expectedHash: await sha256('body { color: red }'),
+        },
+      });
+      expect(response).toMatchObject({ id: 1, ok: false });
+      expect((response as { error: string }).error).toContain('edit 1 of 1');
+      expect(buttons(ctx.mountEl).some(b => b.textContent === 'Allow once')).toBe(false);
+      expect(ctx.writeTextFile).not.toHaveBeenCalled();
+    });
+
+    it('refuses a stale hash', async () => {
+      const { ctx } = makeContext();
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const response = await socket.receive({
+        id: 1,
+        tool: 'edit_file',
+        params: {
+          path: 'OEBPS/Styles/page.css',
+          edits: [edit('red', 'blue')],
+          expectedHash: await sha256('body { color: green }'),
+        },
+      });
+      expect(response).toMatchObject({ ok: false });
+      expect((response as { error: string }).error).toContain('expected_hash does not match');
+      expect(ctx.writeTextFile).not.toHaveBeenCalled();
+    });
+
+    it('a script edit is reviewed as a diff of the whole file', async () => {
+      const { ctx } = makeContext();
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const response = await socket.receive({
+        id: 1,
+        tool: 'edit_file',
+        params: {
+          path: 'SOURCE/scripts/transformDom.js',
+          edits: [edit('return document', 'return document /* edited */')],
+          expectedHash: await sha256('function transformDOM(document) { return document }'),
+        },
+      });
+      expect(response).toMatchObject({ ok: true });
+      expect(ctx.reviewWrite.mock.calls[0][0]).toMatchObject({
+        path: 'SOURCE/scripts/transformDom.js',
+        current: 'function transformDOM(document) { return document }',
+        incoming: 'function transformDOM(document) { return document /* edited */ }',
+      });
+    });
+
+    it('refuses a file that is not valid UTF-8, rather than rewriting its bytes', async () => {
+      const bad = new Uint8Array([0x61, 0xff, 0x62]);
+      const workspace = fakeDir({
+        OEBPS: fakeDir({ Styles: fakeDir({ 'odd.css': fakeFile(bad) }) }),
+      });
+      const { ctx } = makeContext({ getWorkspaceDir: async () => workspace });
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const digest = await crypto.subtle.digest('SHA-256', bad);
+      const hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+      const response = await socket.receive({
+        id: 1,
+        tool: 'edit_file',
+        params: { path: 'OEBPS/Styles/odd.css', edits: [edit('a', 'c')], expectedHash: hash },
+      });
+      expect(response).toMatchObject({ ok: false });
+      expect((response as { error: string }).error).toContain('not a UTF-8 text file');
+      expect(ctx.writeTextFile).not.toHaveBeenCalled();
+    });
+
+    it('a ranged read returns those lines with the whole file’s hash', async () => {
+      const text = 'one\ntwo\nthree\nfour';
+      const workspace = fakeDir({
+        SOURCE: fakeDir({ text: fakeDir({ 'ch.txt': fakeFile(text) }) }),
+      });
+      const { ctx } = makeContext({ getWorkspaceDir: async () => workspace });
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const read = await socket.receive({
+        id: 1,
+        tool: 'read_file',
+        params: { path: 'SOURCE/text/ch.txt', offset: 2, limit: 2 },
+      });
+      expect(read).toMatchObject({
+        ok: true,
+        result: { text: 'two\nthree', offset: 2, lines: 4, hash: await sha256(text) },
+      });
+      const full = await socket.receive({
+        id: 2,
+        tool: 'read_file',
+        params: { path: 'SOURCE/text/ch.txt' },
+      });
+      expect((full as { result: object }).result).toEqual({
+        text,
+        size: text.length,
+        hash: await sha256(text),
+      });
+      const wrong = await socket.receive({
+        id: 3,
+        tool: 'read_file',
+        params: { path: 'SOURCE/text/ch.txt', offset: 0 },
+      });
+      expect((wrong as { error: string }).error).toContain('offset must be a whole number');
+    });
   });
 
   describe('create_chapter', () => {
