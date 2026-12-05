@@ -1,5 +1,23 @@
 /**
- * Convert simple text to well-formed XHTML
+ * Djot source → chapter XHTML. Where djot's syntax departs from Markdown is
+ * listed in SYNTAX.md beside this script; read that before writing source.
+ *
+ * Beyond djot's own rendering, this transform:
+ * - turns footnotes into Apple Books pop-ups: references carry
+ *   epub:type="noteref", repeat references get distinct ids (fnrefN-2), and
+ *   each note's text sits in <div id="fnN" epub:type="footnote"> inside the
+ *   end-of-chapter <section role="doc-endnotes"> list
+ * - gives every section an XML-legal id (Unicode letters and digits kept,
+ *   other runs become '-', a leading digit gets '_', repeats get -2, -3); an
+ *   id set with a block attribute above the heading is kept, and #fragment
+ *   links are slugged the same way
+ * - rewrites the audio-clip directive :clip[label]{src="…" begin="…" end="…"}
+ *   (optional rate="…") into <span class="clip" data-src data-begin data-end>
+ * - rewrites a paragraph made only of same-alias attributed symbols, such as
+ *   :region:{at="…" of=… as="…"} lines, into <p class="<alias>-set"> holding
+ *   one <span class="<alias>" data-<name>="…"> per symbol; a consuming DOM
+ *   transform (photo-regions, place-maps) gives them meaning
+ *
  * @param {string} text - plain text
  * @param {string|undefined} idref - Spine item idref for context-aware transforms
  * @returns {string} Valid XHTML output
