@@ -1,5 +1,18 @@
 /**
- * Convert simple text to well-formed XHTML
+ * Markdown source → chapter XHTML, rendered by markdown-it with typographer
+ * quotes and raw HTML allowed, and markdown-it-attrs for {.class #id key=val}
+ * attributes after an element (a space before the braces puts them on the
+ * enclosing block).
+ *
+ * Beyond markdown-it's own rendering, this transform:
+ * - rewrites the audio-clip directive :clip[label]{src=… begin=… end=…}
+ *   (values bare or quoted, optional rate=…) into
+ *   <span class="clip" data-src data-begin data-end>
+ * - rewrites attributed symbols such as :region:{at="…" of=… as="…"} into
+ *   <span class="<alias>" data-<name>="…">, and marks a paragraph made only of
+ *   same-alias symbols <p class="<alias>-set">; a consuming DOM transform
+ *   (photo-regions, place-maps) gives them meaning
+ *
  * @param {string} markdown - plain text
  * @param {string|undefined} idref - Spine item idref for context-aware transforms
  * @returns {string} Valid XHTML output

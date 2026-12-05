@@ -282,7 +282,7 @@ const TOOLS = [
   {
     name: 'seed_get_project_setup',
     description:
-      "The open project's configuration: settings.json (configured transform scripts, media insertion templates, preview setup), the syntax reference when the project has one, plus project identity. Call before editing — chapter markup is produced by the configured transforms, and templates are per-project. ENFORCED: writes to chapter sources are refused until this has been called and every listed transform script has been read with seed_read_file.",
+      "The open project's configuration: settings.json (configured transform scripts, media insertion templates, preview setup), the syntax reference when the project has one, plus project identity. Call before editing — chapter markup is produced by the configured transforms, and templates are per-project. ENFORCED: writes to chapter sources are refused until this has been called. Each listed transform script's leading doc comment comes back in transformDocs and stands in for reading it; a script without one (null) must be read in full with seed_read_file.",
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -359,7 +359,7 @@ const TOOLS = [
   {
     name: 'seed_write_file',
     description:
-      'Overwrite an EXISTING non-generated project file (sources, transform scripts, styles, media). Requires seed_get_authoring_guide this session, and expected_hash from a prior seed_read_file of the same path — rejected if the file changed since. Writes to chapter sources (SOURCE/text/) additionally require seed_get_project_setup and a seed_read_file of every transform script it lists — chapter markup is the transforms’ output. Cannot create files, and cannot touch generated XHTML, the nav, the OPF, or settings. The author approves the first write in the app (per write, or once for the whole session) and sees every write in the activity feed; a prompt left unanswered for 90 seconds times out with its own error, distinct from a denial: it usually means the author is away, nothing was written, and the same write can be sent again once they reply. Writes to code — SOURCE/scripts/, SOURCE/preview/, OEBPS/Scripts/, or any .js — are different: the author reviews the full diff every time, no session approval covers them, and the answer is the whole payload or nothing. Expect them to take longer and to be refused more readily; propose the smallest change that does the job.',
+      'Overwrite an EXISTING non-generated project file (sources, transform scripts, styles, media). Requires seed_get_authoring_guide this session, and expected_hash from a prior seed_read_file of the same path — rejected if the file changed since. Writes to chapter sources (SOURCE/text/) additionally require seed_get_project_setup, and a full seed_read_file of every transform script it lists without a doc comment — chapter markup is the transforms’ output. Cannot create files, and cannot touch generated XHTML, the nav, the OPF, or settings. The author approves the first write in the app (per write, or once for the whole session) and sees every write in the activity feed; a prompt left unanswered for 90 seconds times out with its own error, distinct from a denial: it usually means the author is away, nothing was written, and the same write can be sent again once they reply. Writes to code — SOURCE/scripts/, SOURCE/preview/, OEBPS/Scripts/, or any .js — are different: the author reviews the full diff every time, no session approval covers them, and the answer is the whole payload or nothing. Expect them to take longer and to be refused more readily; propose the smallest change that does the job.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -408,7 +408,7 @@ const TOOLS = [
   {
     name: 'seed_create_chapter',
     description:
-      "Add a new chapter to the book: a spine entry, its generated XHTML and its source SOURCE/text/<id>.txt holding `text` exactly as given (frontmatter block included, if the project uses one). Same preconditions as a chapter-source write: seed_get_authoring_guide, seed_get_project_setup, and a seed_read_file of every transform script it lists. The id is used as given — it must be lowercase letters, digits, '-' or '_', starting with a letter, and not already in use; a taken id is refused rather than renamed, so links to it stay right. Placed after the chapter named by `after`, or at the end of the book. The author approves it in the app like a prose write (a session approval covers it). Refused while track changes is on, because review mode locks the chapter list: tell the author and ask. The new chapter's XHTML is a plain placeholder render until the chapter is next rendered through the project's transforms; the author's open chapter does not change.",
+      "Add a new chapter to the book: a spine entry, its generated XHTML and its source SOURCE/text/<id>.txt holding `text` exactly as given (frontmatter block included, if the project uses one). Same preconditions as a chapter-source write: seed_get_authoring_guide, seed_get_project_setup, and a full seed_read_file of every transform script it lists without a doc comment. The id is used as given — it must be lowercase letters, digits, '-' or '_', starting with a letter, and not already in use; a taken id is refused rather than renamed, so links to it stay right. Placed after the chapter named by `after`, or at the end of the book. The author approves it in the app like a prose write (a session approval covers it). Refused while track changes is on, because review mode locks the chapter list: tell the author and ask. The new chapter's XHTML is a plain placeholder render until the chapter is next rendered through the project's transforms; the author's open chapter does not change.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -556,6 +556,7 @@ let guideServed = false;
 // session — chapter markup is the transforms' output, so editing sources
 // without them is authoring blind. Refusals enumerate exactly what to read.
 let setupTransforms = null; // transformScripts from the last project_setup
+let setupDocs = {}; // transformDocs from it: path → leading doc comment, or null
 const readPaths = new Set();
 
 /** Every write needs the authoring contract in context. */
@@ -578,13 +579,15 @@ function requireChapterContext() {
   // pipeline in context is how agents apply the wrong syntax.
   if (!setupTransforms) {
     throw new Error(
-      'editing chapter sources requires the project pipeline in context — call seed_get_project_setup, then seed_read_file each transform script it lists, then retry'
+      'editing chapter sources requires the project pipeline in context — call seed_get_project_setup, then seed_read_file in full each transform script it lists whose transformDocs entry is null, then retry'
     );
   }
-  const unread = setupTransforms.filter(path => !readPaths.has(path));
+  // A script's leading doc comment, served with the setup, stands in for
+  // reading it; only a script without one has to be read in full.
+  const unread = setupTransforms.filter(path => !readPaths.has(path) && !setupDocs[path]);
   if (unread.length > 0) {
     throw new Error(
-      `read the configured transform scripts before editing chapter sources — chapter markup is their output. Still unread: ${unread.join(', ')}`
+      `read the configured transform scripts that have no leading doc comment before editing chapter sources — chapter markup is their output. Still unread: ${unread.join(', ')}`
     );
   }
 }
@@ -612,6 +615,8 @@ async function handleToolCall(name, args) {
     case 'seed_get_project_setup': {
       const setup = await callTab('project_setup', {});
       if (Array.isArray(setup?.transformScripts)) setupTransforms = setup.transformScripts;
+      setupDocs =
+        setup?.transformDocs && typeof setup.transformDocs === 'object' ? setup.transformDocs : {};
       return setup;
     }
     case 'seed_project_info': {
