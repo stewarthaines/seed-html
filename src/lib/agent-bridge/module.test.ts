@@ -7,7 +7,9 @@
  * crypto/microtask polling keeps working while the test jumps ninety seconds.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { start, isWritablePath, isCodePath, applyEdits } from './module.js';
+import starterText from '../../assets/universal/transformText.js?raw';
+import starterDom from '../../assets/universal/transformDom.js?raw';
+import { start, isWritablePath, isCodePath, applyEdits, leadingDocComment } from './module.js';
 
 class FakeWebSocket {
   static last: FakeWebSocket | null = null;
@@ -438,6 +440,61 @@ describe('agent bridge module', () => {
     expect(
       (response.result as { syntaxReference?: { source: string; text: string } }).syntaxReference
     ).toEqual({ source: 'project', text: '# divergences: emphasis roles are swapped' });
+  });
+
+  it('leadingDocComment: the opening /** */ block, or null', () => {
+    expect(leadingDocComment('\n/**\n * Markers: :family:\n */\nfunction f() {}')).toBe(
+      '/**\n * Markers: :family:\n */'
+    );
+    expect(leadingDocComment('function f() {}\n/** late */')).toBeNull();
+    expect(leadingDocComment('// a line comment\nfunction f() {}')).toBeNull();
+    expect(leadingDocComment('/* not a doc comment */')).toBeNull();
+    expect(leadingDocComment(`/** ${'x'.repeat(9000)} */`)).toBeNull();
+  });
+
+  it('leadingDocComment: a signature or a starter summary states no contract', () => {
+    expect(
+      leadingDocComment('/**\n * @param {Document} d - document\n */\nfunction f() {}')
+    ).toBeNull();
+    // the app's own starters, as a book's scripts begin
+    expect(leadingDocComment(starterText)).toBeNull();
+    expect(leadingDocComment(starterDom)).toBeNull();
+    // a starter summary with a real description after it does count
+    const described =
+      "/**\n * Transform the chapter's DOM after the text transform has rendered it\n *\n * Turns ::: record blocks into definition lists.\n * @param {Document} d\n */";
+    expect(leadingDocComment(described)).toBe(described);
+  });
+
+  it('serves each transform script’s leading doc comment with the setup', async () => {
+    const documented =
+      '/**\n * Turns ::: record into a definition list.\n */\nfunction transformDOM(d) { return d }';
+    const workspace = fakeDir({
+      SOURCE: fakeDir({
+        'settings.json': fakeFile(
+          JSON.stringify({
+            text_transform: 'SOURCE/scripts/transformText.js',
+            dom_transforms: ['SOURCE/scripts/transformDom.js', 'SOURCE/scripts/missing.js'],
+          })
+        ),
+        scripts: fakeDir({
+          'transformText.js': fakeFile('function transformText(t) { return t }'),
+          'transformDom.js': fakeFile(documented),
+        }),
+      }),
+    });
+    const { ctx } = makeContext({ getWorkspaceDir: async () => workspace });
+    start(ctx);
+    const socket = FakeWebSocket.last!;
+    socket.open();
+    const response = (await socket.receive({ id: 1, tool: 'project_setup' })) as {
+      result: { transformDocs: Record<string, string | null>; hint: string };
+    };
+    expect(response.result.transformDocs).toEqual({
+      'SOURCE/scripts/transformText.js': null,
+      'SOURCE/scripts/transformDom.js': '/**\n * Turns ::: record into a definition list.\n */',
+      'SOURCE/scripts/missing.js': null,
+    });
+    expect(response.result.hint).toContain('transformDocs');
   });
 
   it('resolves bare transform names in older settings to SOURCE/scripts/ paths', async () => {

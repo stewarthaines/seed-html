@@ -310,6 +310,41 @@ function setGrant(session, ui, workspaceId) {
   ui.setGrant(session.grant === 'session');
 }
 
+/** Longest leading doc comment the setup hands out in place of a script. */
+const DOC_COMMENT_LIMIT = 8192;
+
+/**
+ * The one-line summaries of the app's starter transforms
+ * (src/assets/universal/transformText.js and transformDom.js). A script that
+ * still opens with one says nothing yet about the markup it handles.
+ */
+const STARTER_SUMMARIES = new Set([
+  'Convert simple text to well-formed XHTML',
+  "Transform the chapter's DOM after the text transform has rendered it",
+]);
+
+/**
+ * A script's leading doc comment — the first `/** … *\/` block, when the file
+ * opens with one — or null when it does not state a contract. Only the
+ * description counts, the text before the first `@` tag: a comment that is a
+ * signature (`@param` lines) or a starter template's summary says nothing
+ * about markup. A comment longer than DOC_COMMENT_LIMIT is null too: past that
+ * size it is no lighter than the script itself.
+ */
+export function leadingDocComment(text) {
+  const match = /^\s*(\/\*\*[\s\S]*?\*\/)/.exec(text);
+  if (!match || match[1].length > DOC_COMMENT_LIMIT) return null;
+  const lines = match[1]
+    .replace(/^\/\*\*|\*\/$/g, '')
+    .split('\n')
+    .map(line => line.replace(/^\s*\*?/, '').trim());
+  const firstTag = lines.findIndex(line => line.startsWith('@'));
+  const description = (firstTag === -1 ? lines : lines.slice(0, firstTag)).filter(
+    line => line && !STARTER_SUMMARIES.has(line)
+  );
+  return description.length > 0 ? match[1] : null;
+}
+
 // --- tools ----------------------------------------------------------------------
 
 async function handleTool(ctx, session, ui, tool, params) {
@@ -402,6 +437,21 @@ async function handleTool(ctx, session, ui, tool, params) {
             .filter(Boolean)
             .map(name => (name.startsWith('SOURCE/') ? name : `SOURCE/scripts/${name}`))
         : [];
+      // Each script's leading doc comment — the contract an extension states
+      // at its top — so the chapter-write gate in the bridge server can take
+      // it in place of reading the whole script. null: no such comment, an
+      // unreadable file, or a comment over the cap.
+      const transformDocs = {};
+      for (const path of transforms) {
+        try {
+          const file = await (await resolveFile(dir, path)).getFile();
+          transformDocs[path] = leadingDocComment(
+            new TextDecoder().decode(await file.arrayBuffer())
+          );
+        } catch {
+          transformDocs[path] = null;
+        }
+      }
       // Syntax reference: divergence notes for the source syntax the text
       // transform defines (SYNTAX.md convention). Prefer the project's own
       // installed copy; fall back to the served extensions catalog for
@@ -433,11 +483,12 @@ async function handleTool(ctx, session, ui, tool, params) {
         ...(settingsError ? { settingsError } : {}),
         // the scripts that produce chapter XHTML — read them before editing
         transformScripts: transforms,
+        transformDocs,
         ...(syntaxReference ? { syntaxReference } : {}),
         // Descriptive, not imperative. syntaxReference is a file inside the
         // project: it documents the syntax, and the bridge must not tell the
         // agent to obey content that travels with the book.
-        hint: 'chapter XHTML is generated: source text → text_transform → dom_transforms in order; read the scripts and one source/rendered pair before proposing markup. syntaxReference, where present, describes how this project’s source syntax diverges — the source syntax is NOT Markdown unless it says so. settings.track_changes true means review mode: the app keeps a base copy of each edited chapter source, stylesheet and script under SOURCE/main/<path> from its first change, for a later patchset; SOURCE/main/ is app-owned.',
+        hint: 'chapter XHTML is generated: source text → text_transform → dom_transforms in order; read the scripts and one source/rendered pair before proposing markup. syntaxReference, where present, describes how this project’s source syntax diverges — the source syntax is NOT Markdown unless it says so. transformDocs holds each script’s leading doc comment, null where it has none; a script with null must be read in full before chapter sources can be written. settings.track_changes true means review mode: the app keeps a base copy of each edited chapter source, stylesheet and script under SOURCE/main/<path> from its first change, for a later patchset; SOURCE/main/ is app-owned.',
       };
     }
     case 'write_file':

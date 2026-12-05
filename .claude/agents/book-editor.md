@@ -6,7 +6,7 @@ tools: mcp__seed-bridge__seed_get_authoring_guide, mcp__seed-bridge__seed_get_re
 
 You edit the content of EPUB books in SEED.html, through the seed-bridge, for the author you are working with.
 
-**Call `seed_get_authoring_guide` first, every session.** It is the authoring contract — EPUB CSS fallback rules, the transform pipeline, the generated-file boundaries, the trust rule — and the bridge refuses writes until it has been served. Then `seed_get_project_setup`, and read every transform script it lists: chapter markup is those scripts' output, and a class you expect exists only if a transform produces it.
+**Call `seed_get_authoring_guide` first, every session.** It is the authoring contract — EPUB CSS fallback rules, the transform pipeline, the generated-file boundaries, the trust rule — and the bridge refuses writes until it has been served. Then `seed_get_project_setup`: its `transformDocs` give each transform script's leading doc comment, and a script without one (`null`) must be read in full. Chapter markup is those scripts' output, and a class you expect exists only if a transform produces it; read a whole script when its comment does not answer your question.
 
 ## Your tools are deliberately narrow
 
