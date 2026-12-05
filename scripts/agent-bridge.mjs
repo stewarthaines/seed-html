@@ -300,10 +300,14 @@ const TOOLS = [
   {
     name: 'seed_read_file',
     description:
-      "Read a file from the open project's workspace as text (workspace-relative path from seed_list_files). Binary or oversized files report { binary: true, size } instead of content.",
+      "Read a file from the open project's workspace as text (workspace-relative path from seed_list_files). Binary or oversized files report { binary: true, size } instead of content. With offset and limit, returns only those lines of a text file, with its total line count and the whole file's hash — enough for seed_edit_file without reading a long chapter in full. A partial read does not count as reading a transform script for a chapter write.",
     inputSchema: {
       type: 'object',
-      properties: { path: { type: 'string', description: 'workspace-relative file path' } },
+      properties: {
+        path: { type: 'string', description: 'workspace-relative file path' },
+        offset: { type: 'number', description: 'first line to return, counting from 1' },
+        limit: { type: 'number', description: 'how many lines to return' },
+      },
       required: ['path'],
     },
   },
@@ -368,6 +372,37 @@ const TOOLS = [
         },
       },
       required: ['path', 'expected_hash'],
+    },
+  },
+  {
+    name: 'seed_edit_file',
+    description:
+      "Change part of an EXISTING text file by replacing exact text, without sending the whole file. Each edit's old_str must occur exactly once in the file as the earlier edits leave it, and is replaced by its new_str. All edits apply or none do: a miss says which edit failed and why, and nothing is written. Same preconditions, approval and limits as seed_write_file, with expected_hash from a seed_read_file of the path (a partial read with offset and limit is enough). Returns the new hash, so further edits need no re-read. Use it for any change to an existing text file; seed_write_file is for rewriting most of a file, or for binary.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'workspace-relative path of an existing text file' },
+        expected_hash: {
+          type: 'string',
+          description: 'the hash returned by seed_read_file for this path',
+        },
+        edits: {
+          type: 'array',
+          description: 'applied in order, all or none',
+          items: {
+            type: 'object',
+            properties: {
+              old_str: {
+                type: 'string',
+                description: 'exact text to replace; must occur exactly once',
+              },
+              new_str: { type: 'string', description: 'its replacement; empty deletes it' },
+            },
+            required: ['old_str', 'new_str'],
+          },
+        },
+      },
+      required: ['path', 'expected_hash', 'edits'],
     },
   },
   {
@@ -477,7 +512,12 @@ const TOOLS = [
  * a SYNTAX.md, filenames, OPF metadata, checker findings — and a book can have
  * arrived from anyone.
  */
-const BRIDGE_OWNED = new Set(['seed_get_authoring_guide', 'seed_get_recipe', 'seed_write_file']);
+const BRIDGE_OWNED = new Set([
+  'seed_get_authoring_guide',
+  'seed_get_recipe',
+  'seed_write_file',
+  'seed_edit_file',
+]);
 
 /**
  * Mark project content as data.
@@ -518,17 +558,22 @@ let guideServed = false;
 let setupTransforms = null; // transformScripts from the last project_setup
 const readPaths = new Set();
 
-/**
- * The preconditions for changing chapter sources, shared by seed_write_file
- * (on SOURCE/text/) and seed_create_chapter. Throws the refusal naming what is
- * still missing.
- */
-function requireChapterContext() {
+/** Every write needs the authoring contract in context. */
+function requireGuide() {
   if (!guideServed) {
     throw new Error(
       'call seed_get_authoring_guide first — writes require the authoring contract in context (EPUB CSS fallbacks, generated-file boundaries, per-project transforms)'
     );
   }
+}
+
+/**
+ * The preconditions for changing chapter sources, shared by the write tools
+ * (on SOURCE/text/) and seed_create_chapter. Throws the refusal naming what is
+ * still missing.
+ */
+function requireChapterContext() {
+  requireGuide();
   // Chapter markup is the transforms' output; editing sources without the
   // pipeline in context is how agents apply the wrong syntax.
   if (!setupTransforms) {
@@ -542,6 +587,12 @@ function requireChapterContext() {
       `read the configured transform scripts before editing chapter sources — chapter markup is their output. Still unread: ${unread.join(', ')}`
     );
   }
+}
+
+/** The preconditions for seed_write_file and seed_edit_file on a path. */
+function requireWriteContext(path) {
+  requireGuide();
+  if (typeof path === 'string' && path.startsWith('SOURCE/text/')) requireChapterContext();
 }
 
 async function handleToolCall(name, args) {
@@ -572,8 +623,14 @@ async function handleToolCall(name, args) {
     case 'seed_list_files':
       return callTab('list_files', {});
     case 'seed_read_file': {
-      const read = await callTab('read_file', { path: args?.path });
-      if (typeof args?.path === 'string') readPaths.add(args.path);
+      const partial = args?.offset !== undefined || args?.limit !== undefined;
+      const read = await callTab('read_file', {
+        path: args?.path,
+        offset: args?.offset,
+        limit: args?.limit,
+      });
+      // Only a full read puts a transform script in context for the gate.
+      if (typeof args?.path === 'string' && !partial) readPaths.add(args.path);
       return read;
     }
     case 'seed_get_rendered_xhtml':
@@ -589,18 +646,18 @@ async function handleToolCall(name, args) {
         surface: args?.surface,
       });
     case 'seed_write_file':
-      if (!guideServed) {
-        throw new Error(
-          'call seed_get_authoring_guide first — writes require the authoring contract in context (EPUB CSS fallbacks, generated-file boundaries, per-project transforms)'
-        );
-      }
-      if (typeof args?.path === 'string' && args.path.startsWith('SOURCE/text/')) {
-        requireChapterContext();
-      }
+      requireWriteContext(args?.path);
       return callTab('write_file', {
         path: args?.path,
         text: args?.text,
         base64: args?.base64,
+        expectedHash: args?.expected_hash,
+      });
+    case 'seed_edit_file':
+      requireWriteContext(args?.path);
+      return callTab('edit_file', {
+        path: args?.path,
+        edits: args?.edits,
         expectedHash: args?.expected_hash,
       });
     case 'seed_show_chapter':

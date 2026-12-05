@@ -55,6 +55,6 @@ For a project whose transforms include `SOURCE/extensions/family-history/`. It d
 
 - Create a person chapter with `seed_create_chapter`: the person id as the chapter id, the frontmatter at the head of `text`, placed with `after`. Its XHTML is a placeholder until it is rendered.
 - Check chapters that are not open by rendering them and reading `OEBPS/Text/<id>.xhtml` with `seed_read_file`: a `:family:` panel with problems in its records opens with their list.
-- `seed_write_file` replaces the whole file. After writing a long chapter, check that its size changed by exactly the bytes inserted minus the bytes replaced; anything else means text was lost or altered in the rewrite.
+- Change a chapter with `seed_edit_file`, replacing exact text, rather than rewriting it with `seed_write_file`: research chapters grow long, and a rewrite risks losing or altering text elsewhere. Read just the lines you need with `seed_read_file`'s `offset` and `limit`.
 - Add images with `seed_add_media` from a folder the author has allowed, and use the `fromChapter` path it returns in the markup. The image keeps its file's name, so give the file a descriptive name (`allen_hattie_marg_jim.jpg`) in the folder before adding it.
 - Render with `seed_render`, which does not move the author's preview, after editing chapters that are not open.
