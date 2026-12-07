@@ -72,14 +72,23 @@ describe('readerLinkFor', () => {
     expect(
       readerLinkFor(DEFAULT_READER_LINK, 'https://sample.readitinabook.com/My%20Book.epub'),
     ).toBe(
-      'https://readitinabook.com/READ.html?book=https%3A%2F%2Fsample.readitinabook.com%2FMy%2520Book.epub',
+      'https://readitinabook.com/READ.html?book=https://sample.readitinabook.com/My%2520Book.epub',
     );
   });
 
   it('appends the address to a template without the placeholder', () => {
     expect(readerLinkFor('https://reader.example/?book=', 'https://a.example/b.epub')).toBe(
-      'https://reader.example/?book=https%3A%2F%2Fa.example%2Fb.epub',
+      'https://reader.example/?book=https://a.example/b.epub',
     );
+  });
+
+  it('escapes what would end the value, so a signed address reads back whole', () => {
+    const address = 'https://bucket.example/b.epub?X-Sig=a+b/c==&X-Exp=60';
+    const link = readerLinkFor(DEFAULT_READER_LINK, address);
+    expect(link).toBe(
+      'https://readitinabook.com/READ.html?book=https://bucket.example/b.epub?X-Sig=a%2Bb/c==%26X-Exp=60',
+    );
+    expect(new URL(link).searchParams.get('book')).toBe(address);
   });
 
   it('gives nothing without a template or an address', () => {

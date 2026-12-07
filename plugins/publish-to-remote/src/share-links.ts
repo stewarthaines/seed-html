@@ -24,6 +24,17 @@ export function readerLinkTemplate(remote: RemoteConfig): string {
 }
 
 /**
+ * A URL as a query value that reads as typed where it can: only what would
+ * end or change the value (`&`, `#`, `+`, `%`), spaces and anything not
+ * allowed in an address are escaped. The same rule as the app's
+ * `src/lib/reader/query-value.ts` and READ.html's own address.
+ */
+const READABLE = /%(?:24|2C|2F|3A|3B|3D|3F|40)/g;
+function queryValue(value: string): string {
+  return encodeURIComponent(value).replace(READABLE, decodeURIComponent);
+}
+
+/**
  * The reader link for one EPUB: the template with `{url}` replaced by the
  * EPUB's address, encoded as a query value. A template without the
  * placeholder has the address appended.
@@ -31,7 +42,7 @@ export function readerLinkTemplate(remote: RemoteConfig): string {
 export function readerLinkFor(template: string, url: string): string {
   const base = template.trim();
   if (!base || !url) return '';
-  const encoded = encodeURIComponent(url);
+  const encoded = queryValue(url);
   return base.includes('{url}') ? base.split('{url}').join(encoded) : base + encoded;
 }
 

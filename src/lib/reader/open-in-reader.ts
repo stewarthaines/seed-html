@@ -12,6 +12,7 @@
  */
 
 import { writable } from 'svelte/store';
+import { queryValue } from './query-value';
 
 /** True when the app is served over HTTP(S) — HTTP-only features may be offered. */
 export function isHttpContext(): boolean {
@@ -55,7 +56,7 @@ export function openEpubInReader(blob: Blob): void {
  * only when the remote allows cross-origin reads (CORS).
  */
 export function openEpubUrlInReader(url: string): void {
-  const readerUrl = new URL(`READ.html?book=${encodeURIComponent(url)}`, document.baseURI).href;
+  const readerUrl = new URL(`READ.html?book=${queryValue(url)}`, document.baseURI).href;
   if (isStandaloneDisplayMode()) {
     readerOverlayUrl.set(readerUrl);
   } else {
