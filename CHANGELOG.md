@@ -13,11 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-08
+
 ### Added
 
 - Package and send in one press from a destination on the Share page: the book is packaged, checked, and sent only if it has no errors.
 - Sending to a destination with a catalog says when it is updating the catalog, and the catalog switch shows it is busy.
 - The built-in reader can follow a catalog's new versions automatically, shows download progress, and keeps its bar in view while you scroll a catalog.
+- An agent working on your book can change part of a chapter or script without rewriting the whole file.
+
+### Changed
+
+- Reader links from the Share page and the Read button show the book's web address as written, so they are easier to read and copy.
 
 ## [0.32.0] - 2026-12-04
 
