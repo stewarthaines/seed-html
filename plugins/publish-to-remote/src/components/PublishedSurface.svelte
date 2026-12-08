@@ -37,7 +37,11 @@
     type CatalogInfo,
   } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
-  import { reconnectGoogle, reconnectSolid, reconnectDevice } from '../reconnect.js';
+  import {
+    reconnectGoogle,
+    reconnectSolid,
+    reconnectDevice,
+  } from '../reconnect.js';
   import { deleteFile, downloadFile } from '../remote-ops.js';
   import { showStatus } from '../status.js';
   import {
@@ -168,7 +172,8 @@
       showStatus(translate('This file has no public link'), 'error');
       return;
     }
-    if (await copyText(url)) showStatus(translate('URL copied to clipboard'), 'success');
+    if (await copyText(url))
+      showStatus(translate('URL copied to clipboard'), 'success');
     else showStatus(url, 'info');
   }
 
@@ -286,6 +291,8 @@
   let confirmRemove = $state<string | null>(null);
   let sendingName = $state<string | null>(null);
   let sendingPercent = $state<number | null>(null);
+  // The file is up and the catalogs are being rewritten.
+  let sendingCatalog = $state(false);
 
   function setBusy(key: string, busy: boolean) {
     const next = new Set(busyKeys);
@@ -367,6 +374,9 @@
           sendingPercent = percent;
         },
         listing ?? undefined,
+        () => {
+          sendingCatalog = true;
+        },
       );
       if (result.success) {
         showStatus(
@@ -387,6 +397,7 @@
     } finally {
       sendingName = null;
       sendingPercent = null;
+      sendingCatalog = false;
     }
   }
 
@@ -548,7 +559,9 @@
                 {#if catalog.exists}
                   {#if confirmDeleteCatalog}
                     <span class="confirm">
-                      {$t('Delete {file}? The books stay.', { file: catalog.file })}
+                      {$t('Delete {file}? The books stay.', {
+                        file: catalog.file,
+                      })}
                       <button
                         type="button"
                         class="btn btn-danger btn-sm"
@@ -603,7 +616,9 @@
             <div class="catalog-row">
               {#if catalog.error}
                 <span class="warn">
-                  {$t('The catalog could not be read: {error}', { error: catalog.error })}
+                  {$t('The catalog could not be read: {error}', {
+                    error: catalog.error,
+                  })}
                 </span>
               {:else if !catalog.exists}
                 <span class="muted">{$t('No catalog yet.')}</span>
@@ -758,7 +773,12 @@
                       type="button"
                       class="btn btn-link"
                       onclick={() =>
-                        copyShareLink(selected, book.key, listing?.objects ?? [], 'file')}
+                        copyShareLink(
+                          selected,
+                          book.key,
+                          listing?.objects ?? [],
+                          'file',
+                        )}
                     >
                       {$t('Copy link')}
                     </button>
@@ -767,7 +787,12 @@
                         type="button"
                         class="btn btn-link"
                         onclick={() =>
-                          copyShareLink(selected, book.key, listing?.objects ?? [], 'reader')}
+                          copyShareLink(
+                            selected,
+                            book.key,
+                            listing?.objects ?? [],
+                            'reader',
+                          )}
                       >
                         {$t('Copy reader link')}
                       </button>
@@ -840,11 +865,13 @@
                     onclick={() => send(pkg)}
                     disabled={sendingName !== null}
                   >
-                    {sendingName === pkg.name
-                      ? $t('Sending… {percent}%', {
-                          percent: sendingPercent ?? 0,
-                        })
-                      : $t('Send')}
+                    {sendingName === pkg.name && sendingCatalog
+                      ? $t('Updating the catalog…')
+                      : sendingName === pkg.name
+                        ? $t('Sending… {percent}%', {
+                            percent: sendingPercent ?? 0,
+                          })
+                        : $t('Send')}
                   </button>
                 </div>
               </li>

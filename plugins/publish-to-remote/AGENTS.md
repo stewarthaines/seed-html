@@ -6,7 +6,7 @@ Best practices for agents working on this Svelte plugin project.
 
 The host mounts this one build three times, naming a **surface** in the `init` message (see `process/PUBLISH_REWORK.md` and `src/lib/plugins/API.md` in the host repo):
 
-- `send` — the "Publish to the web" band on the host's Share page: one row per destination saying what the open book's latest package is doing there, with Send and an "In the catalog" switch. Content-height (the host measures the body).
+- `send` — the "Publish to the web" band on the host's Share page: one row per destination saying what the open book's latest package is doing there, with Send, Package and send (the host packages via `package`/`packaged`, the band validates and sends only without errors) and an "In the catalog" switch. Content-height (the host measures the body).
 - `published` — the host's Published page: a destination picker, the catalog's identity and state, the shelf of EPUBs on the destination (Import… for books not on this device), and the books here not sent there. Fills the frame.
 - `destinations` — Settings › You › Destinations: the list with Edit / Reconnect / Remove and the add form. Content-height.
 
@@ -21,6 +21,7 @@ The host mounts this one build three times, naming a **surface** in the `init` m
 - `src/feed-cache.ts` — feed texts cached in OPFS by destination, file and listing stamp, shared by every frame; tested with a memory store
 - `src/send.ts` — `sendPackage` (upload, then rewrite every feed that already lists the book, the new package replacing the old; a first send goes into the first feed) with its decision in the pure `catalogWritesForSend`, and `setInCatalog`; tested
 - `src/share-links.ts` — a file's public link (`publicLinkFor`, a Dropbox shared link made on demand), the destination's reader link with `{url}` filled (`readerLinkFor`), and `copyShareLink` (copy and toast) behind every Copy link / Copy reader link button; tested
+- `src/host-package.ts` — `requestPackage`, the `package` request to the host for Package and send; tested
 - `src/reconnect.ts` — a fresh Google token; a device permission re-granted
 - `src/types.ts` — message shapes mirrored from the host contract; discriminated union of remote configs
 - `src/remote-ops.ts` — dispatch layer for remote storage operations, including `downloadFile` for every type

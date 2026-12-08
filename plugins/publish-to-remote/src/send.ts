@@ -8,8 +8,18 @@
  * through here.
  */
 import { uploadFile } from './remote-ops.js';
-import { hasCatalog, loadCatalog, loadCatalogs, writeCatalog, type CatalogInfo } from './catalog.js';
-import { listRemote, identifiersOnRemote, type RemoteListing } from './remote-status.js';
+import {
+  hasCatalog,
+  loadCatalog,
+  loadCatalogs,
+  writeCatalog,
+  type CatalogInfo,
+} from './catalog.js';
+import {
+  listRemote,
+  identifiersOnRemote,
+  type RemoteListing,
+} from './remote-status.js';
 import { announceContentChanged } from './remotes.js';
 import { sidecarMap, type LocalPackage } from './local-packages.js';
 import type { RemoteConfig } from './types.js';
@@ -81,10 +91,15 @@ export async function sendPackage(
   /** The destination as last listed, if the caller has it: whether the book
    *  was already there decides between an update and a first send. */
   previous?: RemoteListing | null,
+  /** Called once the file is up, when the destination's catalogs are read and
+   *  rewritten next (only on a destination that has catalogs). */
+  onCatalog?: () => void,
 ): Promise<SendResult> {
   const catalogCapable = hasCatalog(remote);
   const before =
-    catalogCapable && previous?.reach !== 'ok' ? await listRemote(remote) : previous;
+    catalogCapable && previous?.reach !== 'ok'
+      ? await listRemote(remote)
+      : previous;
 
   const upload = await uploadFile(
     remote,
@@ -94,6 +109,7 @@ export async function sendPackage(
     onProgress,
   );
   if (!upload.success) return { success: false, error: upload.error };
+  if (catalogCapable) onCatalog?.();
 
   const listing = await listRemote(remote);
   if (!catalogCapable || listing.reach !== 'ok') {
@@ -154,7 +170,10 @@ export async function sendPackage(
   return {
     success: true,
     listing: after,
-    catalogs: after.reach === 'ok' ? await loadCatalogs(remote, after.objects) : catalogs,
+    catalogs:
+      after.reach === 'ok'
+        ? await loadCatalogs(remote, after.objects)
+        : catalogs,
   };
 }
 
@@ -187,6 +206,10 @@ export async function setInCatalog(
   const after = await listRemote(remote);
   return {
     success: true,
-    catalog: await loadCatalog(remote, after.reach === 'ok' ? after.objects : listing.objects, catalog.file),
+    catalog: await loadCatalog(
+      remote,
+      after.reach === 'ok' ? after.objects : listing.objects,
+      catalog.file,
+    ),
   };
 }

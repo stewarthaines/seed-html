@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27\n"
-"PO-Revision-Date: 2026-11-27\n"
+"POT-Creation-Date: 2026-12-08\n"
+"PO-Revision-Date: 2026-12-08\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -307,6 +307,10 @@ msgstr "Ein Generator mit diesem Namen existiert bereits."
 #: src/lib/components/settings/GeneratorSettings.svelte
 msgid "A name is required."
 msgstr "Ein Name ist erforderlich."
+
+#: src/App.svelte
+msgid "A package is already being made."
+msgstr ""
 
 #: src/lib/components/shell/AboutDialog.svelte
 msgid "A SEED EPUB is a living document rather than a publishing dead-end, suited to distribution, contribution and long-term preservation."
@@ -948,6 +952,10 @@ msgstr "Kontrollkästchen"
 #: plugins/publish-to-remote/src/components/ValidationModal.svelte
 msgid "Checked:"
 msgstr "Geprüft:"
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Checking the package…"
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/DestinationsSurface.svelte
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
@@ -3913,6 +3921,10 @@ msgstr "Vorhandenes Element überschreiben"
 msgid "Package again"
 msgstr "Erneut packen"
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Package and send"
+msgstr ""
+
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Package as READ.html"
 msgstr "Als READ.html verpacken"
@@ -3955,6 +3967,11 @@ msgstr "Gepackte Dateien"
 msgid "Packaging"
 msgstr "Packen"
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Packaging failed: {error}"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/components/shell/TopBar.svelte
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Packaging…"
@@ -5288,6 +5305,14 @@ msgstr "Der Frontmatter-Schlüssel scripts sollte eine Liste von Skript-Dateinam
 msgid "The linked folder isn't available — reconnect the drive or relink the folder."
 msgstr "Der verknüpfte Ordner ist nicht verfügbar — Laufwerk anschließen oder Ordner neu verknüpfen."
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The new package {name} was not found."
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The package has errors, so it was not sent."
+msgstr ""
+
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
@@ -5337,6 +5362,11 @@ msgstr "Bibliotheken von Drittanbietern"
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "This book"
 msgstr "Dieses Buch"
+
+#: src/App.svelte
+#: src/lib/navigation/views/PublishView.svelte
+msgid "This book cannot be packaged."
+msgstr ""
 
 #: plugins/place-maps/src/App.svelte
 #: src/lib/components/spine/ChapterValidationPanel.svelte
@@ -5534,6 +5564,11 @@ msgstr "Cover aktualisieren"
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Updated"
 msgstr "Aktualisiert"
+
+#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Updating the catalog…"
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte

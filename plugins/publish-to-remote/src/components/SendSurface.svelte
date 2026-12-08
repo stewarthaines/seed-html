@@ -25,6 +25,7 @@
   } from '../remote-status.js';
   import { hasCatalog, loadCatalogs, type CatalogInfo } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
+  import { requestPackage } from '../host-package.js';
   import {
     reconnectGoogle,
     reconnectSolid,
@@ -103,14 +104,19 @@
   });
 
   /** Check `pkg`, keep the report where the host reads it, and show it. */
-  async function runValidation(pkg: LocalPackage): Promise<ValidationReport> {
+  async function runValidation(
+    pkg: LocalPackage,
+    /** Open the report on warnings too (errors always open it). */
+    openOnWarnings = true,
+  ): Promise<ValidationReport> {
     validating = true;
     try {
       const result = await validateEpub(pkg.file, pkg.identifier);
       await saveValidationReport(result);
       publishLatestReport(result);
       report = result;
-      if (result.errorCount > 0 || result.warningCount > 0) showReport = true;
+      if (result.errorCount > 0 || (openOnWarnings && result.warningCount > 0))
+        showReport = true;
       return result;
     } finally {
       validating = false;
@@ -198,6 +204,9 @@
     /** Every feed on the destination, its own first; empty until listed. */
     catalogs: CatalogInfo[];
     sending: number | null;
+    /** What a send is doing besides the upload: packaging and checking (for
+     *  Package and send) before it, the catalogs after it. */
+    stage: 'packaging' | 'validating' | 'catalog' | null;
     /** The feed being rewritten, by file. */
     toggling: string | null;
   }
@@ -209,6 +218,7 @@
         listing: null,
         catalogs: [],
         sending: null,
+        stage: null,
         toggling: null,
       }
     );
@@ -288,21 +298,29 @@
   }
 
   // --- Actions ----------------------------------------------------------------
-  async function send(remote: RemoteConfig) {
-    if (!latest) return;
-    rows.set(remote.id, { ...rowFor(remote.id), sending: 0 });
+  async function send(remote: RemoteConfig, pkg: LocalPackage | null = latest) {
+    if (!pkg) return;
+    rows.set(remote.id, { ...rowFor(remote.id), stage: null, sending: 0 });
     const result = await sendPackage(
       remote,
-      latest,
+      pkg,
       packages,
       (percent) => {
         rows.set(remote.id, { ...rowFor(remote.id), sending: percent });
       },
       rowFor(remote.id).listing,
+      () => {
+        rows.set(remote.id, {
+          ...rowFor(remote.id),
+          sending: null,
+          stage: 'catalog',
+        });
+      },
     );
     rows.set(remote.id, {
       ...rowFor(remote.id),
       sending: null,
+      stage: null,
       listing: result.listing ?? rowFor(remote.id).listing,
     });
     // The send hands back every feed as it left them — read after the
@@ -318,7 +336,7 @@
           ? translate(
               '{name} copied — eject the device to finish adding the book',
               {
-                name: latest.name,
+                name: pkg.name,
               },
             )
           : translate('Sent to {name}', { name: remote.name }),
@@ -327,6 +345,65 @@
     } else {
       showStatus(result.error || translate('Upload failed'), 'error');
       if (result.listing?.reach !== 'ok') void refreshRow(remote);
+    }
+  }
+
+  // Package and send: the host packages the open book, this band checks the
+  // new file and sends it only when epubcheck finds no errors. One at a time.
+  let packagingForSend = $state(false);
+  async function packageAndSend(remote: RemoteConfig) {
+    if (packagingForSend) return;
+    packagingForSend = true;
+    const setStage = (stage: RowData['stage']) =>
+      rows.set(remote.id, { ...rowFor(remote.id), stage });
+    setStage('packaging');
+    try {
+      let filename: string;
+      try {
+        filename = await requestPackage();
+      } catch (error) {
+        showStatus(
+          translate('Packaging failed: {error}', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          'error',
+        );
+        return;
+      }
+      const dir = $dirHandle;
+      if (dir) await reloadPackages(dir);
+      const pkg = packages.find((p) => p.name === filename);
+      if (!pkg) {
+        showStatus(
+          translate('The new package {name} was not found.', {
+            name: filename,
+          }),
+          'error',
+        );
+        return;
+      }
+      setStage('validating');
+      let result: ValidationReport;
+      try {
+        result = await runValidation(pkg, false);
+      } catch (error) {
+        showStatus(
+          translate('Validation failed: {error}', { error: String(error) }),
+          'error',
+        );
+        return;
+      }
+      if (result.errorCount > 0) {
+        showStatus(
+          translate('The package has errors, so it was not sent.'),
+          'error',
+        );
+        return;
+      }
+      await send(remote, pkg);
+    } finally {
+      setStage(null);
+      packagingForSend = false;
     }
   }
 
@@ -495,8 +572,14 @@
               {/if}
             </span>
             <span class="status" class:warn={state?.kind === 'newer-here'}>
-              {#if row.sending !== null}
+              {#if row.stage === 'packaging'}
+                {$t('Packaging…')}
+              {:else if row.stage === 'validating'}
+                {$t('Checking the package…')}
+              {:else if row.sending !== null}
                 {$t('Sending… {percent}%', { percent: row.sending })}
+              {:else if row.stage === 'catalog' || row.toggling !== null}
+                {$t('Updating the catalog…')}
               {:else if !row.listing}
                 {$t('Checking…')}
               {:else if reach === 'sign-in'}
@@ -553,19 +636,34 @@
               {reach === 'sign-in' ? $t('Connect') : $t('Reconnect')}
             </button>
           {:else}
-            <button
-              type="button"
-              class="btn btn-sm"
-              class:btn-primary={state?.kind !== 'current'}
-              class:btn-secondary={state?.kind === 'current'}
-              disabled={!latest ||
-                row.sending !== null ||
-                !row.listing ||
-                reach !== 'ok'}
-              onclick={() => send(remote)}
-            >
-              {state?.kind === 'current' ? $t('Send again') : $t('Send')}
-            </button>
+            <span class="acts">
+              <button
+                type="button"
+                class="btn btn-sm"
+                class:btn-primary={state?.kind !== 'current'}
+                class:btn-secondary={state?.kind === 'current'}
+                disabled={!latest ||
+                  row.sending !== null ||
+                  row.stage !== null ||
+                  !row.listing ||
+                  reach !== 'ok'}
+                onclick={() => send(remote)}
+              >
+                {state?.kind === 'current' ? $t('Send again') : $t('Send')}
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                disabled={packagingForSend ||
+                  row.sending !== null ||
+                  row.stage !== null ||
+                  !row.listing ||
+                  reach !== 'ok'}
+                onclick={() => packageAndSend(remote)}
+              >
+                {$t('Package and send')}
+              </button>
+            </span>
           {/if}
         </li>
       {/each}
@@ -664,6 +762,12 @@
     gap: 8px 16px;
     padding: 12px 20px;
     border-block-end: 1px solid var(--color-border-default);
+  }
+
+  .acts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .text {

@@ -76,13 +76,28 @@ export type ValidatedMessage =
   | { type: 'validated'; requestId: string; report: ValidationReport }
   | { type: 'validated'; requestId: string; error: string };
 
-export type MainToPlugin = InitMessage | ContextMessage | ValidateMessage;
+// plugin → main (Send surface): package the open book, for "Package and
+// send". Mirrors `PackageMessage` in the host's src/lib/plugins/contract.ts.
+export type PackageMessage = { type: 'package'; requestId: string };
+
+// main → plugin: the answer to `package`, the new package's filename or why
+// there is none.
+export type PackagedMessage =
+  | { type: 'packaged'; requestId: string; filename: string }
+  | { type: 'packaged'; requestId: string; error: string };
+
+export type MainToPlugin =
+  | InitMessage
+  | ContextMessage
+  | ValidateMessage
+  | PackagedMessage;
 export type PluginToMain =
   | NavigateMessage
   | ReadEpubMessage
   | ImportEpubMessage
   | OpenMessage
-  | ValidatedMessage;
+  | ValidatedMessage
+  | PackageMessage;
 
 // Remote Configuration and Objects
 

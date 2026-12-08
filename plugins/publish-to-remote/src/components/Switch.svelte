@@ -59,6 +59,24 @@
     cursor: progress;
   }
 
+  /* The catalog is being written: visible on touch, where no cursor shows. */
+  .switch[aria-busy='true'] .track {
+    animation: busy 1s ease-in-out infinite alternate;
+  }
+
+  @keyframes busy {
+    to {
+      opacity: 0.4;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .switch[aria-busy='true'] .track {
+      animation: none;
+      opacity: 0.5;
+    }
+  }
+
   .track {
     position: relative;
     inline-size: 34px;

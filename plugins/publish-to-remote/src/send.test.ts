@@ -249,4 +249,31 @@ describe('sendPackage', () => {
       'book-2.epub',
     ]);
   });
+
+  it('says when the catalog stage starts, after the upload', async () => {
+    vi.mocked(loadCatalogs).mockResolvedValue([
+      feed('testing.json', ['book-1.epub']),
+    ]);
+    const stages: string[] = [];
+    vi.mocked(uploadFile).mockImplementation(async () => {
+      stages.push('upload');
+      return { success: true };
+    });
+    await sendPackage(
+      remote,
+      pkg,
+      [pkg],
+      undefined,
+      { reach: 'ok', objects: [obj('book-1.epub')] },
+      () => stages.push('catalog'),
+    );
+    expect(stages).toEqual(['upload', 'catalog']);
+  });
+
+  it('has no catalog stage when the upload fails', async () => {
+    vi.mocked(uploadFile).mockResolvedValue({ success: false, error: 'no' });
+    const onCatalog = vi.fn();
+    await sendPackage(remote, pkg, [pkg], undefined, null, onCatalog);
+    expect(onCatalog).not.toHaveBeenCalled();
+  });
 });

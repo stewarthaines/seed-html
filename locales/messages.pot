@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27\n"
-"PO-Revision-Date: 2026-11-27\n"
+"POT-Creation-Date: 2026-12-08\n"
+"PO-Revision-Date: 2026-12-08\n"
 "Language: \n"
 "Language-Team: \n"
 "Last-Translator: \n"
@@ -287,6 +287,10 @@ msgstr ""
 
 #: src/lib/components/settings/GeneratorSettings.svelte
 msgid "A name is required."
+msgstr ""
+
+#: src/App.svelte
+msgid "A package is already being made."
 msgstr ""
 
 #: src/lib/components/shell/AboutDialog.svelte
@@ -928,6 +932,10 @@ msgstr ""
 
 #: plugins/publish-to-remote/src/components/ValidationModal.svelte
 msgid "Checked:"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Checking the package…"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/DestinationsSurface.svelte
@@ -3894,6 +3902,10 @@ msgstr ""
 msgid "Package again"
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Package and send"
+msgstr ""
+
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Package as READ.html"
 msgstr ""
@@ -3936,6 +3948,11 @@ msgstr ""
 msgid "Packaging"
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Packaging failed: {error}"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/components/shell/TopBar.svelte
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Packaging…"
@@ -5269,6 +5286,14 @@ msgstr ""
 msgid "The linked folder isn't available — reconnect the drive or relink the folder."
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The new package {name} was not found."
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The package has errors, so it was not sent."
+msgstr ""
+
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
@@ -5317,6 +5342,11 @@ msgstr ""
 #: src/lib/components/shell/BookSidebar.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "This book"
+msgstr ""
+
+#: src/App.svelte
+#: src/lib/navigation/views/PublishView.svelte
+msgid "This book cannot be packaged."
 msgstr ""
 
 #: plugins/place-maps/src/App.svelte
@@ -5514,6 +5544,11 @@ msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Updated"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Updating the catalog…"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
