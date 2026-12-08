@@ -454,3 +454,31 @@ export function isValidatedMessage(value: unknown): value is ValidatedMessage {
     typeof (value as { requestId?: unknown }).requestId === 'string'
   );
 }
+
+/**
+ * plugin → main (the publish plugin's Send surface): package the open book,
+ * as the Share page's Package EPUB does, for the band's "Package and send".
+ * Answered with `packaged`.
+ */
+export interface PackageMessage {
+  type: 'package';
+  requestId: string;
+}
+
+/** Runtime guard: is this a `package` request? */
+export function isPackageMessage(value: unknown): value is PackageMessage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { type?: unknown }).type === 'package' &&
+    typeof (value as { requestId?: unknown }).requestId === 'string'
+  );
+}
+
+/**
+ * main → plugin, the answer to `package`: the new package's filename in the
+ * shared output directory, or why there is none.
+ */
+export type PackagedMessage =
+  | { type: 'packaged'; requestId: string; filename: string }
+  | { type: 'packaged'; requestId: string; error: string };

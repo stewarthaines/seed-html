@@ -23,8 +23,10 @@
     isOpenMessage,
     isDescribeBookMessage,
     isValidatedMessage,
+    isPackageMessage,
     workspaceOpfsPath,
     type BookDescribedMessage,
+    type PackagedMessage,
     type ValidateMessage,
     type PluginSurface,
     type OpenMessage,
@@ -59,6 +61,9 @@
     onOpen?: (target: OpenMessage['target']) => void;
     /** Lay out and measure the open book for the accessible-pdf plugin. */
     onDescribeBook?: () => Promise<BookDescription>;
+    /** Package the open book for the Send band's "Package and send"; resolves
+     *  to the new package's filename. */
+    onPackage?: () => Promise<string>;
     /** Said when the plugin fails to come alive; the publishing wording by default. */
     failureText?: string;
     /** Rendered instead of the iframe when the plugin fails to come alive. */
@@ -80,6 +85,7 @@
     onImportEpub,
     onOpen,
     onDescribeBook,
+    onPackage,
     failureText,
     fallback,
   }: Props = $props();
@@ -129,6 +135,8 @@
         onOpen?.(data.target);
       } else if (isDescribeBookMessage(data) && onDescribeBook) {
         void replyWithBook(data.requestId);
+      } else if (isPackageMessage(data)) {
+        void replyWithPackage(data.requestId);
       }
     };
     window.addEventListener('message', handler);
@@ -166,6 +174,23 @@
     } catch (error) {
       reply = {
         type: 'book-described',
+        requestId,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    const frameWindow = pluginFrame?.contentWindow;
+    if (!frameWindow) return;
+    frameWindow.postMessage(reply, new URL(pluginUrl, window.location.href).origin);
+  }
+
+  async function replyWithPackage(requestId: string): Promise<void> {
+    let reply: PackagedMessage;
+    try {
+      if (!onPackage) throw new Error('packaging is not available here');
+      reply = { type: 'packaged', requestId, filename: await onPackage() };
+    } catch (error) {
+      reply = {
+        type: 'packaged',
         requestId,
         error: error instanceof Error ? error.message : String(error),
       };

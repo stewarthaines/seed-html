@@ -28,6 +28,9 @@
     onOpen?: (target: OpenMessage['target']) => void;
     /** Package the open book as a SEED EPUB (kept in this browser, listed below). */
     onPackage?: (options: PackageOptions) => void;
+    /** The same package for the Send band's "Package and send": resolves to
+     *  the new package's filename, rejects with why there is none. */
+    onPackageForSend?: (options: PackageOptions) => Promise<string>;
     packaging?: boolean;
     /** 0..1 while `packaging`; null until the files are being read. */
     packageProgress?: number | null;
@@ -57,6 +60,7 @@
     activeIdentifier = undefined,
     onOpen,
     onPackage,
+    onPackageForSend,
     packaging = false,
     packageProgress = null,
     onGeneratePdf,
@@ -83,6 +87,14 @@
     const options = { rerender };
     rerender = false;
     action(options);
+  }
+
+  // "Package and send" on a destination row takes the page's render choice too.
+  function packageForSend(): Promise<string> {
+    if (!onPackageForSend) return Promise.reject(new Error($t('This book cannot be packaged.')));
+    const options = { rerender };
+    rerender = false;
+    return onPackageForSend(options);
   }
 
   let epubs = $state<PublishedEpub[]>([]);
@@ -411,6 +423,7 @@
           {activeIdentifier}
           title={$t('Publish to the web')}
           refreshKey={packagedCount}
+          onPackage={packageForSend}
           onNavigate={handlePluginNavigate}
           onReadEpub={handlePluginRead}
           {onOpen}

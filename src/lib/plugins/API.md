@@ -151,6 +151,14 @@ The accessible-pdf plugin asks for the open book laid out and measured. The host
 
 The host asks the publish plugin's Send surface to run epubcheck on the open book's latest package, exactly as its Validate button does: the report is saved and published to the host the same way, and the report dialog opens when there are findings. Sent for the agent bridge's `seed_validate` (process/BRIDGE_HANDOVER_TOOLS.md); the host switches to the Share view first so the surface is mounted, and `PluginFrame` registers the request with `src/lib/plugins/package-validator.ts` while the plugin is alive. The plugin answers `{ "type": "validated", "requestId", "report" }` (the `ValidationReport` shape `validation-report.ts` reads), or `{ "type": "validated", "requestId", "error" }` when there is no package yet or epubcheck failed.
 
+### Plugin → Main → Plugin (packaging the open book)
+
+```json
+{ "type": "package", "requestId": "string" }
+```
+
+The publish plugin's Send surface asks the host to package the open book, exactly as the Share page's Package EPUB does (with the page's "render every chapter first" choice, which unticks after use), for a destination row's "Package and send". The host's packaging progress shows on the Share page as usual, and `epub-packaged` re-sends `init` as after any package. The host answers `{ "type": "packaged", "requestId", "filename" }`, the new file in the shared output directory, or `{ "type": "packaged", "requestId", "error" }` (read-only book, packaging already running, packaging failed). The plugin then validates that file itself and sends it only when epubcheck reports no errors.
+
 ### Plugin → Main → Plugin (adding a media file)
 
 ```json
@@ -204,7 +212,7 @@ Credentials stored in OPFS are volatile: not backed up, not synced, and lost if 
 
 The publish plugin is the sole `view` plugin, and it is mounted in three places rather than one. The host names the surface in the `init` message (`surface`), and the plugin renders only that surface (process/PUBLISH_REWORK.md). Each mount is a `src/lib/components/plugins/PluginFrame.svelte`, which owns the handshake, the failure fallback and the message routing.
 
-- **`send`** — the "Publish to the web" band on the Share page. The plugin lists the user's destinations, says what the open book's latest package is doing on each (matched by the `activeIdentifier` from `context`), and offers Send and an "In the catalog" switch. The head of the band validates the latest package (epubcheck) and shows the report. The frame is content-height: the host watches the plugin document's height (same-origin ResizeObserver) like a `panel`.
+- **`send`** — the "Publish to the web" band on the Share page. The plugin lists the user's destinations, says what the open book's latest package is doing on each (matched by the `activeIdentifier` from `context`), and offers Send, Package and send (packaged through the `package` message, sent only when epubcheck finds no errors) and an "In the catalog" switch. The head of the band validates the latest package (epubcheck) and shows the report. The frame is content-height: the host watches the plugin document's height (same-origin ResizeObserver) like a `panel`.
 - **`published`** — the Published page beside Books. A destination picker, the catalog's identity, and the destination's shelf of EPUBs. A remote book not on this device offers Import…, which fetches the bytes and sends `import-epub`. The frame fills the page.
 - **`destinations`** — the Destinations section of Settings › You. The list of destinations with Edit / Reconnect / Remove, and the add form. Content-height.
 
@@ -237,7 +245,7 @@ Enabled state is persisted via the settings service.
 | Plugin            | Presentation | Key Dependency              | Direction     |
 | ----------------- | ------------ | --------------------------- | ------------- |
 | Audio Clip Editor | panel        | wavesurfer.js, LAME (WASM)  | insert, add-media → main |
-| Publish           | view         | epubcheck-ts, R2/GDrive SDK | OPFS / handle, validate ← main |
+| Publish           | view         | epubcheck-ts, R2/GDrive SDK | OPFS / handle, validate ← main, package → main |
 | Accessible PDF    | view         | PDFKit, fontkit             | describe-book → main |
 
 The Publish plugin combines remote publishing (S3-compatible, Google Drive, Dropbox, WebDAV, USB e-readers), OPDS catalog generation and EPUB validation in one artifact, rendered as three surfaces.

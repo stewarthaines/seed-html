@@ -10,6 +10,7 @@ import {
   isInsertMessage,
   isNavigateMessage,
   isOpenMessage,
+  isPackageMessage,
   isPluginReadyMessage,
   type PluginManifestEntry,
 } from '../contract';
@@ -140,6 +141,13 @@ describe('contract message shapes', () => {
     expect(isOpenMessage({ type: 'open', target: 'destinations' })).toBe(true);
     expect(isOpenMessage({ type: 'open', target: 'settings' })).toBe(false);
     expect(isOpenMessage({ type: 'open' })).toBe(false);
+  });
+
+  it('isPackageMessage requires a string request id', () => {
+    expect(isPackageMessage({ type: 'package', requestId: 'r1' })).toBe(true);
+    expect(isPackageMessage({ type: 'package' })).toBe(false);
+    expect(isPackageMessage({ type: 'package', requestId: 1 })).toBe(false);
+    expect(isPackageMessage({ type: 'validate', requestId: 'r1' })).toBe(false);
   });
 
   it('isInitMessage requires a projectId and a directory handle', () => {

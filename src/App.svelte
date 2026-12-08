@@ -297,6 +297,24 @@
   let packageProgress = $state<number | null>(null);
   async function packageCurrentBook(options?: PackageOptions): Promise<void> {
     if (!currentWorkspaceState || epubPackaging) return;
+    try {
+      await runPackage(options);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : $t('Failed to package EPUB'), 'error');
+    }
+  }
+
+  // The Send band's "Package and send": the same package, its filename back
+  // to the plugin, failures to the plugin rather than a toast.
+  async function packageForSend(options?: PackageOptions): Promise<string> {
+    if (epubPackaging) throw new Error($t('A package is already being made.'));
+    const filename = await runPackage(options);
+    if (!filename) throw new Error($t('This book cannot be packaged.'));
+    return filename;
+  }
+
+  async function runPackage(options?: PackageOptions): Promise<string | undefined> {
+    if (!currentWorkspaceState) return undefined;
     // Before any await, so the request carries this click's activation.
     requestPersistentStorage();
     epubPackaging = true;
@@ -306,7 +324,7 @@
     const rerender = options?.rerender ?? false;
     const packStart = rerender ? 0.5 : 0;
     try {
-      await handlePackageRequest(currentWorkspaceState.id, {
+      return await handlePackageRequest(currentWorkspaceState.id, {
         rerender,
         onRenderProgress: (done, total) => {
           packageProgress = total > 0 ? (done / total) * 0.5 : 0.5;
@@ -318,8 +336,6 @@
           packageProgress = packStart + share * (1 - packStart);
         },
       });
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : $t('Failed to package EPUB'), 'error');
     } finally {
       epubPackaging = false;
     }
@@ -2685,6 +2701,7 @@
           activeIdentifier={currentWorkspaceState?.opf?.metadata?.identifier}
           onOpen={openPluginTarget}
           onPackage={packageCurrentBook}
+          onPackageForSend={isReadOnly ? undefined : packageForSend}
           packaging={epubPackaging}
           {packageProgress}
           onGeneratePdf={canGeneratePdf ? handleGeneratePdf : undefined}
