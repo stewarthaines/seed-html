@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- In the built-in reader, fixed-layout books turn the page with a swipe on a phone or tablet.
+
 ## [0.33.0] - 2026-12-08
 
 ### Added
