@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - In the built-in reader, fixed-layout books turn the page with a swipe on a phone or tablet.
+- The built-in reader gets its own book icon when you add it to a home screen.
 
 ## [0.33.0] - 2026-12-08
 

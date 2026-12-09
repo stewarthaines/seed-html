@@ -29,3 +29,11 @@ rsvg-convert -b "$BG" -w 410 -h 410 --page-width 512 --page-height 512 \
 
 echo "Generated PWA icons in $OUT:"
 ls -1 "$OUT"
+
+# READ.html's icons, for the host manifest public/READ.webmanifest. A plain
+# open-book glyph (READ.html's no-branding rule, its docs/PWA_MANIFEST.md);
+# the glyph sits inside the central 80%, so the 512 doubles as the maskable.
+READ_SRC="$ROOT/docs/readhtml-icon.svg"
+rsvg-convert -w 192 -h 192 "$READ_SRC" -o "$OUT/read-192.png"
+rsvg-convert -w 512 -h 512 "$READ_SRC" -o "$OUT/read-512.png"
+ls -1 "$OUT"/read-*.png
