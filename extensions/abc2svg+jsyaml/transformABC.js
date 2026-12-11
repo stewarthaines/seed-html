@@ -31,22 +31,82 @@
  * column. Variants are therefore sorted by scale DESCENDING so the first one
  * (the universal display fallback, .is-default) is the narrow-column variant.
  *
+ * Repeat links: every end-repeat barline (a bar type starting with ":") becomes
+ * an SVG link back to the engraved line holding its matching start repeat (a
+ * bar type ending with ":"), or to the first line of music when the section
+ * repeats from the beginning. Each staff's barline gets an
+ * <a class="abc-repeat-link"> over a transparent rect, and the top staff's also
+ * carries a bold ↺ (text.abc-repeat-cue). The target line's <svg> gets the id
+ * abc<block>v<variant>s<line>-line; links stay within their own variant, so a
+ * link never points into a hidden one. Frontmatter `repeat_links: false` turns
+ * this off for a block. The stylesheet hides the links in print (PDF).
+ *
  * @param {Document} document - the chapter's rendered DOM (HTML)
  * @param {string|undefined} idref - spine item idref for context-aware transforms
  * @returns {Document} the transformed document
  */
 /**
- * Namespace all ids (and their references) in an abc2svg SVG string. Every
- * variant emits the same internal ids (e.g. the staff-lines def
- * "stdeffalse"), and id lookups resolve document-wide — even into
- * display:none variants — so without this the visible variant renders with
- * the FIRST variant's defs, drawn for a different scale.
+ * Namespace all ids (and their references) in an abc2svg SVG string. With
+ * %%fullsvg set, every line of the score is its own self-contained SVG (so a
+ * score splits cleanly across pages), and each full-width line defines the
+ * same internal ids (e.g. the staff-lines def "stdeffalse"). Ids must be
+ * unique in the chapter (epubcheck RSC-005), and lookups resolve
+ * document-wide — even into display:none variants — so each SVG gets its own
+ * prefix: block, variant and line.
  */
 function namespaceSvgIds(svg, prefix) {
   return svg
     .replace(/id="([^"]+)"/g, `id="${prefix}$1"`)
     .replace(/href="#([^"]+)"/g, `href="#${prefix}$1"`)
     .replace(/url\(#([^)]+)\)/g, `url(#${prefix}$1)`)
+}
+
+/**
+ * Repeat links for one variant's render. Returns the abc2svg anno_start
+ * callback, which sees every barline before its line's img_out and writes the
+ * link into the line being drawn (abc.out_svg, with abc.sx/sy/sh converting the
+ * barline's box to that line's coordinates), and resolve(), which turns the
+ * cross-line placeholders into ids once the line has been namespaced (the
+ * namespacing would otherwise give the href the CURRENT line's prefix).
+ * getAbc is a getter because the callback is created before the Abc instance.
+ */
+function repeatLinker(getAbc, getLine, lineId) {
+  let firstLine = 0
+  let openStart = null
+  const targets = new Set()
+  const cued = new Set()
+  return {
+    targets,
+    anno_start(type, istart, iend, x, y, w, h, s) {
+      if (type !== 'bar') return
+      const abc = getAbc()
+      const line = getLine()
+      if (!firstLine) firstLine = line
+      const t = s.bar_type || ''
+      if (t.startsWith(':')) {
+        const target = openStart != null ? openStart : firstLine
+        targets.add(target)
+        const ry = abc.sy(y)
+        let out =
+          `<a class="abc-repeat-link" xlink:href="#@@${target}@@">` +
+          `<rect fill="#000" fill-opacity="0" x="${abc.sx(x - 2 * w).toFixed(1)}" y="${ry.toFixed(1)}"` +
+          ` width="${(w * 3).toFixed(1)}" height="${abc.sh(h).toFixed(1)}"/>`
+        // One cue per barline, above the first (top) staff it is drawn on.
+        const key = `${line}:${s.time}`
+        if (!cued.has(key)) {
+          cued.add(key)
+          out +=
+            `<text class="abc-repeat-cue" x="${abc.sx(x + w / 2).toFixed(1)}" y="${(ry - 5).toFixed(1)}"` +
+            ` font-family="serif" font-size="20" font-weight="bold" text-anchor="middle">\u21ba</text>`
+        }
+        abc.out_svg(out + '</a>\n')
+      }
+      if (t.endsWith(':')) openStart = line
+    },
+    resolve(svg) {
+      return svg.replace(/#abc\d+v\d+s\d+-@@(\d+)@@/g, (m, n) => `#${lineId(Number(n))}`)
+    },
+  }
 }
 
 function transformDOM(document, idref) {
@@ -67,6 +127,7 @@ function transformDOM(document, idref) {
     const frontmatterMatch = abcContent.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
 
     let scaleConfigs = null
+    let repeatLinks = true
 
     if (frontmatterMatch) {
       const [, frontmatterText, content] = frontmatterMatch
@@ -75,6 +136,7 @@ function transformDOM(document, idref) {
       try {
         // Parse the frontmatter as YAML using js-yaml
         const frontmatterOptions = jsyaml.load(frontmatterText)
+        if (frontmatterOptions && frontmatterOptions.repeat_links === false) repeatLinks = false
 
         if (
           frontmatterOptions.scales &&
@@ -120,10 +182,17 @@ function transformDOM(document, idref) {
       )
       container.appendChild(variant)
 
-      const idPrefix = `abc${blockIndex}v${i}-`
+      let svgIndex = 0
+      const lineId = (n) => `abc${blockIndex}v${i}s${n}-line`
+      let abc = null
+      const linker = repeatLinks
+        ? repeatLinker(() => abc, () => svgIndex + 1, lineId)
+        : null
       const renderOptions = {
         img_out: (svg) => {
-          variant.innerHTML += namespaceSvgIds(svg, idPrefix)
+          svgIndex += 1
+          const out = namespaceSvgIds(svg, `abc${blockIndex}v${i}s${svgIndex}-`)
+          variant.innerHTML += linker ? linker.resolve(out) : out
         },
         errmsg: (err) => {
           console.error(err)
@@ -133,7 +202,8 @@ function transformDOM(document, idref) {
         // Return external font reference instead of embedding
         return `url('../Fonts/${font_name}.woff2')`
       }
-      const abc = new abc2svg.Abc(renderOptions)
+      if (linker) renderOptions.anno_start = linker.anno_start
+      abc = new abc2svg.Abc(renderOptions)
 
       // Configure options
       const preamble = `%%leftmargin 0
@@ -152,6 +222,16 @@ function transformDOM(document, idref) {
 X:1
 `
       abc.tosvg(idref, preamble + abcContent + '\n\n')
+
+      // Every link is known once the tune is engraved: give each target
+      // line's <svg> its id (img_out calls and the variant's svgs correspond).
+      if (linker) {
+        const svgs = variant.querySelectorAll(':scope > svg')
+        linker.targets.forEach((n) => {
+          const el = svgs[n - 1]
+          if (el) el.setAttribute('id', lineId(n))
+        })
+      }
     })
 
     c.replaceWith(container)

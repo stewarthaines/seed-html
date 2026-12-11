@@ -24,6 +24,10 @@ K:C
 - **Do not write `X:1`.** The transform prepends a directive preamble that already ends with `X:1`; a second `X:` line produces `X: inside tune - ignored`, once per variant. Start the tune at `T:`.
 - Any `%%directive` you write in the block comes AFTER the preamble and overrides it — e.g. `%%vocalfont serif 13` to fight lyric crowding.
 
+## Repeat links
+
+Every end repeat (`:|`, `::`) becomes a link, marked ↺, back to the line where its section starts (`|:`), or to the first line when there is no start repeat. First and second endings need nothing extra. Print (PDF) hides the links. To turn them off for a block, add `repeat_links: false` to its frontmatter.
+
 ## Where errors go
 
 abc2svg reports problems (bad ties, lyric miscounts) through `errmsg`, which this extension routes to the **preview warnings chip**, tagged `transformABC.js`, deduplicated with a ×count (one message per rendered variant is normal). The page itself stays silent: an errored `w:` line is dropped WHOLE — the music renders, the lyrics for that line simply vanish. **After any edit, check the warnings chip.**

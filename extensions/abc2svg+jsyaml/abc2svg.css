@@ -131,4 +131,9 @@
   .abc2svg-container.no-full .abc2svg-variant.is-widest {
     display: block !important;
   }
+  /* Repeat links jump a reader back to where a repeated section starts; on
+     paper the repeat sign is enough, so the ↺ cue and its links go. */
+  .abc2svg-container .abc-repeat-link {
+    display: none;
+  }
 }
