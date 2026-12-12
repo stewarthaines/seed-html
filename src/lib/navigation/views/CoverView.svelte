@@ -15,6 +15,7 @@
     type CoverMode,
   } from '../../epub/cover-generator';
   import HueSelector from '../../components/HueSelector.svelte';
+  import { coverMark } from '../../stores/cover-mark.js';
   import { BookCover } from '../../components/books';
   import { showToast } from '../../stores/toast.svelte.js';
   import { importFileToManifest, reliableMediaType } from '../../import/import-media.js';
@@ -53,11 +54,15 @@
   // Unsaved tweaks; null means "the stored value".
   let draftHue = $state<number | null>(null);
   let draftMode = $state<CoverMode | null>(null);
+  // The mark is an app-wide preference, saved the moment it is toggled; the
+  // stored cover keeps what it was generated with, so a toggle is shown as a
+  // preview until Update cover.
+  let markToggled = $state(false);
   const titleSeedHue = $derived(titleHue(currentTitle));
   const effectiveHue = $derived(draftHue ?? storedHue ?? titleSeedHue);
   const effectiveMode: CoverMode = $derived(draftMode ?? storedMode);
   const hasDraft = $derived(
-    effectiveHue !== (storedHue ?? titleSeedHue) || effectiveMode !== storedMode
+    effectiveHue !== (storedHue ?? titleSeedHue) || effectiveMode !== storedMode || markToggled
   );
   const textDrift = $derived(
     (storedTitle !== null && currentTitle !== storedTitle) ||
@@ -86,7 +91,9 @@
   );
 
   const prospectiveUrl = $derived.by(() => {
-    const svg = generateCoverSvg(currentTitle, currentAuthor, effectiveHue, effectiveMode);
+    const svg = generateCoverSvg(currentTitle, currentAuthor, effectiveHue, effectiveMode, {
+      mark: coverMark.current,
+    });
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 
@@ -131,6 +138,7 @@
   function resetCover() {
     draftHue = null;
     draftMode = null;
+    markToggled = false;
   }
 
   async function handleGenerate() {
@@ -226,6 +234,19 @@
               onInput={h => (draftHue = h)}
             />
           </div>
+
+          <label class="mark-option">
+            <input
+              type="checkbox"
+              checked={coverMark.current}
+              disabled={generating || readOnly}
+              onchange={e => {
+                coverMark.current = e.currentTarget.checked;
+                markToggled = true;
+              }}
+            />
+            {$t('Show the SEED.html logo')}
+          </label>
 
           <p class="from">
             <strong>{currentTitle || $t('Untitled')}</strong>
@@ -344,6 +365,14 @@
 
   .field {
     margin-block-end: var(--space-5);
+  }
+
+  .mark-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-end: var(--space-5);
+    cursor: pointer;
   }
 
   .label {

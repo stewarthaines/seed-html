@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n';
   import { titleHue, generateCoverSvg, type CoverMode } from '../../epub/cover-generator';
+  import { coverMark } from '../../stores/cover-mark.js';
   import type {
     WorkspaceState,
     WorkspaceService,
@@ -56,7 +57,9 @@
   // The prospective cover SVG (vector, instant) for the current title/author/hue/mode —
   // shown as the "New" image in the before/after preview.
   const prospectiveUrl = $derived.by(() => {
-    const svg = generateCoverSvg(currentTitle, currentAuthor, effectiveHue, effectiveMode);
+    const svg = generateCoverSvg(currentTitle, currentAuthor, effectiveHue, effectiveMode, {
+      mark: coverMark.current,
+    });
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 

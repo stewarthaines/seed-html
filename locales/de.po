@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08\n"
-"PO-Revision-Date: 2026-12-08\n"
+"POT-Creation-Date: 2026-12-12\n"
+"PO-Revision-Date: 2026-12-12\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -4948,6 +4948,10 @@ msgstr "Vorschau einblenden"
 #: src/lib/components/shell/AboutDialog.svelte
 msgid "Show the full license text"
 msgstr "Vollständigen Lizenztext anzeigen"
+
+#: src/lib/navigation/views/CoverView.svelte
+msgid "Show the SEED.html logo"
+msgstr ""
 
 #: src/lib/components/spine/EditorPane.svelte
 msgid "Show your changes against the saved version"

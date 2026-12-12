@@ -2,6 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { generateCoverSvg, layoutTitle, titleHue, titleLineEm } from './cover-generator.js';
 
 describe('generateCoverSvg', () => {
+  it('carries the open-book mark by default, and leaves only it out when asked', () => {
+    const withMark = generateCoverSvg('A Title', 'An Author', 200, 'dark');
+    const without = generateCoverSvg('A Title', 'An Author', 200, 'dark', { mark: false });
+    expect(withMark).toContain('id="cover-logo"');
+    expect(without).not.toContain('id="cover-logo"');
+    const doc = new DOMParser().parseFromString(without, 'application/xml');
+    expect(doc.querySelector('parsererror')).toBeNull();
+    // Everything else is unchanged: drop the logo layer and the two are identical.
+    const stripped = withMark.replace(/\n {2}<g [^>]*id="cover-logo">[\s\S]*?\n {2}<\/g>/, '');
+    expect(stripped).toBe(without);
+  });
+
   it('produces well-formed SVG with declared inkscape/sodipodi namespaces', () => {
     const svg = generateCoverSvg('A Sample Screenplay Handbook', 'Test Author');
     const doc = new DOMParser().parseFromString(svg, 'application/xml');

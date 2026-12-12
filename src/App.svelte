@@ -98,6 +98,7 @@
     titleHue,
     type CoverMode,
   } from './lib/epub/cover-generator.js';
+  import { coverMark } from './lib/stores/cover-mark.js';
   import { exportPdf, exportChapterPdf } from './lib/pdf/pdf-export.js';
   import { describeBook } from './lib/pdf/accessible-pdf.js';
   import { previewDataPath } from './lib/preview/preview-data.js';
@@ -1593,7 +1594,9 @@
     }
 
     if (data.generateCover && appState.workspace) {
-      const svg = generateCoverSvg(data.title, data.author, data.hue);
+      const svg = generateCoverSvg(data.title, data.author, data.hue, undefined, {
+        mark: coverMark.current,
+      });
       // SVG — plain manifest item for vector-quality use (no cover-image property)
       await fileStorage.writeTextFile(workspaceId, 'OEBPS/Images/cover.svg', svg);
       appState.workspace = await workspaceService.addManifestItem(appState.workspace, {
@@ -1670,7 +1673,7 @@
     const author = meta.creator?.[0]?.name ?? '';
     const base = ws0.pathInfo.basePath; // e.g. "OEBPS"
 
-    const svg = generateCoverSvg(title, author, hue, mode);
+    const svg = generateCoverSvg(title, author, hue, mode, { mark: coverMark.current });
     const pngBuffer = await generateCoverPng(svg);
 
     // The hue/mode actually rendered — persisted so the choice sticks and the base

@@ -351,14 +351,16 @@ const TITLE_FONT = "Georgia,'Times New Roman',serif";
  * Logo, Author), a <title>/<desc>, and live <text> (not outlined paths), so an author
  * can open the written cover.svg in Inkscape, tweak it, and re-import it as the cover.
  * The default cover carries the read-it-in-a-book open-book mark between the title and
- * the author, stroked in the cover's text colour. Inkscape-only attributes are ignored
+ * the author, stroked in the cover's text colour; `options.mark: false` leaves it (and
+ * its Logo layer) out and changes nothing else. Inkscape-only attributes are ignored
  * by browsers and e-readers, so the rasterised PNG and reader rendering are unaffected.
  */
 export function generateCoverSvg(
   title: string,
   author: string,
   hue?: number,
-  mode: CoverMode = 'dark'
+  mode: CoverMode = 'dark',
+  options: { mark?: boolean } = {}
 ): string {
   const safeTitle = title.trim() || 'Untitled';
   const safeAuthor = author.trim();
@@ -389,7 +391,10 @@ export function generateCoverSvg(
   const markScale = LOGO_TARGET_H / 250;
   const markX = +(300 - 160 * markScale).toFixed(2);
   const markY = +(LOGO_CENTER_Y - 164 * markScale).toFixed(2);
-  const logoLayer = `  <g inkscape:groupmode="layer" inkscape:label="Logo" id="cover-logo">
+  const logoLayer =
+    options.mark === false
+      ? ''
+      : `  <g inkscape:groupmode="layer" inkscape:label="Logo" id="cover-logo">
     <g transform="translate(${markX} ${markY}) scale(${+markScale.toFixed(4)})" fill="none" stroke="${theme.text}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">${COVER_MARK}</g>
   </g>`;
 
@@ -397,7 +402,7 @@ export function generateCoverSvg(
   // a multi-line title shrinks the title font (and in the small OPDS thumbnail).
   const authorFontSize = clamp(Math.round(fontSize * 0.42), 54, 62);
   const authorLayer = safeAuthor
-    ? `\n  <g inkscape:groupmode="layer" inkscape:label="Author" id="cover-author">
+    ? `  <g inkscape:groupmode="layer" inkscape:label="Author" id="cover-author">
     <text x="300" y="${AUTHOR_BASELINE_Y}" font-family="${TITLE_FONT}" font-size="${authorFontSize}" fill="${theme.author}" text-anchor="middle" font-style="italic">${xmlEscape(safeAuthor)}</text>
   </g>`
     : '';
@@ -417,6 +422,6 @@ export function generateCoverSvg(
 ${tspans}
     </text>
   </g>
-${logoLayer}${authorLayer}
+${[logoLayer, authorLayer].filter(Boolean).join('\n')}
 </svg>`;
 }
