@@ -33,7 +33,8 @@
     blobURLManager: BlobURLManager;
     extensionManager: ExtensionManager;
     settingsService: SettingsService;
-    previewUpdate?: any;
+    /** A rendered contents page, stamped with the project it was rendered for. */
+    previewUpdate?: (event: { xhtml: string; warnings?: string[]; workspaceId: string }) => void;
     error?: any;
     destroyed?: any;
     ready?: any;
@@ -119,6 +120,7 @@
   }
 
   async function generateFromSpine() {
+    const workspaceId = workspace.id;
     try {
       // Mark auto mode (empty nav.txt), then regenerate + register via the
       // shared helper so the in-view nav matches what packaging produces.
@@ -131,7 +133,7 @@
       workspace = result.workspace;
 
       if (result.xhtml !== null) {
-        previewUpdate({ xhtml: result.xhtml });
+        previewUpdate?.({ xhtml: result.xhtml, workspaceId });
       }
     } catch (e) {
       console.error('Failed to generate navigation from spine:', e);
@@ -175,6 +177,7 @@
   }
 
   async function processUserContent() {
+    const workspaceId = workspace.id;
     const content = outlineStore.getContent();
 
     // Skip manual editing if transformEngine is not available
@@ -213,9 +216,10 @@
         }
       );
 
-      previewUpdate({
+      previewUpdate?.({
         xhtml: navigationDoc.xhtmlContent,
         warnings: [], // Transform pipeline may add warnings in future
+        workspaceId,
       });
 
       // store nav.txt source
@@ -457,6 +461,7 @@
   // Read-only EPUB: show the existing nav.xhtml in the preview without
   // regenerating it or writing anything.
   async function previewExistingNav(): Promise<void> {
+    const workspaceId = workspace.id;
     try {
       const navItem =
         workspace.opf.manifest.find(m => m.properties?.includes('nav')) ??
@@ -479,7 +484,7 @@
       } finally {
         blobURLManager.setDocumentPath(null);
       }
-      previewUpdate?.({ xhtml });
+      previewUpdate?.({ xhtml, workspaceId });
     } catch (e) {
       console.error('Failed to preview existing navigation:', e);
     }

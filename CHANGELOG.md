@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In the built-in reader, share a book's link from Settings, even in the home-screen app.
 
+### Fixed
+
+- Opening another book no longer briefly shows the previous book's chapter or contents in the preview.
+
 ## [0.33.1] - 2026-12-09
 
 ### Added

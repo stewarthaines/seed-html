@@ -489,11 +489,18 @@
   // SOURCE/data/ file is deleted (such deletes don't change content.opf).
   let manifestRefreshToken = $state(0);
 
-  // Navigation preview state
-  let navigationPreviewContent = $state<string | null>(null);
+  // Navigation preview state, stamped with the project it was rendered for.
+  let navigationPreview = $state<{ xhtml: string; workspaceId: string } | null>(null);
+  // Only the open project's contents page is shown: after a switch the last
+  // project's page stays hidden until the new one renders.
+  let navigationPreviewContent = $derived(
+    navigationPreview && navigationPreview.workspaceId === currentWorkspaceId
+      ? navigationPreview.xhtml
+      : null
+  );
 
   // Spine preview state
-  let spinePreviewData = $state<{
+  type SpinePreviewData = {
     xhtmlContent: string;
     persistedXhtml?: string;
     isTransforming: boolean;
@@ -501,19 +508,31 @@
     transformWarnings: string[];
     executionTime: number;
     spineItemId: string | null;
+    /** The project the render was started for; null before any render. */
+    workspaceId: string | null;
     previewHead: string;
     extensionPreviewHead: string;
     documentPath?: string;
-  }>({
+  };
+  const EMPTY_SPINE_PREVIEW: SpinePreviewData = {
     xhtmlContent: '',
     isTransforming: false,
     transformError: null,
     transformWarnings: [],
     executionTime: 0,
     spineItemId: null,
+    workspaceId: null,
     previewHead: '',
     extensionPreviewHead: '',
-  });
+  };
+  let spinePreviewStore = $state<SpinePreviewData>(EMPTY_SPINE_PREVIEW);
+  // The preview everything reads: the last render if it belongs to the open
+  // project, otherwise empty. Chapter ids repeat across projects, so a render
+  // left over from the previous project must not show, nor pass to the bridge
+  // as the new project's chapter.
+  let spinePreviewData = $derived(
+    spinePreviewStore.workspaceId === currentWorkspaceId ? spinePreviewStore : EMPTY_SPINE_PREVIEW
+  );
 
   // Services are private in EnhancedAppState - workspace operations go through app state methods
   // No direct service access needed since EnhancedAppState handles service coordination
@@ -583,8 +602,12 @@
   };
 
   // Handle navigation preview update
-  const handleNavigationPreviewUpdate = (event: { xhtml: string; warnings?: string[] }) => {
-    navigationPreviewContent = event.xhtml;
+  const handleNavigationPreviewUpdate = (event: {
+    xhtml: string;
+    warnings?: string[];
+    workspaceId: string;
+  }) => {
+    navigationPreview = { xhtml: event.xhtml, workspaceId: event.workspaceId };
   };
 
   // Handle navigation anchor clicks
@@ -686,11 +709,12 @@
     transformWarnings: string[];
     executionTime: number;
     spineItemId: string | null;
+    workspaceId: string;
     previewHead?: string;
     extensionPreviewHead?: string;
     documentPath?: string;
   }) => {
-    spinePreviewData = {
+    spinePreviewStore = {
       xhtmlContent: detail.xhtmlContent,
       persistedXhtml: detail.persistedXhtml,
       isTransforming: detail.isTransforming,
@@ -698,6 +722,7 @@
       transformWarnings: detail.transformWarnings,
       executionTime: detail.executionTime,
       spineItemId: detail.spineItemId,
+      workspaceId: detail.workspaceId,
       previewHead: detail.previewHead ?? '',
       extensionPreviewHead: detail.extensionPreviewHead ?? '',
       documentPath: detail.documentPath,
@@ -2806,6 +2831,10 @@
               'pre-paginated'}
             renditionViewport={currentWorkspaceState?.opf?.metadata?.renditionViewport}
           />
+        {:else if selectedSpineItemId}
+          <!-- A chapter is open but its render hasn't arrived (a project just
+               opened): an empty pane, not the last project's page. -->
+          <div class="preview-awaiting" aria-busy="true"></div>
         {:else}
           <div class="placeholder-content">
             <h3>{$t('Spine Preview')}</h3>
@@ -3011,6 +3040,10 @@
   .placeholder-content p {
     margin: 0;
     font-size: 0.875rem;
+  }
+
+  .preview-awaiting {
+    block-size: 100%;
   }
 
   .view-loading {

@@ -109,6 +109,8 @@
       transformWarnings: string[];
       executionTime: number;
       spineItemId: string | null;
+      /** The project this render was started for. */
+      workspaceId: string;
       /** Contents of the project's preview/head.xml (preview-only <head> fragment). */
       previewHead?: string;
       /** Preview-head fragments from installed extensions — injected into every
@@ -763,6 +765,7 @@
       // Create or reuse preview manager (workspace singleton pattern)
       if (!previewManager) {
         // First time creation - initialize workspace-scoped preview manager
+        previewManagerWorkspaceId = workspace.id;
         previewManager = createSpinePreviewManager(
           workspace.id,
           selectedItem.idref,
@@ -1196,6 +1199,11 @@
     }
   }
 
+  // The project the preview manager renders for, captured at its creation: by
+  // the time a render reports back, the workspace prop may already be the next
+  // project's, and its render must not pass as the new project's.
+  let previewManagerWorkspaceId: string | null = null;
+
   // Handle preview updates
   function handlePreviewUpdate(event: PreviewUpdateEvent) {
     previewContent.set(event.xhtml);
@@ -1213,6 +1221,7 @@
       transformWarnings: event.warnings,
       executionTime: event.executionTime,
       spineItemId: selectedItemId,
+      workspaceId: previewManagerWorkspaceId ?? workspace.id,
       previewHead: previewHeadContent,
       extensionPreviewHead: extensionPreviewHeadContent,
       documentPath: currentChapterPath(),
@@ -1232,6 +1241,7 @@
       transformWarnings: [],
       executionTime: 0,
       spineItemId: selectedItemId,
+      workspaceId: previewManagerWorkspaceId ?? workspace.id,
       previewHead: previewHeadContent,
       extensionPreviewHead: extensionPreviewHeadContent,
     });
@@ -1314,6 +1324,7 @@
   // transform pipeline (which would run on empty source and overwrite the file).
   async function renderReadOnlyChapter() {
     if (!selectedItemId || !spineService) return;
+    const workspaceId = workspace.id;
     if (!servicesInitialized) await initializeServices();
 
     isLoading = true;
@@ -1357,6 +1368,7 @@
         transformWarnings: [],
         executionTime: 0,
         spineItemId: selectedItemId,
+        workspaceId,
         previewHead: previewHeadContent,
         extensionPreviewHead: extensionPreviewHeadContent,
         documentPath: path,
