@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In the built-in reader, share a book's link from Settings, even in the home-screen app.
 - Generated covers can leave out the SEED.html logo, and later covers remember that choice.
+- In music scores, a ↺ above each end repeat takes the reader back to where the repeated section starts.
 
 ### Fixed
 
