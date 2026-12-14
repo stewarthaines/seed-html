@@ -34,9 +34,11 @@
  * Repeat links: every end-repeat barline (a bar type starting with ":") becomes
  * an SVG link back to the engraved line holding its matching start repeat (a
  * bar type ending with ":"), or to the first line of music when the section
- * repeats from the beginning. Each staff's barline gets an
- * <a class="abc-repeat-link"> over a transparent rect, and the top staff's also
- * carries a bold ↺ (text.abc-repeat-cue). The target line's <svg> gets the id
+ * repeats from the beginning. The top staff's barline gets an
+ * <a class="abc-repeat-link"> holding a bold ↺ (text.abc-repeat-cue) and a
+ * transparent rect over the cue and that staff's barline; the staves below get
+ * no link, so the tap area is only where the cue is drawn. The target line's
+ * <svg> gets the id
  * abc<block>v<variant>s<line>-line; links stay within their own variant, so a
  * link never points into a hidden one. Frontmatter `repeat_links: false` turns
  * this off for a block. The stylesheet hides the links in print (PDF).
@@ -86,20 +88,24 @@ function repeatLinker(getAbc, getLine, lineId) {
       if (t.startsWith(':')) {
         const target = openStart != null ? openStart : firstLine
         targets.add(target)
-        const ry = abc.sy(y)
-        let out =
-          `<a class="abc-repeat-link" xlink:href="#@@${target}@@">` +
-          `<rect fill="#000" fill-opacity="0" x="${abc.sx(x - 2 * w).toFixed(1)}" y="${ry.toFixed(1)}"` +
-          ` width="${(w * 3).toFixed(1)}" height="${abc.sh(h).toFixed(1)}"/>`
-        // One cue per barline, above the first (top) staff it is drawn on.
+        // One link per barline, on the first (top) staff it is drawn on: the
+        // ↺ and a tap area from above the cue to the foot of that staff, leaning
+        // left over the repeat dots, like the bar line itself.
         const key = `${line}:${s.time}`
         if (!cued.has(key)) {
           cued.add(key)
-          out +=
-            `<text class="abc-repeat-cue" x="${abc.sx(x + w / 2).toFixed(1)}" y="${(ry - 5).toFixed(1)}"` +
-            ` font-family="serif" font-size="20" font-weight="bold" text-anchor="middle">\u21ba</text>`
+          const ry = abc.sy(y)
+          const cx = abc.sx(x + w / 2)
+          const top = ry - 24
+          abc.out_svg(
+            `<a class="abc-repeat-link" xlink:href="#@@${target}@@">` +
+              `<rect fill="#000" fill-opacity="0" x="${(cx - 56).toFixed(1)}" y="${top.toFixed(1)}"` +
+              ` width="80" height="${(ry + abc.sh(h) - top).toFixed(1)}"/>` +
+              `<text class="abc-repeat-cue" x="${cx.toFixed(1)}" y="${(ry - 5).toFixed(1)}"` +
+              ` font-family="serif" font-size="20" font-weight="bold" text-anchor="middle">\u21ba</text>` +
+              '</a>\n',
+          )
         }
-        abc.out_svg(out + '</a>\n')
       }
       if (t.endsWith(':')) openStart = line
     },
