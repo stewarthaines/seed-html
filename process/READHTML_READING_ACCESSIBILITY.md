@@ -8,7 +8,7 @@ Can a person using a screen reader, the keyboard alone, enlarged text or high co
 
 ## Method
 
-The plan was drafted here and refined by a Fable review against the code. The review's main corrections: the four `2025_epub_samples` books are old editme output with faults of their own, so they would mostly report book faults; per-book axe audits the book, not the reader; the real questions are the section boundary, focus after navigation, position announcement and key handling.
+The plan was drafted here and refined by a Fable review against the code. The review's main corrections: the four `2025_epub_samples` books are output from an older version of the app, with faults of their own, so they would mostly report book faults; per-book axe audits the book, not the reader; the real questions are the section boundary, focus after navigation, position announcement and key handling.
 
 READ.html 0.15.1 `dist/` was served over http with the books from a local CORS server and opened by `?book=`. Playwright scripts checked the accessibility tree of the book frame against the source, axe reach into the frame (a planted alt-less image), keyboard focus and paging, Contents and footnote navigation, key handling on controls inside the book, reflow at 320 CSS px with the largest font and WCAG 1.4.12 text spacing, dark theme and forced colours. The standalone build has no service worker, so every section went through the srcdoc route.
 
@@ -16,7 +16,7 @@ READ.html 0.15.1 `dist/` was served over http with the books from a local CORS s
 
 - **Reader Accessibility Sampler** (built for this in production SEED.html with the current djot pipeline, Audio Clips, ABC Music (abc2svg) and Score player; valid EPUB): prose with footnotes and links, languages (Georgian, Latin-script Georgian, French, German, Arabic and Hebrew right to left, one untagged Georgian word), two audio clips and a native audio player, an SVG figure, a table and a playable two-part score.
 - **Life on the Mississippi** (SEED.html, djot): the clean control for long chapters, plates and footnotes.
-- **Georgian Language Sampler 42**, **Letter from Kenya 24** (old editme): known-bad baselines only.
+- **Georgian Language Sampler 42**, **Letter from Kenya 24** (older app output): known-bad baselines only.
 
 ## What works
 
@@ -39,7 +39,7 @@ READ.html 0.15.1 `dist/` was served over http with the books from a local CORS s
 
 - Clip buttons do not expose their playing state (no `aria-pressed`); the playing state is a class only.
 - Score part buttons read the voice ids ("T", "B") when a score has no `parts:` names, even where the voices have `name=` labels; each engraved line's image is labelled only "Line 1", "Line 2".
-- The old editme books have no language marks, images without alt and click-only clips; they are not evidence about the reader.
+- The older books have no language marks, images without alt and click-only clips; they are not evidence about the reader.
 
 ## Not reliable from automation
 
