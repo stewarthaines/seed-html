@@ -28,6 +28,21 @@ K:C
 
 Every end repeat (`:|`, `::`) becomes a link, marked ↺, back to the line where its section starts (`|:`), or to the first line when there is no start repeat. First and second endings need nothing extra. Print (PDF) hides the links. To turn them off for a block, add `repeat_links: false` to its frontmatter.
 
+Apple Books' scrolled view follows these links only sometimes: in a long chapter, or when the repeat's start is just above the top of the screen, a tap does nothing. Paginated view and other reading systems follow them. A book read mostly in Apple Books may be better without them.
+
+## Playing a score
+
+With the Score player extension installed, `play: true` in a block's frontmatter lets readers hear it: each part on its own or all together, from any line. Without that extension the score is drawn as usual and the preview warns. Parts are named by their voice ids (`V:T1`); give them readable names with `parts:`, mapping voice id to label:
+
+```
+---
+play: true
+parts: { T1: Top, T2: Middle, B: Bass }
+---
+```
+
+What plays is what is written, with repeats, first and second endings, ties and `P:` parts followed. Notes written with `&` play in their own voice's part; a voice of invisible rests (`x`) gets no part. `Q:` sets the speed, and tempo words work (`Q:"Adagio"`). Sung sounds take each note's vowel from the first a, e, i, o or u of its syllable, so transliterated lyrics sing best; a note with no syllable keeps the vowel being sung.
+
 ## Where errors go
 
 abc2svg reports problems (bad ties, lyric miscounts) through `errmsg`, which this extension routes to the **preview warnings chip**, tagged `transformABC.js`, deduplicated with a ×count (one message per rendered variant is normal). The page itself stays silent: an errored `w:` line is dropped WHOLE — the music renders, the lyrics for that line simply vanish. **After any edit, check the warnings chip.**

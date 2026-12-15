@@ -25,6 +25,7 @@
   ],
   "scripts": [
     "abc2svg-1.js",
+    "sndgen.js",
     "js-yaml.min.js"
   ],
   "generators": [
