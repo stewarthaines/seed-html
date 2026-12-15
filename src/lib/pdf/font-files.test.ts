@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   parseFamilyList,
   firstSrcUrl,
@@ -97,5 +97,17 @@ describe('loadFontFiles', () => {
       fetchFile
     );
     expect(missing).toEqual(['"Times New Roman", serif']);
+  });
+  it('fails on a font file that did not load, rather than embedding the error page', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('nf', { status: 404 }));
+    try {
+      await expect(
+        loadFontFiles(faces, [{ family: '"Liberation Serif"', weight: 400, style: 'normal' }])
+      ).rejects.toThrow('Font file not loaded (404): regular.ttf');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

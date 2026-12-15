@@ -132,6 +132,18 @@ const PRECACHE_URLS = [
   '/icons/icon-512-maskable.png',
   '/icons/apple-touch-icon.png',
   '/paged.polyfill.js',
+  // The PDF's default fonts (src/lib/pdf/pdf-fonts.ts): every print document
+  // declares them, so printing offline needs them all.
+  '/pdf-fonts/NotoSerif-Regular.ttf',
+  '/pdf-fonts/NotoSerif-Bold.ttf',
+  '/pdf-fonts/NotoSerif-Italic.ttf',
+  '/pdf-fonts/NotoSerif-BoldItalic.ttf',
+  '/pdf-fonts/NotoSans-Regular.ttf',
+  '/pdf-fonts/NotoSans-Bold.ttf',
+  '/pdf-fonts/NotoSans-Italic.ttf',
+  '/pdf-fonts/NotoSans-BoldItalic.ttf',
+  '/pdf-fonts/NotoSansMono-Regular.ttf',
+  '/pdf-fonts/NotoSansMono-Bold.ttf',
   '/axe.min.js',
   // Lazy-loaded into the preview realm on demand, like axe — precached so the
   // first announcement walk works offline rather than only after one online use.

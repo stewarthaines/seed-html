@@ -1,12 +1,15 @@
 /**
- * The font files behind a page description's fonts, from the book itself.
+ * The font files behind a page description's fonts.
  *
  * Each font the layout used (`FontUse`: the computed family list, weight and
  * style) is matched to an `@font-face` rule in the paginated document's
- * stylesheets, and its file is fetched from the rule's `src`. A font with no
- * face in the book is a problem, not a substitute: a web page can't read the
- * system's font files, and a system font differs between computers
- * (process/ACCESSIBLE_PDF_PDFKIT.md, phase 0 findings).
+ * stylesheets, and its file is fetched from the rule's `src`. The faces come
+ * from the book's own stylesheets and from the app's default PDF fonts, which
+ * the print document declares before them (`pdf-fonts.ts`,
+ * process/PDF_DEFAULT_FONTS.md). A font with no face in either is a problem,
+ * not a substitute: a web page can't read the system's font files, and a
+ * system font differs between computers (process/ACCESSIBLE_PDF_PDFKIT.md,
+ * phase 0 findings).
  */
 import type { FontUse } from './page-description.js';
 
@@ -122,10 +125,17 @@ export function collectFontFaces(doc: Document): FontFace[] {
  * The file for each font, in the order of `fonts`, or the families that have
  * no face in the book. A family list is tried name by name, as CSS does.
  */
+/** A font file's bytes; a failed response is an error, not a font. */
+async function fetchFontFile(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Font file not loaded (${response.status}): ${url}`);
+  return response.arrayBuffer();
+}
+
 export async function loadFontFiles(
   faces: FontFace[],
   fonts: FontUse[],
-  fetchFile: (url: string) => Promise<ArrayBuffer> = async url => (await fetch(url)).arrayBuffer()
+  fetchFile: (url: string) => Promise<ArrayBuffer> = fetchFontFile
 ): Promise<{ files: ArrayBuffer[]; missing: string[] }> {
   const files: ArrayBuffer[] = [];
   const missing: string[] = [];

@@ -11,12 +11,9 @@
   any per-language rules.
 */
 
-/* Named faces before the generic: Apple Books renders a bare `serif` in its
-   sans-serif system face, so the stack leads with serifs it ships. */
 body {
   line-height: 1.6;
   hyphens: auto;
-  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
 }
 
 h1,
@@ -27,7 +24,6 @@ h5,
 h6 {
   line-height: 1.2;
   margin-block: 1.5em 0.5em;
-  font-family: sans-serif;
 }
 
 h1 {
@@ -65,13 +61,36 @@ blockquote {
 
 pre,
 code {
-  font-family: monospace;
   font-size: 0.9em;
 }
 
 pre {
   padding: 1em;
   overflow-x: auto;
+}
+
+/* Fonts on screen only. A PDF is set in the fonts SEED.html embeds in it;
+   name your own fonts in an @media print block to change those.
+   Named faces before the generic: Apple Books renders a bare `serif` in its
+   sans-serif system face, so the stack leads with serifs it ships. */
+@media screen {
+  body {
+    font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: sans-serif;
+  }
+
+  pre,
+  code {
+    font-family: monospace;
+  }
 }
 
 /* Keep images within the text column on reflowable pages. */
