@@ -1,0 +1,271 @@
+/*
+  Score player (extensions/score-player): start-note buttons, the settings
+  page and score playing controls, as added by Scripts/score-player.js.
+  Buttons are outlined in the text colour, so they suit any reading-system
+  theme; a held note or chosen setting gets a heavy inner ring.
+
+  The start notes: <p class="score-start"> is the line readers without
+  scripts and the PDF see; the script adds the buttons after it and marks
+  <html> with .sp-on, which hides the line on screen.
+*/
+p.score-start {
+  font-style: italic;
+  margin-block: 0 0.75em;
+}
+
+.sp-on p.score-start {
+  display: none;
+}
+
+.start-pitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
+  margin-block: 0 0.75em;
+}
+
+/* Note, jog and settings buttons share one row on a phone as small as an
+   iPhone 8, at the reader's default type size. (div. outranks the shared
+   button rule below.) */
+div.start-pitch button {
+  min-width: 2.4em;
+  padding-inline: 0.3em;
+}
+
+.start-pitch button,
+.sp-player button,
+.sp-form button {
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.4em;
+  min-width: 2.75em;
+  min-height: 2.75em;
+  padding-block: 0;
+  padding-inline: 0.5em;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The held note: a heavy inner ring rather than a fill, so the label stays
+   readable in any reading-system theme. */
+.start-pitch button.sp-held,
+.sp-form button.sp-held {
+  box-shadow: inset 0 0 0 0.2em currentColor;
+}
+
+.start-pitch .sp-jog {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  margin-inline-start: 0.4em;
+}
+
+/* The jog count (+1, −2) sits before − in a slot wide enough for −12, kept
+   when it is empty at the written pitch, so − + and ⚙ never move as the
+   count comes and goes; it also sets the jog apart from the note buttons. */
+.start-pitch .sp-offset {
+  flex: none;
+  inline-size: 2.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.start-pitch .sp-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8em;
+  min-height: 2em;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.3em;
+  margin-inline-start: 0.1em;
+}
+
+/* Settings page: an ordinary chapter, so it takes the reader's type size and
+   margins; the buttons only need to be large enough to tap. */
+.sp-form {
+  max-width: 30em;
+}
+
+.sp-form button {
+  min-height: 3em;
+}
+
+.sp-form .sp-back {
+  display: block;
+  color: inherit;
+  min-height: 2.75em;
+  line-height: 2.75em;
+  margin-block: 0 0.5em;
+}
+
+.sp-form .sp-back[hidden] {
+  display: none;
+}
+
+.sp-form .sp-group {
+  margin-block: 0 1.25em;
+  break-inside: avoid;
+}
+
+/* "Start notes" and "Score playback": the two groups of settings. */
+.sp-form .sp-section {
+  font-size: 1.2em;
+  margin-block: 1.25em 0.6em;
+  break-after: avoid;
+}
+
+.sp-form .sp-preview {
+  margin-block-end: 0.5em;
+}
+
+.sp-form .sp-reset {
+  margin-block-start: 1.5em;
+}
+
+.sp-form .sp-heading {
+  font-weight: bold;
+  margin-block: 0 0.4em;
+  text-indent: 0;
+}
+
+.sp-form .sp-choices {
+  display: flex;
+  gap: 0.4em;
+}
+
+.sp-form .sp-choice {
+  flex: 1;
+  font-weight: normal;
+  padding-inline: 0.3em;
+}
+
+.sp-form .sp-choice[aria-pressed="true"] {
+  font-weight: bold;
+  box-shadow: inset 0 0 0 0.2em currentColor;
+}
+
+.sp-form .sp-preview,
+.sp-form .sp-reset {
+  display: block;
+  width: 100%;
+  margin-block: 0 0.75em;
+}
+
+.sp-form .sp-done {
+  display: block;
+  text-align: center;
+}
+
+/* Icons from Images/score-player-icons.svg (or text glyphs without it), in
+   the text colour. The extra selector
+   weight beats the score's own rule that sizes every svg in it to the
+   column. */
+.start-pitch .sp-icon,
+.sp-player .sp-icon,
+.abc-line .sp-icon {
+  display: inline-block;
+  inline-size: 1em;
+  block-size: 1em;
+  vertical-align: -0.125em;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+/* Score player (Scripts/score-player.js): the parts, the chosen one carrying
+   the same ring as a held note. */
+.sp-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
+  margin-block: 0 0.75em;
+}
+
+.sp-player .sp-parts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+
+.sp-player button {
+  font-weight: normal;
+}
+
+.sp-player button[aria-pressed="true"] {
+  font-weight: bold;
+  box-shadow: inset 0 0 0 0.2em currentColor;
+}
+
+/* A ▶ in a narrow gutter before each engraved line plays from there; the
+   line being played is ringed. A gutter rather than an overlay: both ends of
+   a line carry marks of their own (the bar number, a repeat's ↺). Only on
+   screen with the script running, so print and readers without scripts keep
+   the score at full width. */
+.sp-on .abc-line {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25em;
+}
+
+/* The gutter is as tall as the line; the script sets the button's top to
+   the middle of the line's staves. */
+.sp-on .abc-line > .sp-gutter {
+  position: relative;
+  flex: none;
+  inline-size: 1.6em;
+}
+
+.sp-on .abc-line > svg {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.abc-line button.sp-line {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 0;
+  transform: translateY(-50%);
+  min-width: 2em;
+  min-height: 2em;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8em;
+  line-height: 1;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.abc-line button.sp-here {
+  opacity: 1;
+  box-shadow: inset 0 0 0 0.2em currentColor;
+}
+
+@media print {
+  .start-pitch,
+  .sp-player,
+  .abc-line > .sp-gutter {
+    display: none;
+  }
+
+  .sp-on p.score-start {
+    display: block;
+  }
+}

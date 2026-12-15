@@ -1,0 +1,28 @@
+{
+  "id": "score-player",
+  "name": "Score player",
+  "description": "Lets readers hear a song's starting notes, and hear its score part by part, line by line.",
+  "category": "chapter-content",
+  "licenseName": "MIT",
+  "scripts": [],
+  "domTransforms": ["transformScorePlayer.js"],
+  "stage": "blocks",
+  "textTransforms": [],
+  "assets": [
+    {
+      "file": "score-player.js",
+      "target": "Scripts/score-player.js",
+      "media": "application/javascript"
+    },
+    {
+      "file": "score-player.css",
+      "target": "Styles/score-player.css",
+      "media": "text/css"
+    },
+    {
+      "file": "score-player-icons.svg",
+      "target": "Images/score-player-icons.svg",
+      "media": "image/svg+xml"
+    }
+  ]
+}

@@ -84,6 +84,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[List of Figures](extensions/list-of-figures/)**: Adds a list of figures to the book, built from the images in each chapter.
 - **[Photo Regions](extensions/photo-regions/)**: Names the faces in a photograph: exploring the caption lights up each face, named people link to their chapters, and a detail shows one region on its own, linked to the full image.
 - **[Reader choices](extensions/reader-choices/)**: Lets readers choose servings, measures or a reading level, and shows the matching text.
+- **[Score player](extensions/score-player/)**: Lets readers hear a song's starting notes, and hear its score part by part, line by line.
 
 #### Typesetting and layout
 

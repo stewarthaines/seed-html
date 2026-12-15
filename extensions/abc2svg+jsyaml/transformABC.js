@@ -43,8 +43,32 @@
  * link never points into a hidden one. Frontmatter `repeat_links: false` turns
  * this off for a block. The stylesheet hides the links in print (PDF).
  *
+ * Playing (process/ABC_PLAYBACK_EXTENSION.md): a block with `play: true`, in a
+ * book with the Score player extension installed (its Scripts/score-player.js
+ * in ctx.manifest), also gets what that extension's reading-system script needs
+ * to play it, worked out here at edit time from the same engraving:
+ *
+ *   <div class="abc2svg-container" role="group" …>
+ *     <div class="abc-play" data-play='{"v":[…],"n":[…]}' data-parts='{…}'/>
+ *     <div class="abc2svg-variant …">
+ *       <svg role="img" aria-hidden="true">…title…</svg>
+ *       <div class="abc-line" data-starts="0 16"><svg role="img" aria-label="Line 1">…</svg></div>
+ *
+ * data-play holds v, the ids of the voices that sound (notes written with &
+ * count as their own voice's; a voice of invisible rests is left out), and n,
+ * the notes as played (repeats, endings, ties and P: parts unrolled by
+ * abc2svg's own sndgen.js): [voice index, start s, MIDI pitch, length s,
+ * vowel 0–4 for a e i o u, from the first vowel letter of the syllable sung].
+ * data-parts is the block's `parts:` map of voice id to label, when it has one.
+ * data-starts lists the times (s) playing reaches that line, once per pass.
+ * Without the player, `play: true` is a preview warning and the score is
+ * drawn as usual; without a ctx, nothing is added. The drawn SVG is the same
+ * either way.
+ *
  * @param {Document} document - the chapter's rendered DOM (HTML)
  * @param {string|undefined} idref - spine item idref for context-aware transforms
+ * @param {object} [ctx] - transform context (src/lib/transform/TRANSFORM_CONTEXT.md);
+ *   playing needs ctx.manifest
  * @returns {Document} the transformed document
  */
 /**
@@ -115,7 +139,179 @@ function repeatLinker(getAbc, getLine, lineId) {
   }
 }
 
-function transformDOM(document, idref) {
+/** The score player extension's reading-system script, as its manifest href. */
+const PLAYER_SCRIPT = 'Scripts/score-player.js'
+const VOWELS = 'aeiou'
+
+/**
+ * Whether the book has the score player installed. Without a ctx (a host that
+ * passes none) the answer is no.
+ */
+function playerInstalled(ctx) {
+  return !!(
+    ctx &&
+    Array.isArray(ctx.manifest) &&
+    ctx.manifest.some((item) => item && item.href === PLAYER_SCRIPT)
+  )
+}
+
+/**
+ * The notes of one engraved tune in playing order, from abc2svg's own playing
+ * code (sndgen.js): ToAudio stamps each symbol's play time, and play_next walks
+ * them with repeats, endings, ties and P: parts unrolled. With no look-ahead
+ * limit play_next does the whole tune in one synchronous pass, handing each
+ * note to note_run instead of to a sound system. Runs after the tune is drawn,
+ * since ToAudio changes grace-note times and tie flags on the symbols.
+ * Returns [{ s, midi, t, d }] with t and d in seconds from the tune's start.
+ */
+function playedNotes(tune) {
+  const [first, voiceTb, , cfmt] = tune
+  ToAudio().add(first, voiceTb, cfmt)
+  const out = []
+  abc2svg.play_next({
+    conf: { speed: 1 },
+    s_cur: first,
+    s_end: null,
+    tgen: Infinity,
+    get_time: () => 0,
+    note_run: (po, s, midi, t, d) => out.push({ s, midi, t, d }),
+    midi_ctrl() {},
+    midi_prog() {},
+    v_c: [],
+    c_i: [],
+  })
+  // play_next starts playing 0.3 s after get_time(), at the first symbol.
+  const start = 0.3 - (first.ptim || 0)
+  out.forEach((e) => {
+    e.t -= start
+  })
+  return out
+}
+
+const ms = (x) => Math.round(x * 1000) / 1000
+
+/**
+ * The playing data for a tune: the voices that sound and their notes, each
+ * with the vowel to sing, plus the timeline line starts are worked out from.
+ *
+ *   v: voice ids, of the voices that sound (notes written with & count as
+ *      their own voice's; a voice of invisible rests gets no entry)
+ *   n: [[voice, start s, MIDI pitch, length s, vowel 0–4 (a e i o u)], …]
+ *   timeline: [[source offset in the ABC body, start s], …] in playing order
+ *
+ * A note's vowel is that of the syllable sung on it (a repeated passage takes
+ * its next verse line on each pass), or else of the syllable most recently
+ * begun in any part, so a held or untexted note carries on the vowel being
+ * sung. offset is the length of what was engraved before the ABC body.
+ */
+function playData(tune, offset) {
+  const voiceTb = tune[1]
+  const played = playedNotes(tune)
+  // A symbol's pass through a repeat: a chord's notes share one.
+  const pass = new Map()
+  const sung = [] // [start, vowel, symbol]
+  played.forEach((e) => {
+    const seen = pass.get(e.s)
+    if (seen && seen.t === e.t) return
+    const n = seen ? seen.n + 1 : 1
+    pass.set(e.s, { t: e.t, n })
+    const ly = e.s.a_ly
+    if (!ly) return
+    const texts = ly.map((l) => (l && l.t ? String(l.t) : ''))
+    const m = /[aeiou]/.exec((texts[n - 1] || texts[0] || '').toLowerCase())
+    if (m) sung.push([e.t, VOWELS.indexOf(m[0]), e.s])
+  })
+  let k = -1
+  const notes = played.map((e) => {
+    while (k + 1 < sung.length && sung[k + 1][0] <= e.t + 0.001) k++
+    let vowel = k >= 0 ? sung[k][1] : 0
+    for (let j = k; j >= 0 && sung[j][0] > e.t - 0.001; j--) {
+      if (sung[j][2] === e.s) {
+        vowel = sung[j][1]
+        break
+      }
+    }
+    return [e.s.v, ms(e.t), e.midi, ms(e.d), vowel]
+  })
+  // Notes written with & (abc2svg makes a voice named after its own with "o"
+  // added, as Bo for B) belong to the part they are written in.
+  const index = {}
+  voiceTb.forEach((p, v) => {
+    index[p.id] = v
+  })
+  notes.forEach((n) => {
+    const id = voiceTb[n[0]].id
+    const base = /o$/.test(id) ? index[id.slice(0, -1)] : undefined
+    if (base !== undefined && base < n[0]) n[0] = base
+  })
+  const used = new Set(notes.map((n) => n[0]))
+  const renumber = {}
+  const ids = []
+  voiceTb.forEach((p, v) => {
+    if (!used.has(v)) return
+    renumber[v] = ids.length
+    ids.push(p.id)
+  })
+  notes.forEach((n) => {
+    n[0] = renumber[n[0]]
+  })
+  return { v: ids, n: notes, timeline: timeline(tune[0], played, offset) }
+}
+
+/**
+ * Every note and rest in playing order, as [source offset in the ABC body,
+ * start s], for finding where lines start: rests and the continuations of tied
+ * notes count too, though nothing new sounds on them, so a line that opens
+ * with either starts where it is drawn. Each pass through the music is a run
+ * of played notes whose play time is abc2svg's own time (ptim) plus a fixed
+ * shift; a symbol is placed in every run its ptim falls in.
+ */
+function timeline(first, played, offset) {
+  const runs = []
+  played.forEach((e) => {
+    const shift = e.t - e.s.ptim
+    const run = runs[runs.length - 1]
+    if (run && Math.abs(run.shift - shift) < 0.001) run.to = Math.max(run.to, e.s.ptim)
+    else runs.push({ shift, from: e.s.ptim, to: e.s.ptim })
+  })
+  // Rests before the first note still begin the tune, and rests after the
+  // last one end it.
+  if (runs.length) {
+    runs[0].from = Math.min(runs[0].from, first.ptim || 0)
+    runs[runs.length - 1].to = Infinity
+  }
+  const C = abc2svg.C
+  const out = []
+  for (let s = first; s; s = s.ts_next) {
+    if ((s.type !== C.NOTE && s.type !== C.REST) || s.istart === undefined) continue
+    runs.forEach((run) => {
+      if (s.ptim >= run.from - 0.0001 && s.ptim <= run.to + 0.0001) {
+        out.push([s.istart - offset, s.ptim + run.shift])
+      }
+    })
+  }
+  return out.sort((a, b) => a[1] - b[1])
+}
+
+/**
+ * Each engraved line's start times, from the timeline and which line each
+ * note was drawn on (lineOf: source offset → 1-based svg index). A line is
+ * listed once each time playing reaches it, so a repeated line has more than
+ * one start. Returns { [svg index]: [start s, …] }.
+ */
+function lineStarts(timeline, lineOf) {
+  const starts = {}
+  let cur = -1
+  timeline.forEach(([at, t]) => {
+    const line = lineOf[at]
+    if (line === undefined || line === cur) return
+    cur = line
+    ;(starts[line] = starts[line] || []).push(ms(t))
+  })
+  return starts
+}
+
+function transformDOM(document, idref, ctx) {
   var blockIndex = 0
   var codes = document.querySelectorAll('pre.abc2svg, pre:has(code.language-abc2svg)')
   codes.forEach((c) => {
@@ -134,6 +330,8 @@ function transformDOM(document, idref) {
 
     let scaleConfigs = null
     let repeatLinks = true
+    let wantPlay = false
+    let parts = null
 
     if (frontmatterMatch) {
       const [, frontmatterText, content] = frontmatterMatch
@@ -143,6 +341,14 @@ function transformDOM(document, idref) {
         // Parse the frontmatter as YAML using js-yaml
         const frontmatterOptions = jsyaml.load(frontmatterText)
         if (frontmatterOptions && frontmatterOptions.repeat_links === false) repeatLinks = false
+        if (frontmatterOptions && frontmatterOptions.play === true) wantPlay = true
+        const p = frontmatterOptions && frontmatterOptions.parts
+        if (p && typeof p === 'object' && !Array.isArray(p)) {
+          parts = {}
+          Object.entries(p).forEach(([id, label]) => {
+            if (typeof label === 'string' || typeof label === 'number') parts[id] = String(label)
+          })
+        }
 
         if (
           frontmatterOptions.scales &&
@@ -176,6 +382,22 @@ function transformDOM(document, idref) {
     if (!names.includes('wide')) container.classList.add('no-wide')
     if (!names.includes('full')) container.classList.add('no-full')
 
+    // Playing data only for a book with the score player installed, which
+    // turns it into controls; a block asking for it in a book without one is
+    // an ordinary score and a preview warning.
+    let play = null
+    if (wantPlay && ctx) {
+      if (!playerInstalled(ctx)) {
+        console.warn(
+          `abc2svg: score ${blockIndex} in ${idref || 'this chapter'} has play: true, but the book has no Score player extension, so it gets no player`,
+        )
+      } else if (typeof ToAudio !== 'function' || typeof abc2svg.play_next !== 'function') {
+        console.warn('abc2svg: sndgen.js is not loaded, so scores get no player')
+      } else {
+        play = { lineOf: [] }
+      }
+    }
+
     scaleConfigs.forEach((config, i) => {
       const variant = document.createElement('div')
       const roles = [
@@ -194,24 +416,6 @@ function transformDOM(document, idref) {
       const linker = repeatLinks
         ? repeatLinker(() => abc, () => svgIndex + 1, lineId)
         : null
-      const renderOptions = {
-        img_out: (svg) => {
-          svgIndex += 1
-          const out = namespaceSvgIds(svg, `abc${blockIndex}v${i}s${svgIndex}-`)
-          variant.innerHTML += linker ? linker.resolve(out) : out
-        },
-        errmsg: (err) => {
-          console.error(err)
-        },
-      }
-      abc2svg.loadFont = function (font_name) {
-        // Return external font reference instead of embedding
-        return `url('../Fonts/${font_name}.woff2')`
-      }
-      if (linker) renderOptions.anno_start = linker.anno_start
-      abc = new abc2svg.Abc(renderOptions)
-
-      // Configure options
       const preamble = `%%leftmargin 0
 %%rightmargin 0
 %%topspace 0
@@ -227,7 +431,48 @@ function transformDOM(document, idref) {
 %%musicfont Bravura
 X:1
 `
+      // Which line each note and rest is drawn on, by its offset in the ABC
+      // body: anno_start sees each symbol before its line's img_out.
+      const lineOf = play ? {} : null
+      if (play) play.lineOf[i] = lineOf
+      const renderOptions = {
+        img_out: (svg) => {
+          svgIndex += 1
+          const out = namespaceSvgIds(svg, `abc${blockIndex}v${i}s${svgIndex}-`)
+          variant.innerHTML += linker ? linker.resolve(out) : out
+        },
+        errmsg: (err) => {
+          console.error(err)
+        },
+      }
+      abc2svg.loadFont = function (font_name) {
+        // Return external font reference instead of embedding
+        return `url('../Fonts/${font_name}.woff2')`
+      }
+      if (linker || lineOf) {
+        renderOptions.anno_start = (type, istart, ...rest) => {
+          if (linker) linker.anno_start(type, istart, ...rest)
+          if (lineOf && (type === 'note' || type === 'rest')) {
+            lineOf[istart - preamble.length] = svgIndex + 1
+          }
+        }
+      }
+      abc = new abc2svg.Abc(renderOptions)
+
       abc.tosvg(idref, preamble + abcContent + '\n\n')
+      // abc2svg keeps every tune it engraves (for its own player) in one list
+      // shared by all instances; take this one, then let it go.
+      const tune = abc.tunes[abc.tunes.length - 1]
+      abc.tunes.length = 0
+      // The notes are the same at every scale: worked out once.
+      if (play && !play.data && tune) {
+        try {
+          play.data = playData(tune, preamble.length)
+        } catch (err) {
+          console.warn(`abc2svg: score ${blockIndex} in ${idref || 'this chapter'} could not be prepared for playing: ${err}`)
+          play = null
+        }
+      }
 
       // Every link is known once the tune is engraved: give each target
       // line's <svg> its id (img_out calls and the variant's svgs correspond).
@@ -239,6 +484,40 @@ X:1
         })
       }
     })
+
+    if (play && play.data && play.data.n.length) {
+      const { v, n, timeline } = play.data
+      const data = document.createElement('div')
+      data.setAttribute('class', 'abc-play')
+      data.setAttribute('data-play', JSON.stringify({ v, n }))
+      if (parts) data.setAttribute('data-parts', JSON.stringify(parts))
+      container.insertBefore(data, container.firstChild)
+      // Each engraved line of music in its own div.abc-line, carrying the
+      // times playing reaches it, for the player's per-line controls. The
+      // score is then a group of lines rather than one image, so those
+      // controls stay reachable by screen readers; each line is an image.
+      container.setAttribute('role', 'group')
+      container.querySelectorAll('.abc2svg-variant').forEach((variant, i) => {
+        const lineOf = play.lineOf[i] || {}
+        const lines = new Set(Object.values(lineOf))
+        const starts = lineStarts(timeline, lineOf)
+        let count = 0
+        variant.querySelectorAll(':scope > svg').forEach((svg, j) => {
+          svg.setAttribute('role', 'img')
+          if (!lines.has(j + 1)) {
+            svg.setAttribute('aria-hidden', 'true')
+            return
+          }
+          count += 1
+          svg.setAttribute('aria-label', `Line ${count}`)
+          const line = document.createElement('div')
+          line.setAttribute('class', 'abc-line')
+          line.setAttribute('data-starts', (starts[j + 1] || []).join(' '))
+          svg.replaceWith(line)
+          line.appendChild(svg)
+        })
+      })
+    }
 
     c.replaceWith(container)
   })

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Icons for Scripts/score-player.js, drawn with <use href="…#name">; each
+       takes the text colour (fill: currentColor on the using <svg>). -->
+  <symbol id="play" viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></symbol>
+  <symbol id="stop" viewBox="0 0 16 16"><path d="M3.5 3.5h9v9h-9z"/></symbol>
+  <symbol id="cog" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.62 2.26L6.69 0.51L9.31 0.51L9.38 2.26L11.08 2.97L12.37 1.78L14.22 3.63L13.03 4.92L13.74 6.62L15.49 6.69L15.49 9.31L13.74 9.38L13.03 11.08L14.22 12.37L12.37 14.22L11.08 13.03L9.38 13.74L9.31 15.49L6.69 15.49L6.62 13.74L4.92 13.03L3.63 14.22L1.78 12.37L2.97 11.08L2.26 9.38L0.51 9.31L0.51 6.69L2.26 6.62L2.97 4.92L1.78 3.63L3.63 1.78L4.92 2.97ZM10.4 8a2.4 2.4 0 1 0 -4.8 0a2.4 2.4 0 1 0 4.8 0Z"/></symbol>
+</svg>
