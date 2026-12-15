@@ -87,7 +87,7 @@ describe('score player transform', () => {
   it('writes the book, icons, settings chapter and words on body', () => {
     const body = render(SONG).body;
     expect(body.getAttribute('data-sp-book')).toBe('urn:uuid:test-book');
-    expect(body.getAttribute('data-sp-icons')).toBe('../Images/score-player-icons.svg');
+    expect(body.getAttribute('data-src')).toBe('../Images/score-player-icons.svg');
     expect(body.getAttribute('data-sp-settings')).toBe('score-settings.xhtml');
     expect(JSON.parse(body.getAttribute('data-sp-words') ?? '{}').all).toBe('All');
   });

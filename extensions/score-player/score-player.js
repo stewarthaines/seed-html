@@ -6,9 +6,11 @@
  * The extension's transform (transformScorePlayer.js) and the abc2svg
  * extension write the markup this reads; nothing here is book-specific:
  *
- * - <body data-sp-book data-sp-icons data-sp-settings data-sp-words>: the
+ * - <body data-sp-book data-src data-sp-settings data-sp-words>: the
  *   book's identifier (naming the storage), the icons file and the settings
- *   chapter relative to this one, and the words to show.
+ *   chapter relative to this one, and the words to show. The icons file is
+ *   in data-src because READ.html gives that a URL that loads (a blob: URL
+ *   for the same file); a chapter-relative path would not resolve there.
  *
  * - <p class="score-start" data-notes="E4 B3 E3">Start: E–B–E</p>: a row
  *   after it with one button per note that sounds while held, a − and + that
@@ -1058,7 +1060,7 @@
     }
     DB_NAME = 'score-player:' + book
     try { channel = new BroadcastChannel(DB_NAME) } catch (e) { channel = null }
-    ICONS = body.getAttribute('data-sp-icons') || ''
+    ICONS = body.getAttribute('data-src') || ''
     try { Object.assign(WORDS, JSON.parse(body.getAttribute('data-sp-words') || '{}')) } catch (e) {}
     var settingsHref = body.getAttribute('data-sp-settings') || ''
 

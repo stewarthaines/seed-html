@@ -6,7 +6,9 @@
  *
  * - On <body>: data-sp-book, the book's identifier (ctx.identifier), naming the
  *   script's storage (READ.html serves many books from one origin);
- *   data-sp-icons, the icons file relative to this chapter; data-sp-settings,
+ *   data-src, the icons file relative to this chapter (data-src because
+ *   READ.html rewrites it to a URL that loads, where a chapter's own address
+ *   would not resolve book files: its docs/CONTENT_CONVENTIONS.md); data-sp-settings,
  *   the settings chapter relative to this one, when the book has one; and
  *   data-sp-words, the words the script shows (English for now).
  *
@@ -46,7 +48,7 @@ function transformDOM(document, idref, ctx) {
 
   body.setAttribute('data-sp-book', ctx.identifier || '')
   const icons = manifest.find((item) => item && item.href === SP_ICONS)
-  if (icons) body.setAttribute('data-sp-icons', spRelative(base, icons.href))
+  if (icons) body.setAttribute('data-src', spRelative(base, icons.href))
   const settings = manifest.find((item) => item && item.id === SP_SETTINGS_ID)
   if (settings) body.setAttribute('data-sp-settings', spRelative(base, settings.href))
   body.setAttribute('data-sp-words', JSON.stringify(SP_WORDS))
