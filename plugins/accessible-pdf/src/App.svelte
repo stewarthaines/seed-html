@@ -76,7 +76,7 @@
 
 <article class="card">
   <h3>{$t('Make a PDF')}</h3>
-  <p>{$t('Accessible: tagged for screen readers, with bookmarks and the book’s own fonts.')}</p>
+  <p>{$t('Accessible: tagged for screen readers, with bookmarks and embedded fonts.')}</p>
 
   {#if status.state === 'missing-fonts'}
     <p class="note error" role="alert">

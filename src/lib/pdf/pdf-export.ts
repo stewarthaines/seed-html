@@ -21,6 +21,7 @@ import type { ManifestItem } from '../epub/opf-utils.js';
 import { isRtlLanguage } from '../epub/language-direction.js';
 import { translate } from '../i18n/index.js';
 import printCss from '../../assets/universal/print.css?raw';
+import { pdfFontCss } from './pdf-fonts.js';
 
 function xmlEscape(s: string): string {
   return s
@@ -72,7 +73,7 @@ function printPageCss(print: PrintSettings | undefined): string {
     ? `
   @bottom-center {
     content: counter(page);
-    font-family: system-ui, sans-serif;
+    font-family: 'Noto Sans', sans-serif;
     font-size: 9pt;
     color: #555;
   }`
@@ -83,7 +84,7 @@ function printPageCss(print: PrintSettings | undefined): string {
     ? `
   @top-center {
     content: string(chapter-title);
-    font-family: system-ui, sans-serif;
+    font-family: 'Noto Sans', sans-serif;
     font-size: 9pt;
     color: #555;
   }`
@@ -431,6 +432,7 @@ export function buildPagedDocument(
 <meta charset="utf-8" />
 <title>${xmlEscape(title)}</title>
 <style>
+${pdfFontCss(document.baseURI)}
 ${printPageCss(print)}
 ${printCss}
 ${previewChrome ? PREVIEW_CHROME_CSS : ''}

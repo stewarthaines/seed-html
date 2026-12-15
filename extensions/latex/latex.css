@@ -10,8 +10,17 @@
   font-style: italic;
 }
 
-.tt {
-  font-family: 'Courier New', Courier, monospace;
+/* Courier on screen; in a PDF the mono font SEED.html embeds. */
+@media screen {
+  .tt {
+    font-family: 'Courier New', Courier, monospace;
+  }
+}
+
+@media print {
+  .tt {
+    font-family: 'Noto Sans Mono', monospace;
+  }
 }
 
 .sc {

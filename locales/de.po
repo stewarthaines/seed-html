@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12\n"
-"PO-Revision-Date: 2026-12-12\n"
+"POT-Creation-Date: 2026-12-15\n"
+"PO-Revision-Date: 2026-12-15\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -368,7 +368,7 @@ msgid "Accessibility issues"
 msgstr "Barrierefreiheitsprobleme"
 
 #: plugins/accessible-pdf/src/App.svelte
-msgid "Accessible: tagged for screen readers, with bookmarks and the book’s own fonts."
+msgid "Accessible: tagged for screen readers, with bookmarks and embedded fonts."
 msgstr ""
 
 #: src/lib/components/spine/sr-walk.ts

@@ -10,3 +10,5 @@ A PDF of your book has fixed pages, ready to print or to send to someone who doe
 Click [Close]{.ui} to close the window and return to SEED.html.
 
 To see the pages before you make the PDF, click [Print]{.ui} above the preview.
+
+A PDF is set in fonts that come with SEED.html: Noto Serif for the text, Noto Sans for page numbers and Noto Sans Mono for code. To use other fonts in the PDF, name them in `page.css` inside an `@media print` rule. Reading apps are not affected.
