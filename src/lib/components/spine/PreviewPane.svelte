@@ -13,6 +13,7 @@
 -->
 
 <script lang="ts">
+  import { dropPagedSplitFindings } from '$lib/checks/paged-splits.js';
   import { onMount } from 'svelte';
   import type { TransformError } from '$lib/types/spine-editor.js';
   import { t, translate, currentLocale } from '$lib/i18n';
@@ -348,6 +349,25 @@
     return target ? { doc: target.doc, win: target.win as AxeWindow } : null;
   }
 
+  /** The device of the surface the accessibility check is bound to. */
+  function a11yBoundDevice(): string {
+    return boundIndexA11y === 1 ? selectedDevice.current : selectedDevice2.current;
+  }
+
+  /**
+   * axe's rule results for the audited document. On a paged view, findings that
+   * exist only because Paged.js split an element across pages are dropped: the
+   * book has one `<main>` even when the print preview shows a piece per page.
+   */
+  function forAuditedDocument<T extends { id: string; nodes: { target: unknown[] }[] }>(
+    doc: Document,
+    rules: T[]
+  ): T[] {
+    return engineOfDevice(a11yBoundDevice()) === 'paged'
+      ? dropPagedSplitFindings(doc, rules)
+      : rules;
+  }
+
   async function runA11yCheck(): Promise<void> {
     const target = a11yTarget();
     if (!target) return;
@@ -356,7 +376,7 @@
     try {
       await loadAxe(doc, win);
       const results = await win.axe!.run(doc);
-      const violations = results.violations
+      const violations = forAuditedDocument(doc, results.violations)
         .slice()
         .sort((a, b) => impactRank(a.impact) - impactRank(b.impact));
       a11yIssueCount = violations.length;
@@ -389,11 +409,14 @@
     if (!target) {
       return { status: 'unavailable', reason: 'no rendered preview for the current chapter yet' };
     }
-    const boundDevice = boundIndexA11y === 1 ? selectedDevice.current : selectedDevice2.current;
     try {
       await loadAxe(target.doc, target.win);
       const results = await target.win.axe!.run(target.doc);
-      return buildA11ySection(engineOfDevice(boundDevice), results);
+      return buildA11ySection(engineOfDevice(a11yBoundDevice()), {
+        ...results,
+        violations: forAuditedDocument(target.doc, results.violations),
+        incomplete: forAuditedDocument(target.doc, results.incomplete),
+      });
     } catch (error) {
       return {
         status: 'unavailable',
