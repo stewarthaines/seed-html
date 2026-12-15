@@ -1,0 +1,62 @@
+# Writing extensions
+
+An extension adds a kind of content to SEED.html books: a converter, a block renderer, a player, a typesetting refinement. This page covers an extension as a whole: what it is made of, where each part runs, and how a script in the book should name the book's files so it works in every place a chapter is shown. The transform side has its own contract in `src/lib/transform/TRANSFORM_CONTEXT.md`; read that before writing a transform.
+
+## Where an extension lives, and how it reaches a book
+
+- The source is `extensions/<id>/`, with an `extension.json` and the files it names. The catalog the app offers (`extensions/manifest.json`) is built from these by two code paths that must agree: `scripts/generate-extensions-manifest.js` for builds, and the `/extensions/manifest.json` middleware in `vite.config.ts` for the dev server. A change to what `extension.json` may contain goes in both.
+- Installing an extension copies it into the book: its transforms and `files[]` into `SOURCE/extensions/<id>/`, its `assets[]` into `OEBPS/` as manifest items. The book then carries its own copy. Changing `extensions/<id>/` in this repo does not change any book: the author refreshes the app, then removes and re-adds the extension in the book. Until then the preview runs the old code, so do not measure a book as if it ran the new version.
+
+## extension.json
+
+The fields the manifest generator reads (`scripts/generate-extensions-manifest.js` is authoritative):
+
+- `id`, `name`, `description`: required identity; `description` is in-app copy (one short sentence on what the author gains, translated like any UI string).
+- `url`, `license` (a license file in the folder), `licenseName`: provenance. Third-party code ships its license.
+- `category`: where the catalog lists it. In use: `chapter-content`, `code-blocks`, `typesetting`, `accessibility`.
+- `scripts[]`: libraries loaded as globals into the transform iframe before the transforms run (`katex`, `abc2svg`, `jsyaml`). A bare filename or `{ file, license }`. Not shipped in the book.
+- `textTransforms[]`, `domTransforms[]`: the transform scripts (contract in `TRANSFORM_CONTEXT.md`). DOM transforms need a `stage`, one of the ordered stages in `src/lib/extensions/stages.js` (`blocks`, `structure`, `annotate`, `derive`, `language`, `highlight`, `layout`); a missing or unknown stage fails the build. Installing places the transforms by stage, so the pipeline order follows from what each transform does, not from install order.
+- `generators[]`: on-demand source producers, `{ id, name, script, options?, license?, description? }`, each script exporting `generateText(ctx, options)`.
+- `assets[]`: files shipped inside the book, `{ file, target, media, license? }`, `target` relative to `OEBPS/` (`Scripts/x.js`, `Styles/x.css`, `Images/x.svg`). Reading-system scripts, stylesheets, icon files and fonts go here. A transform reads one back with `ctx.readManifestText(target)`.
+- `files[]`: data the transform reads at render time and the reader never needs (a schema, a lookup table), copied to `SOURCE/extensions/<id>/` and never packaged.
+- `chapter`, `templates`: an optional sample chapter for new projects, and per-format insertion templates (`image`, `video`, `audioClip`).
+
+An extension needs `id`, `name`, and at least one of scripts, transforms, generators or assets.
+
+## Where the code runs
+
+1. **Transforms** run at render time in SEED.html, sandboxed in an iframe with no storage or network; file access goes through `ctx` (`TRANSFORM_CONTEXT.md`). They write the chapter's final markup. Whatever a reading-system script needs to know about the book (its identifier, where a file is, which chapter holds settings) is worked out here and written into the markup as attributes, because the script cannot work it out in the reader.
+2. **Reading-system scripts** are `assets[]` the chapter links, and run wherever the book is read: SEED.html's preview, READ.html, Apple Books, Thorium and other EPUB reading systems. The rules in `docs/AGENT_AUTHORING.md` ("Reading-system JavaScript") apply: the chapter reads correctly with scripting off, controls are added by the script, features are detected, never assumed. Write classic scripts in ES2017-era syntax: Apple Books runs no module scripts. Key any saved state by the book's identifier, which the transform writes from `ctx.identifier` (score-player names an IndexedDB database for it, reader-choices a `localStorage` key), never by the page's path or origin alone: READ.html serves many books from one origin.
+3. **Generators** run on demand in the transform iframe and write source text.
+
+## Naming a book file for a reading-system script: `data-src`
+
+A reading-system script that loads one of the book's files at runtime (an audio file, an icons sprite, a parts library) must find that file's address in a `data-src` attribute in the chapter's markup, written by the transform as a path relative to the chapter.
+
+Why: a chapter is not always shown from its own address in the book.
+
+- **SEED.html's preview** renders a chapter from storage and rewrites its file references to `blob:` URLs (`src/lib/blob-url/blob-url-manager.ts`): `src`, `href`, `data`, `poster`, `xlink:href` on SVG images, and `data-src` on any element. A path the script builds or reads from any other attribute resolves against the preview document, which is not at the chapter's place in the book, and loads nothing.
+- **READ.html** shows a chapter either from a served address (when its service worker serves the book, as on readitinabook.com) or from `srcdoc`, whose base is the READ.html page itself. On the `srcdoc` route a relative path resolves to the reader's own site, a 404. foliate rewrites a section's static references to `blob:` URLs; for books whose scripts the reader has enabled, READ.html also rewrites every `data-src` that names one file of the book, before the chapter's scripts run (READ.html `docs/CONTENT_CONVENTIONS.md`, and `src/lib/scripting/data-src.ts` there). Nothing else is rewritten.
+- **EPUB reading systems** (Apple Books, Thorium) load the chapter from its place in the package, where the relative path works as written.
+
+So the one convention works everywhere: the transform writes the chapter-relative path in `data-src`; the script reads `data-src` and uses the value as the URL, unchanged. Where the chapter is at its own address the document resolves the relative path; where a reader has rewritten it, the value is already a `blob:` URL. A script that builds an absolute URL itself must leave a value with a scheme (`blob:`, `http:`) as it is.
+
+The rules that follow from the two rewriters:
+
+- One file per `data-src`, and one `data-src` per element. A value with more than one token, or that names nothing in the book, is left as written. For a second file, use a second element: a hidden `<span>` carrying its own `data-src` is the pattern (`<span class="bricks-library" data-src="../Misc/bricks/core.mpd" hidden>`). The chapter's `<body>` is available for one book-wide file when no other extension in the book uses it.
+- The path is relative to the chapter (`../Audio/x.mp3` from `Text/chapter.xhtml`), never to `OEBPS/` and never absolute.
+- Add a fragment in the script after reading the value (`ICONS + '#play'`), not in the attribute: the rewriters resolve the file, and a `blob:` URL with a fragment still addresses the symbol.
+- Do not put the path in a custom attribute (`data-sp-icons`, `data-library`) or build it from `location`. Neither reader rewrites those, and the script loads nothing in the preview and in READ.html without a served book. This happened to the score player's icons in the 0.34.0 release; its body now carries `data-src`.
+- Markup the transform writes statically (`<audio src>`, `<img src>`, `<link href>`, `<a href>`) needs no convention: both readers rewrite those already.
+
+Worked references:
+
+- `extensions/audio-clips/` and `extensions/carve/transformCarve.js`: `<span class="clip" data-src="../Audio/a.mp3" data-begin data-end>`; `clip-player.js` hands the value to its `<audio>` unchanged.
+- `extensions/bricks/transformBricks.js`: hidden library spans, one `data-src` each.
+- `extensions/score-player/`: the icons file in `data-src` on `<body>`, used as `<svg><use href="…#play"/></svg>`, with text glyphs when the book has no icons file.
+
+## Checking an extension
+
+- Unit-test a transform in `src/lib/transform/test/<name>.test.ts` (see `score-player.test.ts`), rendering a source and asserting on the markup it writes.
+- A reading-system script is checked where it runs: in SEED.html's preview, in READ.html opening the packaged EPUB from a file (the `srcdoc` route, where a wrong address shows first), and on a device for Apple Books. Package a small book that uses the extension, and enable its scripts in READ.html.
+- A change to the book-facing contract (attributes the script reads, the files it ships) is a change for every book that installed the extension: say so in the commit, and in the changelog when a reader will notice.

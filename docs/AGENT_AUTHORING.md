@@ -75,6 +75,7 @@ Scripts in EPUB are opt-in twice: the reading system must support scripting, and
 - The chapter must read correctly — content, order, meaning — with scripting disabled. Controls that only work with JS should be added *by* the script at runtime, not present-but-dead in the markup.
 - Scripted chapters carry the `scripted` property in the manifest, derived from each chapter's rendered `<script>` elements when it renders — don't hand-edit the OPF. A chapter's frontmatter `scripts:` key lists the reading-system scripts its head loads (`scripts: []` for none); without it, every script in the manifest is loaded.
 - Feature-detect; never assume APIs. Target ES2017-ish syntax for breadth.
+- A script that loads a book file at runtime (audio, an icon sprite, a data file) reads its address from a `data-src` attribute holding the chapter-relative path, one file per attribute, and uses the value unchanged. SEED.html's preview and READ.html rewrite `data-src` (and static `src`/`href`) to URLs that load; a path in any other attribute, or one built from `location`, loads nothing there. (Detail for extension developers: `docs/EXTENSIONS.md` in the app repo.)
 
 ## The PDF path is a different target
 

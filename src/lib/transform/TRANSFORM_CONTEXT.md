@@ -2,6 +2,8 @@
 
 This documents the contract an **extension author** writes against — the transform script functions and the `ctx` (transform context) object passed to them. It is the runtime view from _inside_ a transform, complementary to [API.md](./API.md), which documents the internal `TransformPipeline` orchestration classes. If you are writing a `transformText`/`transformDOM`/`generateText` for an extension under `extensions/`, this is the file you want.
 
+For the extension as a whole (`extension.json`, reading-system scripts, and the `data-src` attribute a transform writes for each book file a script loads), see [`docs/EXTENSIONS.md`](../../../docs/EXTENSIONS.md).
+
 ## Where transform scripts run
 
 Transform scripts do **not** run in the app. They run sandboxed inside a persistent `<iframe>` whose harness is `src/assets/iframe/editor.js`. The app side (`src/lib/infrastructure/transform-engine.ts`) posts the chapter text/DOM in, and the iframe posts the result back.
