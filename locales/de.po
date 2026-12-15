@@ -184,8 +184,8 @@ msgid "{n} warnings"
 msgstr "{n} Warnungen"
 
 #: src/lib/navigation/views/SettingsView.svelte
-msgid "{n}/3 auto-update"
-msgstr "{n}/3 automatisch aktualisiert"
+msgid "{n}/{total} auto-update"
+msgstr "{n}/{total} automatisch aktualisiert"
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "{name} copied — eject the device to finish adding the book"

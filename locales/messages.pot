@@ -184,7 +184,7 @@ msgid "{n} warnings"
 msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
-msgid "{n}/3 auto-update"
+msgid "{n}/{total} auto-update"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte

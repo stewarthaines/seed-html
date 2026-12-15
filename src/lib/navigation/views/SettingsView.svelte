@@ -924,7 +924,7 @@
   const previewSummary = $derived.by(() => {
     const au = epubSettings?.preview?.autoUpdate ?? DEFAULT_PREVIEW.autoUpdate;
     const n = PREVIEW_TYPES.filter(pt => au[pt.key]).length;
-    return $t('{n}/3 auto-update', { n });
+    return $t('{n}/{total} auto-update', { n, total: PREVIEW_TYPES.length });
   });
   const onOff = (value: boolean) => (value ? $t('On') : $t('Off'));
 
