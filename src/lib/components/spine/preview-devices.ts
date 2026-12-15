@@ -86,7 +86,8 @@ export const FONT_STEPS = [0.85, 0.92, 1.0, 1.15, 1.3] as const;
  * Render events a PreviewSurface reports to its parent (which reacts by
  * re-running open checks against the surface's fresh document):
  * 'will-rewrite'   — the current document is about to be paved (stop SR walks)
- * 'rewrite'        — a raw preview rewrite completed
+ * 'rewrite'        — a raw preview rewrite completed, or a print preview
+ *                    finished paginating
  * 'frame-load'     — the iframe fired load (device re-key / fresh document)
  * 'section-ready'  — a foliate render finished (fresh section document)
  * 'section-reflow' — the live foliate renderer re-laid-out (same view)

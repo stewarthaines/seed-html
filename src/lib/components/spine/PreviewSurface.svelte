@@ -630,6 +630,10 @@
         pendingPrintPage = null;
       }
       void injectAbsoluteFolios();
+      // The pages are complete: the parent re-runs its open checks (axe) on
+      // them, as after any other rewrite. Not before: a check mid-pagination
+      // would audit a partial document.
+      onContentEvent?.('rewrite');
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -1097,7 +1101,7 @@
 
     printPaginating = true;
     // Print output has a different DOM than the live preview; don't carry over
-    // scroll anchors or auto-run axe against Paged.js wrapper elements.
+    // scroll anchors. Open checks re-run once pagination finishes (PAGED_DONE).
     pendingScrollRestore = null;
 
     // Keep the reader's place across re-renders of the SAME chapter: remember
@@ -1117,6 +1121,8 @@
 
     closeFoliateView(); // leaving the READ.html device: mandatory teardown
     pausePreviewMedia(iframeDoc);
+    // The parent stops any screen-reader walk over the dying document.
+    onContentEvent?.('will-rewrite');
     iframeDoc.open();
     iframeDoc.write(doc);
     iframeDoc.close();
