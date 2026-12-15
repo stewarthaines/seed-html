@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Opening another book no longer briefly shows the previous book's chapter or contents in the preview.
+- In the built-in reader on iPhone, a book in scrolled view scrolls again after you close the contents or settings by tapping outside them.
 
 ## [0.33.1] - 2026-12-09
 
