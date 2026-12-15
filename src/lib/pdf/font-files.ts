@@ -121,10 +121,6 @@ export function collectFontFaces(doc: Document): FontFace[] {
   return faces;
 }
 
-/**
- * The file for each font, in the order of `fonts`, or the families that have
- * no face in the book. A family list is tried name by name, as CSS does.
- */
 /** A font file's bytes; a failed response is an error, not a font. */
 async function fetchFontFile(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
@@ -132,6 +128,10 @@ async function fetchFontFile(url: string): Promise<ArrayBuffer> {
   return response.arrayBuffer();
 }
 
+/**
+ * The file for each font, in the order of `fonts`, or the families that have
+ * no face in the book. A family list is tried name by name, as CSS does.
+ */
 export async function loadFontFiles(
   faces: FontFace[],
   fonts: FontUse[],
