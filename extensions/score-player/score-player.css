@@ -66,15 +66,14 @@ div.start-pitch button {
   margin-inline-start: 0.4em;
 }
 
-/* The jog count (+1, −2) sits between − and +; at the written pitch it is
-   empty and takes no room. */
-.start-pitch .sp-offset:empty {
-  display: none;
-}
-
+/* The jog count (+1, −2) sits before − in a slot wide enough for −12, kept
+   when it is empty at the written pitch, so − + and ⚙ never move as the
+   count comes and goes; it also sets the jog apart from the note buttons. */
 .start-pitch .sp-offset {
-  min-width: 1.2em;
+  flex: none;
+  inline-size: 2.2em;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .start-pitch .sp-gear {

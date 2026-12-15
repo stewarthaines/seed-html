@@ -545,8 +545,8 @@
     var upB = el('button', 'sp-up', '+')
     upB.setAttribute('type', 'button')
     upB.setAttribute('aria-label', WORDS.up)
-    jog.appendChild(downB)
     jog.appendChild(shown)
+    jog.appendChild(downB)
     jog.appendChild(upB)
     row.appendChild(jog)
     // No settings chapter in the book: no ⚙, and the defaults apply.
