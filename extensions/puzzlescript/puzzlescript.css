@@ -14,9 +14,10 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    font-family: "Courier New", Courier, monospace;
+    font-family: var(--puzzlescript-mono, "Courier New", Courier, monospace);
     color: var(--player-fg);
 }
+
 body.player-shell { height: 100dvh; }
 .player-toolbar {
     flex: none;
@@ -40,7 +41,7 @@ body.player-shell { height: 100dvh; }
     overflow: hidden;
     text-overflow: ellipsis;
 }
-#homepagelink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/16px system-ui, sans-serif; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; touch-action: manipulation; }
+#homepagelink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/16px var(--puzzlescript-ui, system-ui, sans-serif); text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; touch-action: manipulation; }
 .touch-enabled #homepagelink::after { content: ''; position: absolute; inset: 0; }
 body.player-shell:not(.touch-enabled) > .player-toolbar {
     grid-template-columns: 44px minmax(0, max-content) 44px;
@@ -69,7 +70,7 @@ body.player-shell:not(.touch-enabled) #homepagelink { font-size: 16px; line-heig
     border-radius: 7px;
     background: transparent;
     color: inherit;
-    font: 500 11px/14px system-ui, sans-serif;
+    font: 500 11px/14px var(--puzzlescript-ui, system-ui, sans-serif);
     cursor: pointer;
     touch-action: none;
     user-select: none;
@@ -135,7 +136,7 @@ body.player-shell:not(.touch-enabled) #homepagelink { font-size: 16px; line-heig
 .player-menu { position: fixed; z-index: 10; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: rgba(0,0,0,.45); }
 .player-menu[hidden] { display: none; }
 .player-menu-panel { max-height: 100%; overflow-y: auto; width: 340px; max-width: 100%; box-sizing: border-box; padding: 4px 12px 12px; border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 18px; color: var(--player-fg); background: var(--player-bg); box-shadow: 0 16px 64px rgba(0,0,0,.35); display: grid; gap: 4px; }
-.player-menu button, .player-menu a, .player-menu label { display: flex; align-items: center; justify-content: space-between; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: 14px/20px system-ui, sans-serif; border: 0; border-radius: 10px; color: inherit; background: transparent; touch-action: manipulation; cursor: pointer; }
+.player-menu button, .player-menu a, .player-menu label { display: flex; align-items: center; justify-content: space-between; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: 14px/20px var(--puzzlescript-ui, system-ui, sans-serif); border: 0; border-radius: 10px; color: inherit; background: transparent; touch-action: manipulation; cursor: pointer; }
 .player-menu-header, .player-menu-footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
 .player-menu-header { justify-content: flex-end; margin-right: -4px; }
 .player-menu .player-menu-header button { flex: none; width: 44px; height: 44px; padding: 0; }
@@ -145,7 +146,7 @@ body.player-shell:not(.touch-enabled) #homepagelink { font-size: 16px; line-heig
 .player-menu-footer button { flex: 1; }
 .player-menu button { justify-content: center; }
 .player-menu button:disabled { opacity: .3; cursor: default; }
-.player-menu select { min-height: 44px; max-width: 160px; padding: 4px 8px; font: 16px system-ui, sans-serif; border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 8px; color: inherit; background: var(--player-bg); }
+.player-menu select { min-height: 44px; max-width: 160px; padding: 4px 8px; font: 16px var(--puzzlescript-ui, system-ui, sans-serif); border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 8px; color: inherit; background: var(--player-bg); }
 .player-menu input { appearance: none; -webkit-appearance: none; position: relative; flex: none; box-sizing: border-box; width: 36px; height: 22px; margin: 0 0 0 8px; border: 1px solid currentColor; border-radius: 12px; color: inherit; background: transparent; cursor: pointer; }
 .player-menu input::before { content: ''; position: absolute; width: 14px; height: 14px; top: 3px; left: 3px; border-radius: 50%; background: currentColor; }
 .player-menu input:checked { background: var(--player-fg); }
@@ -161,7 +162,7 @@ body.player-shell:not(.touch-enabled) #homepagelink { font-size: 16px; line-heig
 #playerLinks .footer-separator { flex: none; padding: 0 6px; opacity: .5; }
 #playerLinks form { display: inline-flex; margin: 0; }
 .player-menu #playerLinks .footer-separator { display: none; }
-.player-menu-footer #playerLinks { flex: 1; justify-content: center; font: 14px/20px system-ui, sans-serif; }
+.player-menu-footer #playerLinks { flex: 1; justify-content: center; font: 14px/20px var(--puzzlescript-ui, system-ui, sans-serif); }
 .player-menu-footer #playerLinks :is(a, button) { display: flex; align-items: center; min-height: 44px; padding: 0 8px; }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 400px) {
     .player-menu-toggles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -253,7 +254,7 @@ body.player-shell:not(.touch-enabled) #homepagelink { font-size: 16px; line-heig
   display: none;
 }
 .puzzlescript-note {
-  font-family: monospace;
+  font-family: var(--puzzlescript-mono, monospace);
   color: #b00020;
 }
 /* Text the page shows once the game is won. It keeps its place while hidden,
@@ -266,4 +267,13 @@ body.player-shell:not(.touch-enabled) #homepagelink { font-size: 16px; line-heig
 }
 .puzzlescript-page ~ .when-solved {
   margin-block: 0.5em;
+}
+
+/* In a PDF, the fonts SEED.html embeds: a PDF can only use fonts it has the
+   files of, and the families above are the reader's system fonts. */
+@media print {
+  :root {
+    --puzzlescript-mono: 'Noto Sans Mono', monospace;
+    --puzzlescript-ui: 'Noto Sans', sans-serif;
+  }
 }

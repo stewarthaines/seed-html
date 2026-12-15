@@ -55,6 +55,14 @@ Worked references:
 - `extensions/bricks/transformBricks.js`: hidden library spans, one `data-src` each.
 - `extensions/score-player/`: the icons file in `data-src` on `<body>`, used as `<svg><use href="…#play"/></svg>`, with text glyphs when the book has no icons file.
 
+## Fonts in an extension's stylesheet
+
+A PDF can only use fonts it has the files of. Every PDF path lays the book out with the app's default PDF fonts (`src/lib/pdf/pdf-fonts.ts`: Noto Serif, Noto Sans and Noto Sans Mono, declared ahead of the book's stylesheets), and the accessible PDF stops with a list of missing fonts when a rule names only system fonts or a bare generic such as `monospace`.
+
+- Name system fonts (Courier New, Helvetica, `system-ui`, …) on screen only: inside `@media screen`, or through a custom property whose fallback is the screen list.
+- When the look needs a particular kind of face in print too, name a default PDF font in `@media print` (`'Noto Sans Mono', monospace`). `extensions/fountain/fountain.css` does the first; `extensions/bricks/bricks.css` uses `font: … var(--bricks-font, "Helvetica Neue", …)` with the property set in print.
+- A font the extension ships as a file, with its `@font-face` rule, works everywhere (`extensions/abc2svg+jsyaml/themes/font.css`).
+
 ## Checking an extension
 
 - Unit-test a transform in `src/lib/transform/test/<name>.test.ts` (see `score-player.test.ts`), rendering a source and asserting on the markup it writes.

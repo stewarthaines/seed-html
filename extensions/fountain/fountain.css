@@ -5,9 +5,24 @@
 
 .screenplay,
 .title-page {
-  font-family: 'Courier New', Courier, monospace;
   font-size: 0.95em;
   line-height: 1.4;
+}
+
+/* Courier on screen; in a PDF the mono font SEED.html embeds, since a PDF can
+   only use fonts it has the files of. */
+@media screen {
+  .screenplay,
+  .title-page {
+    font-family: 'Courier New', Courier, monospace;
+  }
+}
+
+@media print {
+  .screenplay,
+  .title-page {
+    font-family: 'Noto Sans Mono', monospace;
+  }
 }
 
 .title-page {
