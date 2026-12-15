@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A mistyped @media rule in a book's stylesheet no longer stops the PDF from being made.
 - In READ.html on its own, outside SEED.html, the Score player's play buttons now show their icons.
 
 ## [0.34.0] - 2026-12-15

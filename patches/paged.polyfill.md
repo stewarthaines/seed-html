@@ -1,7 +1,7 @@
 # Local patch: `public/paged.polyfill.js` (Paged.js v0.4.3)
 
-The vendored Paged.js polyfill has **four local modifications**. If you ever
-re-download / upgrade `public/paged.polyfill.js`, re-apply all four (there is
+The vendored Paged.js polyfill has **five local modifications**. If you ever
+re-download / upgrade `public/paged.polyfill.js`, re-apply all five (there is
 also a banner comment at the top of that file pointing here).
 
 ## Patch 1: the print paper size
@@ -163,3 +163,36 @@ Chrome misreports the box of a single letter just after an automatic hyphenation
 
 - Each split is now where the browser hyphenated the line, so Chrome and Firefox still split some words differently: each hyphenates with its own dictionary.
 - Verify after re-applying: in Joseph's book in Chrome, page 11 ends "mecha‑" and page 12 starts "nisms".
+
+## Patch 5: an `@media` rule Paged.js cannot read
+
+### The change
+
+Paged.js keeps `@media print` rules (unwrapped), keeps `all`, and removes every other `@media` rule. It reads a rule's media names with `getMediaName`, which returned `undefined` when its CSS parser could not parse the condition, and the caller then threw on `.includes`. The patch returns the empty list instead, so such a rule is removed like any other non-print rule.
+
+```diff
+- getMediaName(e){let t=[];if(void 0!==e.prelude&&"AtrulePrelude"===e.prelude.type)return Su.walk(e.prelude,{visit:"Identifier",enter:(e,n,r)=>{t.push(e.name)}}),t}
++ getMediaName(e){let t=[];return void 0!==e.prelude&&"AtrulePrelude"===e.prelude.type&&Su.walk(e.prelude,{visit:"Identifier",enter:(e,n,r)=>{t.push(e.name)}}),t}
+```
+
+Re-apply with:
+
+```bash
+python3 - <<'PY'
+p = "public/paged.polyfill.js"
+s = open(p, encoding="utf-8").read()
+old = 'getMediaName(e){let t=[];if(void 0!==e.prelude&&"AtrulePrelude"===e.prelude.type)return Su.walk(e.prelude,{visit:"Identifier",enter:(e,n,r)=>{t.push(e.name)}}),t}'
+new = 'getMediaName(e){let t=[];return void 0!==e.prelude&&"AtrulePrelude"===e.prelude.type&&Su.walk(e.prelude,{visit:"Identifier",enter:(e,n,r)=>{t.push(e.name)}}),t}'
+assert s.count(old) == 1
+open(p, "w", encoding="utf-8").write(s.replace(old, new))
+PY
+```
+
+### Why
+
+One mistyped rule in a book's stylesheet (`@media: screen { … }`, found 2026-12-16) stopped pagination outright: no pages in the print preview, Save as PDF or the accessible PDF, and only a console error (`can't access property "includes", a is undefined`) to show why. A browser drops a rule it cannot parse and carries on; with the patch, so does Paged.js.
+
+### Scope / caveats
+
+- The unreadable rule is dropped, not guessed at: its contents never apply in print, as they never apply on screen either.
+- Verify after re-applying: a page with `@media: screen { p { color: red } }` and an `@media print` rule paginates in Chrome and Firefox, with no error, and the print rule applies.
