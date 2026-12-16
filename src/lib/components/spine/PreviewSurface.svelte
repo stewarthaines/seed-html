@@ -37,6 +37,7 @@
   import { FilePdf } from 'phosphor-svelte';
   import { pagedDevicePreviews } from '../../stores/paged-device-previews.js';
   import { parseFxlViewport } from '$lib/epub/fixed-layout.js';
+  import { measurePreviewWrite } from '$lib/preview/patch-measure';
   import {
     isFillDevice,
     typeOfDeviceId,
@@ -1002,6 +1003,14 @@
    * `isRetry` marks a settle-check rewrite, which must not refill its own
    * bounded retry budget; every externally driven render starts a fresh one.
    */
+  /** The built-in preview's write; development builds also measure what a
+   *  hot-reload patch would have done (phase 0, src/lib/preview/patch-measure.ts). */
+  function writeBuiltIn(html: string): boolean {
+    const wrote = updatePreviewContent(html);
+    if (wrote && import.meta.env.DEV) measurePreviewWrite(chapterId, html);
+    return wrote;
+  }
+
   export function renderNow(isRetry = false): void {
     if (!isRetry) writeRetries = 0;
     const content = xhtmlContent;
@@ -1020,7 +1029,7 @@
         ? writePagedDoc(content)
         : usesFoliate(device)
           ? writeFoliateDoc(content)
-          : updatePreviewContent(withPreviewHead(withBase(content)));
+          : writeBuiltIn(withPreviewHead(withBase(content)));
     // A skipped write (iframe not ready) must stay eligible for re-render:
     // recording it would satisfy the auto-update effect and freeze a blank
     // frame with no error anywhere. The stamp heal re-enters here on the
