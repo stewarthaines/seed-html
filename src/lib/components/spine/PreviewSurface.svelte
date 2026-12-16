@@ -38,6 +38,8 @@
   import { pagedDevicePreviews } from '../../stores/paged-device-previews.js';
   import { parseFxlViewport } from '$lib/epub/fixed-layout.js';
   import { measurePreviewWrite } from '$lib/preview/patch-measure';
+  import { planPatch } from '$lib/preview/patch-plan';
+  import { swapStylesheets } from '$lib/preview/stylesheet-swap';
   import {
     isFillDevice,
     typeOfDeviceId,
@@ -1006,9 +1008,41 @@
   /** The built-in preview's write; development builds also measure what a
    *  hot-reload patch would have done (phase 0, src/lib/preview/patch-measure.ts). */
   function writeBuiltIn(html: string): boolean {
-    const wrote = updatePreviewContent(html);
-    if (wrote && import.meta.env.DEV) measurePreviewWrite(chapterId, html);
+    const wrote = patchStylesheets(html) || updatePreviewContent(html);
+    if (wrote) {
+      const body = previewIframe?.contentDocument?.body;
+      lastWritten = body ? { body, html } : null;
+      if (import.meta.env.DEV) measurePreviewWrite(chapterId, html);
+    }
     return wrote;
+  }
+
+  /** What the built-in preview last wrote, and the body it wrote it into: a
+   *  patch applies only to that same written document (process/PREVIEW_HOT_RELOAD.md). */
+  let lastWritten: { body: HTMLElement; html: string } | null = null;
+
+  /**
+   * Phase 1 of preview hot reload: when the new render differs from what this
+   * document holds only in stylesheet hrefs (a CSS edit), swap the sheets in
+   * place and keep the page — scroll, playing media, script state. False when
+   * anything else changed, or the document is not the one last written; the
+   * caller then rewrites as before.
+   */
+  function patchStylesheets(html: string): boolean {
+    const doc = previewIframe?.contentDocument;
+    if (!lastWritten || !doc?.body || doc.body !== lastWritten.body) return false;
+    try {
+      const plan = planPatch(lastWritten.html, html);
+      if (plan.identical || plan.fallback || plan.ops.length > 0) return false;
+      if (plan.stylesheetSwaps.length === 0) return false;
+      if (!swapStylesheets(doc, plan.stylesheetSwaps)) return false;
+    } catch (error) {
+      console.warn('Stylesheet swap failed; rewriting the preview:', error);
+      return false;
+    }
+    // New styles can change contrast and layout: refresh the open checks.
+    onContentEvent?.('section-reflow');
+    return true;
   }
 
   export function renderNow(isRetry = false): void {
