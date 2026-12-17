@@ -599,6 +599,7 @@ export class PreviewManager {
 - **300ms debounce** for all content changes (matching spike performance)
 - **Immediate preview updates** for text, CSS, JavaScript, and transform script changes
 - **Clear error display** when transforms fail (like spike error panel)
+- **Patched, not rewritten, where safe**: the built-in preview diffs each render's output against the previous one and swaps changed stylesheets and replaces, inserts or removes changed elements in place, so scroll position, playing media and script state survive. Content an extension's script enhances (its `enhances` selector), a script no extension accounts for, the paged and device engines, and any lookup miss fall back to the full `document.write` rewrite. Code in `src/lib/preview/patch-*.ts` and `stylesheet-swap.ts`; design and rules in `process/PREVIEW_HOT_RELOAD.md`.
 
 ### 3. Unified Preview Model
 

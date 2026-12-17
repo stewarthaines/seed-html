@@ -3,6 +3,7 @@
   "name": "PuzzleScript",
   "description": "Playable puzzle games in the page, written in PuzzleScript, with a picture of the first level where a reading app runs no scripts.",
   "category": "code-blocks",
+  "enhances": ".puzzlescript, .when-solved",
   "url": "https://www.puzzlescript.net/Documentation/documentation.html",
   "licenseName": "MIT",
   "license": "LICENSE.txt",

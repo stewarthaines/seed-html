@@ -19,6 +19,11 @@ import type { SpineService } from '../services/spine/spine.service.js';
 import type { WorkspaceState } from '../services/workspace/workspace.service.js';
 import type { SpineItemWithSource } from './types.js';
 import { listGenerators, type InstalledGenerator } from '../generators/generator-store.js';
+import {
+  addExtensionRules,
+  NO_PATCH_RULES,
+  type PreviewPatchRules,
+} from '../preview/patch-rules.js';
 
 export interface SwitchContextDeps {
   fileStorage: FileStorageAPI;
@@ -39,6 +44,8 @@ export interface SwitchContext {
   previewHeadContent: string;
   /** Concatenated previewHead fragments of installed extensions ('' if none). */
   extensionPreviewHead: string;
+  /** What installed extensions' scripts enhance, for preview hot reload. */
+  previewPatchRules: PreviewPatchRules;
   /** The project's generators (empty on discovery failure). */
   generators: InstalledGenerator[];
 }
@@ -68,13 +75,21 @@ export async function buildSwitchContext(deps: SwitchContextDeps): Promise<Switc
   // The remaining reads are independent of each other — run them together.
   const headPath = settings?.preview?.head ?? 'preview/head.xml';
   const previewHeadPath = headPath.startsWith('SOURCE/') ? headPath : `SOURCE/${headPath}`;
-  const [previewHeadContent, extensionPreviewHead, generators] = await Promise.all([
+  const [previewHeadContent, extensionPreview, generators] = await Promise.all([
     fileStorage.readTextFile(workspaceId, previewHeadPath).catch(() => ''),
     collectExtensionPreviewHeads(extensionManager, fileStorage, workspaceId, files),
     listGenerators(fileStorage, workspaceId, files).catch(() => [] as InstalledGenerator[]),
   ]);
 
-  return { files, settings, previewHeadPath, previewHeadContent, extensionPreviewHead, generators };
+  return {
+    files,
+    settings,
+    previewHeadPath,
+    previewHeadContent,
+    extensionPreviewHead: extensionPreview.head,
+    previewPatchRules: extensionPreview.rules,
+    generators,
+  };
 }
 
 /**
@@ -134,38 +149,44 @@ export async function performSwitch(deps: PerformSwitchDeps): Promise<SwitchResu
 
 /**
  * Gather every installed extension's `previewHead` fragment (extension.json
- * `previewHead` key) into one string — see process/PREVIEW_HEAD_EXTENSIONS.md.
- * A missing/malformed manifest or fragment skips that extension; any broader
- * failure yields ''.
+ * `previewHead` key) into one string — see process/PREVIEW_HEAD_EXTENSIONS.md —
+ * and, from the same manifest reads, what its scripts enhance (`enhances`,
+ * process/PREVIEW_HOT_RELOAD.md). A missing/malformed manifest or fragment
+ * skips that extension; any broader failure yields no head and no rules.
  */
 async function collectExtensionPreviewHeads(
   extensionManager: ExtensionManager,
   fileStorage: FileStorageAPI,
   workspaceId: string,
   knownFiles: string[]
-): Promise<string> {
+): Promise<{ head: string; rules: PreviewPatchRules }> {
   try {
     const exts = await extensionManager.listWorkspaceExtensions(workspaceId, knownFiles);
     const fragments: string[] = [];
+    const rules: PreviewPatchRules = { scripts: {}, headScripts: [] };
     for (const ext of exts) {
       try {
         const metaRaw = await fileStorage.readTextFile(
           workspaceId,
           `SOURCE/extensions/${ext.name}/extension.json`
         );
-        const file = JSON.parse(metaRaw)?.previewHead;
-        if (typeof file !== 'string' || !file) continue;
-        const fragment = await fileStorage.readTextFile(
-          workspaceId,
-          `SOURCE/extensions/${ext.name}/${file}`
-        );
-        if (fragment.trim()) fragments.push(fragment);
+        const meta = JSON.parse(metaRaw);
+        const file = meta?.previewHead;
+        let fragment = '';
+        if (typeof file === 'string' && file) {
+          fragment = await fileStorage.readTextFile(
+            workspaceId,
+            `SOURCE/extensions/${ext.name}/${file}`
+          );
+          if (fragment.trim()) fragments.push(fragment);
+        }
+        addExtensionRules(rules, meta ?? {}, fragment.trim() ? fragment : '');
       } catch {
         // Missing/malformed extension.json or fragment — skip that extension.
       }
     }
-    return fragments.join('\n');
+    return { head: fragments.join('\n'), rules };
   } catch {
-    return '';
+    return { head: '', rules: NO_PATCH_RULES };
   }
 }

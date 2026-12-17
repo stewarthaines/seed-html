@@ -14,6 +14,7 @@
 
 <script lang="ts">
   import { dropPagedSplitFindings } from '$lib/checks/paged-splits.js';
+  import { NO_PATCH_RULES, type PreviewPatchRules } from '$lib/preview/patch-rules';
   import { onMount } from 'svelte';
   import type { TransformError } from '$lib/types/spine-editor.js';
   import { t, translate, currentLocale } from '$lib/i18n';
@@ -89,6 +90,7 @@
     previewHead = '',
     baseUrl = null,
     extensionPreviewHead = '',
+    previewPatchRules = NO_PATCH_RULES,
     previewAutoUpdate = DEFAULT_PREVIEW.autoUpdate,
     previewIncludeHead = DEFAULT_PREVIEW.includeHead,
     isFixedLayout = false,
@@ -142,6 +144,9 @@
      *  Injected into EVERY preview regardless of `includeHead` (fragments self-guard);
      *  authoring-time only, never packaged. */
     extensionPreviewHead?: string;
+    /** What installed extensions' scripts enhance: the preview patches changes
+     *  outside that content instead of rewriting the page. */
+    previewPatchRules?: PreviewPatchRules;
     /** Per preview type, whether the preview re-renders live on every edit. */
     previewAutoUpdate?: PreviewSettings['autoUpdate'];
     /** Per preview type, whether to inject `previewHead` into the preview <head>. */
@@ -1265,6 +1270,7 @@
     onGeneratePdf,
     previewHead,
     extensionPreviewHead,
+    previewPatchRules,
     baseUrl,
     previewAutoUpdate,
     previewIncludeHead,

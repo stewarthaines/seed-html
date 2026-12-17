@@ -90,7 +90,8 @@ export const FONT_STEPS = [0.85, 0.92, 1.0, 1.15, 1.3] as const;
  *                    finished paginating
  * 'frame-load'     — the iframe fired load (device re-key / fresh document)
  * 'section-ready'  — a foliate render finished (fresh section document)
- * 'section-reflow' — the live foliate renderer re-laid-out (same view)
+ * 'section-reflow' — the same document re-laid-out: the live foliate renderer
+ *                    reflowed, or the built-in preview swapped stylesheets
  */
 export type SurfaceContentEvent =
   | 'will-rewrite'

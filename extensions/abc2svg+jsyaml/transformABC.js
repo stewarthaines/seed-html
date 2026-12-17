@@ -312,6 +312,12 @@ function lineStarts(timeline, lineOf) {
 }
 
 function transformDOM(document, idref, ctx) {
+  // abc2svg keeps its font table in globals that grow with every render, and
+  // names each SVG's font classes from it (f150…, then f300… for the same
+  // score). Start each chapter afresh, so the same source engraves the same
+  // markup every time: the preview patches only what changed between renders.
+  abc2svg.font_tb = []
+  abc2svg.font_st = {}
   var blockIndex = 0
   var codes = document.querySelectorAll('pre.abc2svg, pre:has(code.language-abc2svg)')
   codes.forEach((c) => {

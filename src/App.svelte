@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { NO_PATCH_RULES, type PreviewPatchRules } from '$lib/preview/patch-rules';
   import { diffLines } from 'diff';
   import { randomUUID } from './lib/utils/uuid.js';
   import { workspaceOpfsPath } from './lib/plugins/contract.js';
@@ -513,6 +514,7 @@
     workspaceId: string | null;
     previewHead: string;
     extensionPreviewHead: string;
+    previewPatchRules: PreviewPatchRules;
     documentPath?: string;
   };
   const EMPTY_SPINE_PREVIEW: SpinePreviewData = {
@@ -525,6 +527,7 @@
     workspaceId: null,
     previewHead: '',
     extensionPreviewHead: '',
+    previewPatchRules: NO_PATCH_RULES,
   };
   let spinePreviewStore = $state<SpinePreviewData>(EMPTY_SPINE_PREVIEW);
   // The preview everything reads: the last render if it belongs to the open
@@ -713,6 +716,7 @@
     workspaceId: string;
     previewHead?: string;
     extensionPreviewHead?: string;
+    previewPatchRules?: PreviewPatchRules;
     documentPath?: string;
   }) => {
     spinePreviewStore = {
@@ -726,6 +730,7 @@
       workspaceId: detail.workspaceId,
       previewHead: detail.previewHead ?? '',
       extensionPreviewHead: detail.extensionPreviewHead ?? '',
+      previewPatchRules: detail.previewPatchRules ?? NO_PATCH_RULES,
       documentPath: detail.documentPath,
     };
   };
@@ -2827,6 +2832,7 @@
             {spineNeighbors}
             previewHead={spinePreviewData.previewHead}
             extensionPreviewHead={spinePreviewData.extensionPreviewHead}
+            previewPatchRules={spinePreviewData.previewPatchRules}
             baseUrl={previewBaseUrl}
             previewAutoUpdate={appState?.epubSettings?.preview?.autoUpdate}
             previewIncludeHead={appState?.epubSettings?.preview?.includeHead}

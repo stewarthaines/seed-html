@@ -79,6 +79,28 @@ describe('abc2svg transform', () => {
     }
   });
 
+  it('engraves the same source the same way every time', () => {
+    // The preview compares consecutive renders to patch only what changed
+    // (process/PREVIEW_HOT_RELOAD.md): an unchanged score must not differ.
+    const first = render(TUNE + TUNE).body.innerHTML;
+    const doc = render(TUNE + TUNE);
+    expect(doc.body.innerHTML).toBe(first);
+    // Starting the font table afresh must leave every font class defined in
+    // the SVG that uses it.
+    for (const svg of doc.querySelectorAll('svg')) {
+      const defined = new Set(
+        [...(svg.querySelector('style')?.textContent ?? '').matchAll(/\.(f\d+\w*)\{/g)].map(
+          m => m[1]
+        )
+      );
+      for (const el of svg.querySelectorAll('[class]')) {
+        for (const cls of el.getAttribute('class')!.split(/\s+/)) {
+          if (/^f\d/.test(cls)) expect(defined).toContain(cls);
+        }
+      }
+    }
+  });
+
   it('links each end repeat to the line where the repeat starts', () => {
     const doc = render(TUNE);
     const links = [...doc.querySelectorAll('a.abc-repeat-link')];
