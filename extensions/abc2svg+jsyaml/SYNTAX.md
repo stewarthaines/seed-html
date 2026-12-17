@@ -42,7 +42,7 @@ parts: { T1: Top, T2: Middle, B: Bass }
 ---
 ```
 
-What plays is what is written, with repeats, first and second endings, ties and `P:` parts followed. Notes written with `&` play in their own voice's part; a voice of invisible rests (`x`) gets no part. `Q:` sets the speed, and tempo words work (`Q:"Adagio"`). Sung sounds take each note's vowel from the first a, e, i, o or u of its syllable, so transliterated lyrics sing best; a note with no syllable keeps the vowel being sung.
+What plays is what is written, with repeats, first and second endings, ties and `P:` parts followed. Notes written with `&` play in their own voice's part; a voice of invisible rests (`x`) gets no part. abc2svg names the voice for a part's `&` notes by adding `o` to the part's id, so do not also have a voice with that name (`V:S` with `&` and a `V:So`): abc2svg merges them. One tune plays per block; with more `X:` tunes in a block, only the last plays and the preview warns. `Q:` sets the speed, and tempo words work (`Q:"Adagio"`). Sung sounds take each note's vowel from the first a, e, i, o or u of its syllable, so transliterated lyrics sing best; a note with no syllable keeps the vowel being sung.
 
 ## Where errors go
 

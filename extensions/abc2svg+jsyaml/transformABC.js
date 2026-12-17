@@ -84,9 +84,11 @@
  *     newest Abc instance, so they work only while that instance is drawing
  *   - abc2svg.font_tb and abc2svg.font_st, the global font table that names
  *     each SVG's font classes
- *   - symbols: type (abc2svg.C.NOTE, REST), istart (offset in the engraved
- *     text), ts_next, time, ptim (play time, set by ToAudio), v (voice index),
- *     bar_type, a_ly (lyrics, each with t); voice table entries have id
+ *   - symbols: type (abc2svg.C.NOTE, REST, BAR), istart (offset in the
+ *     engraved text), ts_next, time, ptim (play time, set by ToAudio), v
+ *     (voice index), bar_type, a_ly (lyrics, each with t), and on bars where
+ *     playing jumps rep_p, rep_s and part1; voice table entries have id, v
+ *     and voice_down (the voice of the notes written with & in it)
  *   - sndgen.js: ToAudio().add(first, voices, format) and abc2svg.play_next(po),
  *     which starts playing 0.3 s after po.get_time()
  *   - the engraving is drawn at %%scale / 0.75 (see MAX_SCALE)
@@ -101,14 +103,14 @@ function resetFonts() {
 /**
  * Engrave ABC text with abc2svg. user holds the img_out, errmsg and (optional)
  * anno_start callbacks; started(abc), if given, receives the instance before
- * engraving begins, for callbacks that draw with it. Returns the tune
- * engraved, or undefined when there was none.
+ * engraving begins, for callbacks that draw with it. Returns abc.tunes, the
+ * tunes engraved, in order.
  */
 function engrave(name, text, user, started) {
   const abc = new abc2svg.Abc(user)
   if (started) started(abc)
   abc.tosvg(name, text)
-  return abc.tunes[abc.tunes.length - 1]
+  return abc.tunes
 }
 
 /** Whether abc2svg's playing code (sndgen.js) is loaded. */
@@ -281,16 +283,17 @@ function playData(tune, offset) {
     }
     return [e.s.v, ms(e.t), e.midi, ms(e.d), vowel]
   })
-  // Notes written with & (abc2svg makes a voice named after its own with "o"
-  // added, as Bo for B) belong to the part they are written in.
-  const index = {}
+  // Notes written with & belong to the part they are written in: abc2svg
+  // gives them voices of their own, chained from that part's voice through
+  // voice_down (one more for each & in a bar), as its playing code does.
+  const owner = {}
   voiceTb.forEach((p, v) => {
-    index[p.id] = v
+    for (let q = p.voice_down; q; q = q.voice_down) {
+      if (owner[q.v] === undefined) owner[q.v] = v
+    }
   })
   notes.forEach((n) => {
-    const id = voiceTb[n[0]].id
-    const base = /o$/.test(id) ? index[id.slice(0, -1)] : undefined
-    if (base !== undefined && base < n[0]) n[0] = base
+    if (owner[n[0]] !== undefined) n[0] = owner[n[0]]
   })
   const used = new Set(notes.map((n) => n[0]))
   const renumber = {}
@@ -319,16 +322,28 @@ function timeline(first, played, offset) {
   played.forEach((e) => {
     const shift = e.t - e.s.ptim
     const run = runs[runs.length - 1]
-    if (run && Math.abs(run.shift - shift) < 0.001) run.to = Math.max(run.to, e.s.ptim)
-    else runs.push({ shift, from: e.s.ptim, to: e.s.ptim })
+    if (run && Math.abs(run.shift - shift) < 0.001) run.to = run.last = Math.max(run.to, e.s.ptim)
+    else runs.push({ shift, from: e.s.ptim, to: e.s.ptim, last: e.s.ptim })
   })
+  const C = abc2svg.C
   // Rests before the first note still begin the tune, and rests after the
-  // last one end it.
+  // last one end it. A later pass begins where playing jumped to (a repeat,
+  // an ending or the next P: part), not at its first note: it takes in the
+  // rests that open it. The jump is taken at the first repeat, ending or
+  // part bar after the last note of the pass before.
   if (runs.length) {
     runs[0].from = Math.min(runs[0].from, first.ptim || 0)
     runs[runs.length - 1].to = Infinity
   }
-  const C = abc2svg.C
+  const jumps = []
+  for (let s = first; s; s = s.ts_next) {
+    if (s.type === C.BAR && (s.rep_p || s.rep_s || s.part1) && s.ptim !== undefined) jumps.push(s.ptim)
+  }
+  for (let k = 1; k < runs.length; k++) {
+    const prev = runs[k - 1]
+    const at = jumps.find((ptim) => ptim > prev.last + 0.0001)
+    if (at !== undefined) runs[k].from = Math.min(runs[k].from, at + prev.shift - runs[k].shift)
+  }
   const out = []
   for (let s = first; s; s = s.ts_next) {
     if ((s.type !== C.NOTE && s.type !== C.REST) || s.istart === undefined) continue
@@ -531,7 +546,7 @@ X:1
  * Engrave one scale variant of a block into its div. Each engraved line is its
  * own namespaced SVG; repeat links are drawn when linking is on, and lineOf
  * (when given) records which line each note and rest is drawn on, by its
- * offset in the ABC body. Returns the tune engraved, the preamble's length
+ * offset in the ABC body. Returns the tunes engraved, the preamble's length
  * that offsets in it count from, and abc2svg's messages ({ severity, text,
  * offset in the ABC body or null }).
  */
@@ -569,7 +584,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
     }
   }
   // abc2svg places a message only when the text it engraves has a name.
-  const tune = engrave(idref || 'score', preamble + abcContent + '\n\n', user, (a) => {
+  const tunes = engrave(idref || 'score', preamble + abcContent + '\n\n', user, (a) => {
     abc = a
   })
   // One insertion for the whole variant: appending line by line re-parses
@@ -588,7 +603,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
       if (el) el.setAttribute('id', lineId(n))
     })
   }
-  return { tune, offset: preamble.length, messages }
+  return { tunes, offset: preamble.length, messages }
 }
 
 /**
@@ -705,7 +720,7 @@ function engraveBlock(document, code, { blockIndex, count, idref, ctx }) {
 
     const lineOf = play ? {} : null
     if (play) play.lineOf[i] = lineOf
-    const { tune, offset, messages } = engraveVariant(variant, {
+    const { tunes, offset, messages } = engraveVariant(variant, {
       abcContent,
       scale: config.scale,
       blockIndex,
@@ -715,10 +730,16 @@ function engraveBlock(document, code, { blockIndex, count, idref, ctx }) {
       lineOf,
     })
     reports.push({ name: config.name, messages })
-    // The notes are the same at every scale: worked out once.
-    if (play && !play.data && tune) {
+    // The notes are the same at every scale: worked out once. A block holds
+    // one tune to play; with more, the last plays.
+    if (play && !play.data && tunes.length) {
+      if (tunes.length > 1) {
+        console.warn(
+          `abc2svg: ${where} holds ${tunes.length} tunes, and only the last one plays; give each tune its own block`,
+        )
+      }
       try {
-        play.data = playData(tune, offset)
+        play.data = playData(tunes[tunes.length - 1], offset)
       } catch (err) {
         console.warn(`abc2svg: ${where} could not be prepared for playing: ${err}`)
         play = null

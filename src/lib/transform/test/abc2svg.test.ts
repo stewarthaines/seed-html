@@ -234,6 +234,77 @@ describe('abc2svg playing data', () => {
     expect(doc.querySelector('.abc2svg-container')?.getAttribute('role')).toBe('group');
   });
 
+  it('keeps voices whose names differ by a final o apart', () => {
+    const tune = `T:Names
+M:2/4
+L:1/4
+Q:1/4=60
+K:C
+V:S
+c d |
+V:So
+C D |`;
+    const { v, n } = playData(render(block('play: true', tune), WITH_PLAYER));
+    expect(v).toEqual(['S', 'So']);
+    expect(n.map(x => [x[0], x[2]])).toEqual([
+      [0, 72],
+      [1, 60],
+      [0, 74],
+      [1, 62],
+    ]);
+  });
+
+  it('folds two & in a bar into their part', () => {
+    const tune = `T:Overlays
+M:2/4
+L:1/4
+Q:1/4=60
+K:C
+V:S
+c d & e f & g a |
+V:B clef=bass
+C, D, |`;
+    const { v, n } = playData(render(block('play: true', tune), WITH_PLAYER));
+    expect(v).toEqual(['S', 'B']);
+    expect(
+      n
+        .filter(x => x[0] === 0)
+        .map(x => x[2])
+        .sort()
+    ).toEqual([72, 74, 76, 77, 79, 81]);
+  });
+
+  it('starts a repeated line on time when the repeat opens on a rest', () => {
+    const tune = `T:Rest first
+M:2/4
+L:1/4
+Q:1/4=60
+K:C
+|: z D | E F |
+G A :|`;
+    const doc = render(block('play: true', tune), WITH_PLAYER);
+    const starts = [...doc.querySelectorAll('div.abc-line')].map(l =>
+      l.getAttribute('data-starts')
+    );
+    expect(starts).toEqual(['0 6', '4 10']);
+  });
+
+  it('warns that only the last of several tunes in a block plays', () => {
+    const tune = `T:One
+K:C
+CDEF|]
+
+X:2
+T:Two
+K:G
+GABc|]`;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const doc = render(block('play: true', tune), WITH_PLAYER);
+    expect(warn.mock.calls.join(' ')).toMatch(/holds 2 tunes, and only the last one plays/);
+    warn.mockRestore();
+    expect(playData(doc).n.map(x => x[2])).toEqual([67, 69, 71, 72]);
+  });
+
   it('starts a line where it is drawn, even on a held note or a rest', () => {
     const tune = `T:Held
 M:2/4
@@ -463,7 +534,7 @@ describe('abc2svg internals', () => {
     const errors: unknown[][] = [];
     let svgs = 0;
     let started: unknown = null;
-    const tune = inner.engrave(
+    const tunes = inner.engrave(
       'probe',
       'X:1\nM:4/4\nL:1/4\nQ:1/4=60\nK:C\n!nosuchdeco!C D |: E F :|\nw: la la la la\n\n',
       {
@@ -472,7 +543,8 @@ describe('abc2svg internals', () => {
         anno_start: (...args: unknown[]) => annos.push(args),
       },
       abc => (started = abc)
-    ) as [Sym, { id: unknown }[], unknown, unknown];
+    ) as [Sym, { id: unknown }[], unknown, unknown][];
+    const tune = tunes[tunes.length - 1];
 
     expect(started, 'the Abc instance before engraving').toBeTruthy();
     expect(svgs, 'img_out once per line').toBeGreaterThan(0);
