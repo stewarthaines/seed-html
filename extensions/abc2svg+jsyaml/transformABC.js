@@ -71,6 +71,51 @@
  *   playing needs ctx.manifest
  * @returns {Document} the transformed document
  */
+/*
+ * What this transform relies on inside abc2svg (1.22.22), gathered here so an
+ * upgrade has one list to check; the "abc2svg internals" test fails plainly
+ * when one of them changes.
+ *
+ *   - Abc(user) with user.img_out(svg), user.errmsg(message, line, column) and
+ *     user.anno_start(type, istart, iend, x, y, w, h, symbol); abc.tosvg(name, text)
+ *   - abc.tunes, each [first symbol, voice table, , format]: the last one is
+ *     the tune just engraved
+ *   - abc.sx(), sy(), sh() and out_svg(), prototype members rebound to the
+ *     newest Abc instance, so they work only while that instance is drawing
+ *   - abc2svg.font_tb and abc2svg.font_st, the global font table that names
+ *     each SVG's font classes
+ *   - symbols: type (abc2svg.C.NOTE, REST), istart (offset in the engraved
+ *     text), ts_next, time, ptim (play time, set by ToAudio), v (voice index),
+ *     bar_type, a_ly (lyrics, each with t); voice table entries have id
+ *   - sndgen.js: ToAudio().add(first, voices, format) and abc2svg.play_next(po),
+ *     which starts playing 0.3 s after po.get_time()
+ *   - the engraving is drawn at %%scale / 0.75 (see MAX_SCALE)
+ */
+
+/** Start abc2svg's global font table afresh. */
+function resetFonts() {
+  abc2svg.font_tb = []
+  abc2svg.font_st = {}
+}
+
+/**
+ * Engrave ABC text with abc2svg. user holds the img_out, errmsg and (optional)
+ * anno_start callbacks; started(abc), if given, receives the instance before
+ * engraving begins, for callbacks that draw with it. Returns the tune
+ * engraved, or undefined when there was none.
+ */
+function engrave(name, text, user, started) {
+  const abc = new abc2svg.Abc(user)
+  if (started) started(abc)
+  abc.tosvg(name, text)
+  return abc.tunes[abc.tunes.length - 1]
+}
+
+/** Whether abc2svg's playing code (sndgen.js) is loaded. */
+function canPlay() {
+  return typeof ToAudio === 'function' && typeof abc2svg.play_next === 'function'
+}
+
 /**
  * Namespace all ids (and their references) in an abc2svg SVG string. With
  * %%fullsvg set, every line of the score is its own self-contained SVG (so a
@@ -345,230 +390,273 @@ function capAbcScales(abc, warn) {
     })
 }
 
-function transformDOM(document, idref, ctx) {
-  // abc2svg keeps its font table in globals that grow with every render, and
-  // names each SVG's font classes from it (f150…, then f300… for the same
-  // score). Start each chapter afresh, so the same source engraves the same
-  // markup every time: the preview patches only what changed between renders.
-  abc2svg.font_tb = []
-  abc2svg.font_st = {}
-  var blockIndex = 0
-  var codes = document.querySelectorAll('pre.abc2svg, pre:has(code.language-abc2svg)')
-  codes.forEach((c) => {
-    blockIndex += 1
-    const container = document.createElement('div')
-    container.setAttribute('class', 'abc2svg-container')
-    // One announced object per score: role="img" makes every descendant
-    // presentational, so screen readers hear this label once instead of the
-    // per-syllable SVG text of every scale variant (all variants are in the
-    // DOM; CSS hides all but one, and no-CSS readers show them all).
-    container.setAttribute('role', 'img')
-    container.setAttribute('aria-label', `Musical score, part ${blockIndex} of ${codes.length}`)
+/**
+ * Read a block's optional YAML frontmatter. Returns the ABC body and the
+ * block's options: scales (sorted largest first, or the single default),
+ * repeatLinks, wantPlay and parts. Scales above MAX_SCALE are warned about
+ * and left out; a frontmatter that will not parse is reported and ignored.
+ */
+function readBlock(text, where) {
+  let abcContent = text
+  const frontmatterMatch = abcContent.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
 
-    let abcContent = c.querySelector('code').textContent
-    const frontmatterMatch = abcContent.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  let scaleConfigs = null
+  let repeatLinks = true
+  let wantPlay = false
+  let parts = null
 
-    let scaleConfigs = null
-    let repeatLinks = true
-    let wantPlay = false
-    let parts = null
+  if (frontmatterMatch) {
+    const [, frontmatterText, content] = frontmatterMatch
+    abcContent = content.trim()
 
-    if (frontmatterMatch) {
-      const [, frontmatterText, content] = frontmatterMatch
-      abcContent = content.trim()
-
-      try {
-        // Parse the frontmatter as YAML using js-yaml
-        const frontmatterOptions = jsyaml.load(frontmatterText)
-        if (frontmatterOptions && frontmatterOptions.repeat_links === false) repeatLinks = false
-        if (frontmatterOptions && frontmatterOptions.play === true) wantPlay = true
-        const p = frontmatterOptions && frontmatterOptions.parts
-        if (p && typeof p === 'object' && !Array.isArray(p)) {
-          parts = {}
-          Object.entries(p).forEach(([id, label]) => {
-            if (typeof label === 'string' || typeof label === 'number') parts[id] = String(label)
-          })
-        }
-
-        if (
-          frontmatterOptions.scales &&
-          typeof frontmatterOptions.scales === 'object' &&
-          !Array.isArray(frontmatterOptions.scales)
-        ) {
-          scaleConfigs = []
-          Object.entries(frontmatterOptions.scales).forEach(([name, scale]) => {
-            const numScale = Number(scale)
-            if (!isNaN(numScale) && numScale > MAX_SCALE) {
-              console.warn(
-                `abc2svg: score ${blockIndex} in ${idref || 'this chapter'} asks for scale ${name}: ${scale}; scales above ${MAX_SCALE} are ignored`,
-              )
-            } else if (!isNaN(numScale) && numScale > 0) {
-              scaleConfigs.push({ name, scale: numScale })
-            }
-          })
-          // Largest scale first: it fits the narrowest column, and doubles as
-          // the universal display fallback (see header).
-          scaleConfigs.sort((a, b) => b.scale - a.scale)
-        }
-      } catch (err) {
-        console.error(err)
+    try {
+      const frontmatterOptions = jsyaml.load(frontmatterText)
+      if (frontmatterOptions && frontmatterOptions.repeat_links === false) repeatLinks = false
+      if (frontmatterOptions && frontmatterOptions.play === true) wantPlay = true
+      const p = frontmatterOptions && frontmatterOptions.parts
+      if (p && typeof p === 'object' && !Array.isArray(p)) {
+        parts = {}
+        Object.entries(p).forEach(([id, label]) => {
+          if (typeof label === 'string' || typeof label === 'number') parts[id] = String(label)
+        })
       }
-    }
-    if (!scaleConfigs || scaleConfigs.length === 0) {
-      scaleConfigs = [{ name: 'default', scale: 1.0 }]
-    }
-    abcContent = capAbcScales(abcContent, (value) => {
-      console.warn(
-        `abc2svg: score ${blockIndex} in ${idref || 'this chapter'} sets scale ${value} in its ABC; scales above ${MAX_SCALE} are ignored`,
-      )
-    })
 
-    // Stamp the facts the stylesheet needs as classes, so abc2svg.css needs no
-    // :has() (newer than container queries — no good as a fallback dependency):
-    // which conventional variants exist, which is the narrow-column fallback
-    // and which suits the widest column.
-    const names = scaleConfigs.map((cfg) => cfg.name)
-    if (!names.includes('wide')) container.classList.add('no-wide')
-    if (!names.includes('full')) container.classList.add('no-full')
-
-    // Playing data only for a book with the score player installed, which
-    // turns it into controls; a block asking for it in a book without one is
-    // an ordinary score and a preview warning.
-    let play = null
-    if (wantPlay && ctx) {
-      if (!playerInstalled(ctx)) {
-        console.warn(
-          `abc2svg: score ${blockIndex} in ${idref || 'this chapter'} has play: true, but the book has no Score player extension, so it gets no player`,
-        )
-      } else if (typeof ToAudio !== 'function' || typeof abc2svg.play_next !== 'function') {
-        console.warn('abc2svg: sndgen.js is not loaded, so scores get no player')
-      } else {
-        play = { lineOf: [] }
+      if (
+        frontmatterOptions.scales &&
+        typeof frontmatterOptions.scales === 'object' &&
+        !Array.isArray(frontmatterOptions.scales)
+      ) {
+        scaleConfigs = []
+        Object.entries(frontmatterOptions.scales).forEach(([name, scale]) => {
+          const numScale = Number(scale)
+          if (!isNaN(numScale) && numScale > MAX_SCALE) {
+            console.warn(
+              `abc2svg: ${where} asks for scale ${name}: ${scale}; scales above ${MAX_SCALE} are ignored`,
+            )
+          } else if (!isNaN(numScale) && numScale > 0) {
+            scaleConfigs.push({ name, scale: numScale })
+          }
+        })
+        // Largest scale first: it fits the narrowest column, and doubles as
+        // the universal display fallback (see header).
+        scaleConfigs.sort((a, b) => b.scale - a.scale)
       }
+    } catch (err) {
+      console.error(err)
     }
+  }
+  if (!scaleConfigs || scaleConfigs.length === 0) {
+    scaleConfigs = [{ name: 'default', scale: 1.0 }]
+  }
+  abcContent = capAbcScales(abcContent, (value) => {
+    console.warn(
+      `abc2svg: ${where} sets scale ${value} in its ABC; scales above ${MAX_SCALE} are ignored`,
+    )
+  })
+  return { abcContent, scaleConfigs, repeatLinks, wantPlay, parts }
+}
 
-    scaleConfigs.forEach((config, i) => {
-      const variant = document.createElement('div')
-      const roles = [
-        i === 0 ? 'is-default' : '',
-        i === scaleConfigs.length - 1 ? 'is-widest' : '',
-      ]
-      variant.setAttribute(
-        'class',
-        ['abc2svg-variant', config.name, ...roles].filter(Boolean).join(' ')
-      )
-      container.appendChild(variant)
+/**
+ * Whether to work out playing data for a block that asks for it: only for a
+ * book with the score player installed, which turns it into controls; a block
+ * asking for it in a book without one is an ordinary score and a preview
+ * warning. Without a ctx, quietly no.
+ */
+function wantsPlayer(wantPlay, ctx, where) {
+  if (!wantPlay || !ctx) return false
+  if (!playerInstalled(ctx)) {
+    console.warn(
+      `abc2svg: ${where} has play: true, but the book has no Score player extension, so it gets no player`,
+    )
+    return false
+  }
+  if (!canPlay()) {
+    console.warn('abc2svg: sndgen.js is not loaded, so scores get no player')
+    return false
+  }
+  return true
+}
 
-      let svgIndex = 0
-      const lineId = (n) => `abc${blockIndex}v${i}s${n}-line`
-      let abc = null
-      const linker = repeatLinks
-        ? repeatLinker(() => abc, () => svgIndex + 1, lineId)
-        : null
-      const preamble = `%%leftmargin 0
+/** Everything engraved before a block's ABC: the layout every variant shares. */
+function preambleFor(scale) {
+  return `%%leftmargin 0
 %%rightmargin 0
 %%topspace 0
 %%musicspace 0
 %%staffwidth 790
 %%fullsvg false
-%%scale ${config.scale}
+%%scale ${scale}
 %%vocalfont serif 16
 %%measurenb 4
 %%unsizedsvg 1
-:%%musicfont ft1
 %%stretchlast 0.7
 %%musicfont Bravura
 X:1
 `
-      // Which line each note and rest is drawn on, by its offset in the ABC
-      // body: anno_start sees each symbol before its line's img_out.
-      const lineOf = play ? {} : null
-      if (play) play.lineOf[i] = lineOf
-      const renderOptions = {
-        img_out: (svg) => {
-          svgIndex += 1
-          const out = namespaceSvgIds(svg, `abc${blockIndex}v${i}s${svgIndex}-`)
-          variant.innerHTML += linker ? linker.resolve(out) : out
-        },
-        errmsg: (err) => {
-          console.error(err)
-        },
-      }
-      abc2svg.loadFont = function (font_name) {
-        // Return external font reference instead of embedding
-        return `url('../Fonts/${font_name}.woff2')`
-      }
-      if (linker || lineOf) {
-        renderOptions.anno_start = (type, istart, ...rest) => {
-          if (linker) linker.anno_start(type, istart, ...rest)
-          if (lineOf && (type === 'note' || type === 'rest')) {
-            lineOf[istart - preamble.length] = svgIndex + 1
-          }
-        }
-      }
-      abc = new abc2svg.Abc(renderOptions)
+}
 
-      abc.tosvg(idref, preamble + abcContent + '\n\n')
-      // abc2svg keeps every tune it engraves (for its own player) in one list
-      // shared by all instances; take this one, then let it go.
-      const tune = abc.tunes[abc.tunes.length - 1]
-      abc.tunes.length = 0
-      // The notes are the same at every scale: worked out once.
-      if (play && !play.data && tune) {
-        try {
-          play.data = playData(tune, preamble.length)
-        } catch (err) {
-          console.warn(`abc2svg: score ${blockIndex} in ${idref || 'this chapter'} could not be prepared for playing: ${err}`)
-          play = null
-        }
+/**
+ * Engrave one scale variant of a block into its div. Each engraved line is its
+ * own namespaced SVG; repeat links are drawn when linking is on, and lineOf
+ * (when given) records which line each note and rest is drawn on, by its
+ * offset in the ABC body. Returns the tune engraved, with the preamble's length
+ * that offsets in it count from.
+ */
+function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repeatLinks, lineOf }) {
+  let svgIndex = 0
+  const lineId = (n) => `abc${blockIndex}v${i}s${n}-line`
+  let abc = null
+  const linker = repeatLinks
+    ? repeatLinker(() => abc, () => svgIndex + 1, lineId)
+    : null
+  const preamble = preambleFor(scale)
+  const lines = []
+  const user = {
+    img_out: (svg) => {
+      svgIndex += 1
+      const out = namespaceSvgIds(svg, `abc${blockIndex}v${i}s${svgIndex}-`)
+      lines.push(linker ? linker.resolve(out) : out)
+    },
+    errmsg: (err) => {
+      console.error(err)
+    },
+  }
+  if (linker || lineOf) {
+    // anno_start sees each symbol before its line's img_out.
+    user.anno_start = (type, istart, ...rest) => {
+      if (linker) linker.anno_start(type, istart, ...rest)
+      if (lineOf && (type === 'note' || type === 'rest')) {
+        lineOf[istart - preamble.length] = svgIndex + 1
       }
-
-      // Every link is known once the tune is engraved: give each target
-      // line's <svg> its id (img_out calls and the variant's svgs correspond).
-      if (linker) {
-        const svgs = variant.querySelectorAll(':scope > svg')
-        linker.targets.forEach((n) => {
-          const el = svgs[n - 1]
-          if (el) el.setAttribute('id', lineId(n))
-        })
-      }
-    })
-
-    if (play && play.data && play.data.n.length) {
-      const { v, n, timeline } = play.data
-      const data = document.createElement('div')
-      data.setAttribute('class', 'abc-play')
-      data.setAttribute('data-play', JSON.stringify({ v, n }))
-      if (parts) data.setAttribute('data-parts', JSON.stringify(parts))
-      container.insertBefore(data, container.firstChild)
-      // Each engraved line of music in its own div.abc-line, carrying the
-      // times playing reaches it, for the player's per-line controls. The
-      // score is then a group of lines rather than one image, so those
-      // controls stay reachable by screen readers; each line is an image.
-      container.setAttribute('role', 'group')
-      container.querySelectorAll('.abc2svg-variant').forEach((variant, i) => {
-        const lineOf = play.lineOf[i] || {}
-        const lines = new Set(Object.values(lineOf))
-        const starts = lineStarts(timeline, lineOf)
-        let count = 0
-        variant.querySelectorAll(':scope > svg').forEach((svg, j) => {
-          svg.setAttribute('role', 'img')
-          if (!lines.has(j + 1)) {
-            svg.setAttribute('aria-hidden', 'true')
-            return
-          }
-          count += 1
-          svg.setAttribute('aria-label', `Line ${count}`)
-          const line = document.createElement('div')
-          line.setAttribute('class', 'abc-line')
-          line.setAttribute('data-starts', (starts[j + 1] || []).join(' '))
-          svg.replaceWith(line)
-          line.appendChild(svg)
-        })
-      })
     }
+  }
+  const tune = engrave(idref, preamble + abcContent + '\n\n', user, (a) => {
+    abc = a
+  })
+  // One insertion for the whole variant: appending line by line re-parses
+  // everything already there each time.
+  variant.innerHTML = lines.join('')
 
-    c.replaceWith(container)
+  // Every link is known once the tune is engraved: give each target line's
+  // <svg> its id (img_out calls and the variant's svgs correspond).
+  if (linker) {
+    const svgs = variant.querySelectorAll(':scope > svg')
+    linker.targets.forEach((n) => {
+      const el = svgs[n - 1]
+      if (el) el.setAttribute('id', lineId(n))
+    })
+  }
+  return { tune, offset: preamble.length }
+}
+
+/**
+ * Put a playing score's data in front of its variants and wrap each engraved
+ * line of music in its own div.abc-line, carrying the times playing reaches
+ * it, for the player's per-line controls. The score is then a group of lines
+ * rather than one image, so those controls stay reachable by screen readers;
+ * each line is an image.
+ */
+function addPlaying(document, container, play, parts) {
+  const { v, n, timeline } = play.data
+  const data = document.createElement('div')
+  data.setAttribute('class', 'abc-play')
+  data.setAttribute('data-play', JSON.stringify({ v, n }))
+  if (parts) data.setAttribute('data-parts', JSON.stringify(parts))
+  container.insertBefore(data, container.firstChild)
+  container.setAttribute('role', 'group')
+  container.querySelectorAll('.abc2svg-variant').forEach((variant, i) => {
+    const lineOf = play.lineOf[i] || {}
+    const lines = new Set(Object.values(lineOf))
+    const starts = lineStarts(timeline, lineOf)
+    let count = 0
+    variant.querySelectorAll(':scope > svg').forEach((svg, j) => {
+      svg.setAttribute('role', 'img')
+      if (!lines.has(j + 1)) {
+        svg.setAttribute('aria-hidden', 'true')
+        return
+      }
+      count += 1
+      svg.setAttribute('aria-label', `Line ${count}`)
+      const line = document.createElement('div')
+      line.setAttribute('class', 'abc-line')
+      line.setAttribute('data-starts', (starts[j + 1] || []).join(' '))
+      svg.replaceWith(line)
+      line.appendChild(svg)
+    })
+  })
+}
+
+/** Engrave one ```abc2svg block as its score container. */
+function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
+  const where = `score ${blockIndex} in ${idref || 'this chapter'}`
+  const container = document.createElement('div')
+  container.setAttribute('class', 'abc2svg-container')
+  // One announced object per score: role="img" makes every descendant
+  // presentational, so screen readers hear this label once instead of the
+  // per-syllable SVG text of every scale variant (all variants are in the
+  // DOM; CSS hides all but one, and no-CSS readers show them all).
+  container.setAttribute('role', 'img')
+  container.setAttribute('aria-label', `Musical score, part ${blockIndex} of ${count}`)
+
+  const { abcContent, scaleConfigs, repeatLinks, wantPlay, parts } = readBlock(
+    code.querySelector('code').textContent,
+    where,
+  )
+
+  // Stamp the facts the stylesheet needs as classes, so abc2svg.css needs no
+  // :has() (newer than container queries — no good as a fallback dependency):
+  // which conventional variants exist, which is the narrow-column fallback
+  // and which suits the widest column.
+  const names = scaleConfigs.map((cfg) => cfg.name)
+  if (!names.includes('wide')) container.classList.add('no-wide')
+  if (!names.includes('full')) container.classList.add('no-full')
+
+  let play = wantsPlayer(wantPlay, ctx, where) ? { lineOf: [] } : null
+
+  scaleConfigs.forEach((config, i) => {
+    const variant = document.createElement('div')
+    const roles = [
+      i === 0 ? 'is-default' : '',
+      i === scaleConfigs.length - 1 ? 'is-widest' : '',
+    ]
+    variant.setAttribute('class', ['abc2svg-variant', config.name, ...roles].filter(Boolean).join(' '))
+    container.appendChild(variant)
+
+    const lineOf = play ? {} : null
+    if (play) play.lineOf[i] = lineOf
+    const { tune, offset } = engraveVariant(variant, {
+      abcContent,
+      scale: config.scale,
+      blockIndex,
+      i,
+      idref,
+      repeatLinks,
+      lineOf,
+    })
+    // The notes are the same at every scale: worked out once.
+    if (play && !play.data && tune) {
+      try {
+        play.data = playData(tune, offset)
+      } catch (err) {
+        console.warn(`abc2svg: ${where} could not be prepared for playing: ${err}`)
+        play = null
+      }
+    }
+  })
+
+  if (play && play.data && play.data.n.length) addPlaying(document, container, play, parts)
+  code.replaceWith(container)
+}
+
+function transformDOM(document, idref, ctx) {
+  // abc2svg names each SVG's font classes from its global font table, which
+  // grows with every render (f150…, then f300… for the same score). Start each
+  // chapter afresh, so the same source engraves the same markup every time:
+  // the preview patches only what changed between renders.
+  resetFonts()
+  const codes = document.querySelectorAll('pre.abc2svg, pre:has(code.language-abc2svg)')
+  codes.forEach((code, k) => {
+    transformBlock(document, code, { blockIndex: k + 1, count: codes.length, idref, ctx })
   })
   return document
 }

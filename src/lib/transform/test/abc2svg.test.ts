@@ -312,3 +312,87 @@ w: lo su`;
     warn.mockRestore();
   });
 });
+
+describe('abc2svg internals', () => {
+  // The transform's list of what it relies on inside abc2svg (the comment
+  // above resetFonts in transformABC.js). When an abc2svg upgrade fails here,
+  // that list says what to look at.
+  type Sym = Record<string, unknown> & { ts_next?: Sym };
+  const inner = new Function(
+    `${readFileSync(`${DIR}/transformABC.js`, 'utf8')}\nreturn { engrave, canPlay, playedNotes };`
+  )() as {
+    engrave: (
+      name: string,
+      text: string,
+      user: object,
+      started?: (abc: unknown) => void
+    ) => unknown;
+    canPlay: () => boolean;
+    playedNotes: (tune: unknown) => { t: number; midi: number }[];
+  };
+  const abc2svg = globals.abc2svg as {
+    Abc: { prototype: Record<string, unknown> };
+    C: Record<string, number>;
+    font_tb: unknown;
+  };
+
+  it('still offers what the transform uses', () => {
+    for (const name of ['sx', 'sy', 'sh', 'out_svg']) {
+      expect(typeof abc2svg.Abc.prototype[name], `Abc.prototype.${name}`).toBe('function');
+    }
+    expect(typeof abc2svg.C.NOTE, 'abc2svg.C.NOTE').toBe('number');
+    expect(typeof abc2svg.C.REST, 'abc2svg.C.REST').toBe('number');
+    expect(Array.isArray(abc2svg.font_tb), 'abc2svg.font_tb').toBe(true);
+    expect(inner.canPlay(), 'ToAudio and abc2svg.play_next').toBe(true);
+
+    const annos: unknown[][] = [];
+    const errors: unknown[][] = [];
+    let svgs = 0;
+    let started: unknown = null;
+    const tune = inner.engrave(
+      'probe',
+      'X:1\nM:4/4\nL:1/4\nQ:1/4=60\nK:C\n!nosuchdeco!C D |: E F :|\nw: la la la la\n\n',
+      {
+        img_out: () => (svgs += 1),
+        errmsg: (...args: unknown[]) => errors.push(args),
+        anno_start: (...args: unknown[]) => annos.push(args),
+      },
+      abc => (started = abc)
+    ) as [Sym, { id: unknown }[], unknown, unknown];
+
+    expect(started, 'the Abc instance before engraving').toBeTruthy();
+    expect(svgs, 'img_out once per line').toBeGreaterThan(0);
+    expect(typeof errors[0]?.[0], 'errmsg(message, …)').toBe('string');
+
+    const note = annos.find(a => a[0] === 'note');
+    expect(note, 'anno_start for notes').toBeTruthy();
+    expect(typeof note![1], 'anno_start istart').toBe('number');
+    expect(
+      note!.slice(3, 7).every(n => typeof n === 'number'),
+      'anno_start x, y, w, h'
+    ).toBe(true);
+    const bars = annos.filter(a => a[0] === 'bar').map(a => (a[7] as Sym).bar_type);
+    expect(
+      bars.some(t => String(t).endsWith(':')) && bars.some(t => String(t).startsWith(':')),
+      'anno_start symbol bar_type, repeats marked by a colon at either end'
+    ).toBe(true);
+
+    expect(Array.isArray(tune), 'abc.tunes holds [first, voices, , format]').toBe(true);
+    expect(typeof tune[1][0].id, 'voice table entry id').toBe('string');
+    const syms: Sym[] = [];
+    for (let s: Sym | undefined = tune[0]; s; s = s.ts_next) syms.push(s);
+    const first = syms.find(s => s.type === abc2svg.C.NOTE)!;
+    for (const key of ['istart', 'time', 'v']) {
+      expect(typeof first[key], `symbol ${key}`).toBe('number');
+    }
+    expect(Array.isArray(first.a_ly), 'symbol a_ly').toBe(true);
+
+    const notes = inner.playedNotes(tune);
+    expect(typeof first.ptim, 'symbol ptim after ToAudio').toBe('number');
+    expect(notes[0], 'the first note plays at 0 s (play_next 0.3 s offset)').toMatchObject({
+      t: 0,
+      midi: 60,
+    });
+    expect(notes.length, 'repeats unrolled').toBe(6);
+  });
+});
