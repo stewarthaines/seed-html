@@ -143,6 +143,22 @@ function namespaceSvgIds(svg, prefix) {
 }
 
 /**
+ * Confine the rules in an engraved line's <style> to scores. abc2svg writes
+ * them for a page of music alone, so some are bare (.box, .stroke, tspan) and
+ * would otherwise style the whole chapter. They stay in the SVG, for reading
+ * systems that leave out the book's stylesheet.
+ */
+function scopeSvgStyle(style) {
+  style.textContent = style.textContent.replace(/(^|\})([^{}@]+)\{/g, (m, close, selectors) => {
+    const scoped = selectors
+      .split(',')
+      .map((sel) => (sel.trim() ? `.abc2svg-container ${sel.trim()}` : sel))
+      .join(',')
+    return `${close}${selectors.match(/^\s*/)[0]}${scoped}{`
+  })
+}
+
+/**
  * Repeat links for one variant's render. Returns the abc2svg anno_start
  * callback, which sees every barline before its line's img_out and writes the
  * link into the line being drawn (abc.out_svg, with abc.sx/sy/sh converting the
@@ -524,14 +540,19 @@ function wantsPlayer(wantPlay, ctx, where) {
   return true
 }
 
-/** Everything engraved before a block's ABC: the layout every variant shares. */
-function preambleFor(scale) {
+/**
+ * Everything engraved before a block's ABC: the layout every variant shares.
+ * %%fullsvg makes each line a self-contained SVG, and its value is a suffix
+ * abc2svg adds to its font classes and ids: one per block, so each block's
+ * fonts can be numbered afresh without clashing with another block's.
+ */
+function preambleFor(scale, blockIndex) {
   return `%%leftmargin 0
 %%rightmargin 0
 %%topspace 0
 %%musicspace 0
 %%staffwidth 790
-%%fullsvg false
+%%fullsvg _${blockIndex}
 %%scale ${scale}
 %%vocalfont serif 16
 %%measurenb 4
@@ -557,7 +578,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
   const linker = repeatLinks
     ? repeatLinker(() => abc, () => svgIndex + 1, lineId)
     : null
-  const preamble = preambleFor(scale)
+  const preamble = preambleFor(scale, blockIndex)
   const lines = []
   const messages = []
   const user = {
@@ -592,6 +613,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
   variant.innerHTML = lines.join('')
   variant.querySelectorAll(':scope > svg').forEach((svg, n) => {
     namespaceSvgIds(svg, `abc${blockIndex}v${i}s${n + 1}-`)
+    svg.querySelectorAll('style').forEach(scopeSvgStyle)
   })
 
   // Every link is known once the tune is engraved: give each target line's
@@ -643,6 +665,13 @@ function addPlaying(document, container, play, parts) {
   })
 }
 
+/** A tune's title: its first T: line before K:, or ''. */
+function abcTitle(abc) {
+  const header = abc.split(/^K:/m)[0]
+  const m = header.match(/^T:[ \t]*(.*?)[ \t]*$/m)
+  return m ? m[1] : ''
+}
+
 /**
  * Report abc2svg's messages for a block as preview warnings, each placed by
  * its line in the block. A message every variant gave is reported once; one
@@ -691,7 +720,6 @@ function engraveBlock(document, code, { blockIndex, count, idref, ctx }) {
   // per-syllable SVG text of every scale variant (all variants are in the
   // DOM; CSS hides all but one, and no-CSS readers show them all).
   container.setAttribute('role', 'img')
-  container.setAttribute('aria-label', `Musical score, part ${blockIndex} of ${count}`)
 
   const { abcContent, bodyLine, scaleConfigs, repeatLinks, wantPlay, parts } = readBlock(
     code.querySelector('code').textContent,
@@ -708,6 +736,12 @@ function engraveBlock(document, code, { blockIndex, count, idref, ctx }) {
 
   let play = wantsPlayer(wantPlay, ctx, where) ? { lineOf: [] } : null
   const reports = []
+  // abc2svg names each SVG's font classes from its global font table, which
+  // grows with every render (f150…, then f300… for the same score). Each
+  // block starts it afresh, with its own class suffix (see preambleFor), so
+  // the same block engraves the same markup whatever comes before it: the
+  // preview patches only the score that changed.
+  resetFonts()
 
   scaleConfigs.forEach((config, i) => {
     const variant = document.createElement('div')
@@ -748,16 +782,18 @@ function engraveBlock(document, code, { blockIndex, count, idref, ctx }) {
   })
 
   reportMessages(where, reports, abcContent, bodyLine)
+  // Named by its title (the first T: line of the tune's header); an untitled
+  // score by where it comes in the chapter.
+  const title = abcTitle(abcContent)
+  container.setAttribute(
+    'aria-label',
+    title ? `Musical score: ${title}` : count > 1 ? `Musical score ${blockIndex} of ${count}` : 'Musical score',
+  )
   if (play && play.data && play.data.n.length) addPlaying(document, container, play, parts)
   code.replaceWith(container)
 }
 
 function transformDOM(document, idref, ctx) {
-  // abc2svg names each SVG's font classes from its global font table, which
-  // grows with every render (f150…, then f300… for the same score). Start each
-  // chapter afresh, so the same source engraves the same markup every time:
-  // the preview patches only what changed between renders.
-  resetFonts()
   const codes = document.querySelectorAll('pre.abc2svg, pre:has(code.language-abc2svg)')
   codes.forEach((code, k) => {
     transformBlock(document, code, { blockIndex: k + 1, count: codes.length, idref, ctx })

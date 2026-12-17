@@ -122,6 +122,39 @@ describe('abc2svg transform', () => {
     }
   });
 
+  it("leaves the next score's markup alone when one score changes", () => {
+    const second = block('', 'T:Second\nM:4/4\nL:1/4\nK:G\nGABc | d4 |]');
+    const before = render(TUNE + second).querySelectorAll('.abc2svg-container')[1].outerHTML;
+    const edited = TUNE.replace('w: la la', 'T:New title\nw: la la');
+    const after = render(edited + second).querySelectorAll('.abc2svg-container')[1].outerHTML;
+    expect(after).toBe(before);
+  });
+
+  it("keeps abc2svg's style rules to scores", () => {
+    const doc = render(TUNE);
+    const styles = [...doc.querySelectorAll('svg style')].map(st => st.textContent ?? '');
+    expect(styles.length).toBeGreaterThan(0);
+    for (const css of styles) {
+      for (const [, selectors] of css.matchAll(/(?:^|\})\s*([^{}]+)\{/g)) {
+        for (const sel of selectors.split(',')) expect(sel.trim()).toMatch(/^\.abc2svg-container /);
+      }
+    }
+  });
+
+  it('names each score by its title, or by its place when it has none', () => {
+    const untitled = block('', 'M:4/4\nL:1/4\nK:C\nCDEF |]');
+    const labels = (doc: Document) =>
+      [...doc.querySelectorAll('.abc2svg-container')].map(c => c.getAttribute('aria-label'));
+    expect(labels(render(TUNE + untitled))).toEqual([
+      'Musical score: Test',
+      'Musical score 2 of 2',
+    ]);
+    expect(labels(render(untitled))).toEqual(['Musical score']);
+    expect(
+      labels(render(block('play: true', 'T:Played\nM:4/4\nL:1/4\nK:C\nCDEF |]'), WITH_PLAYER))
+    ).toEqual(['Musical score: Played']);
+  });
+
   it('links each end repeat to the line where the repeat starts', () => {
     const doc = render(TUNE);
     const links = [...doc.querySelectorAll('a.abc-repeat-link')];

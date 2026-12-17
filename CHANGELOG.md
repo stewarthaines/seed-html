@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mistyped @media rule in a book's stylesheet no longer stops the PDF from being made.
 - In READ.html on its own, outside SEED.html, the Score player's play buttons now show their icons.
 - Score warnings in the preview say which score and line they come from, and a score that can't be engraved no longer stops the rest of the chapter. Books get this once the abc2svg extension is removed and added again.
+- Screen readers announce a score by its title, and a score's styles no longer change the look of the rest of the chapter. Books get this once the abc2svg extension is removed and added again.
 
 ## [0.34.0] - 2026-12-15
 
