@@ -316,9 +316,34 @@ function lineStarts(timeline, lineOf) {
 // line holds about 592 / scale units (118 at 5). Much narrower than that is
 // less than a clef, time signature and one note, and abc2svg's line breaking
 // then never ends when the line carries lyrics (set_lines calls ly_split in an
-// endless loop; abc2svg 1.22.22). A %%scale line in the ABC itself is not
-// checked here. Narrow-column scores use about 2.
+// endless loop; abc2svg 1.22.22, and still in 1.23.7). The same limit applies
+// to a scale set in the ABC itself (see capAbcScales). Narrow-column scores
+// use about 2.
 const MAX_SCALE = 5
+
+/**
+ * Turn off any scale set in the ABC itself above MAX_SCALE: a `%%scale` line,
+ * or `I:scale` as a line or inline `[I:scale …]` field. The directive becomes a
+ * comment of the same length (`% scale …`, or `[r:scale …]`, a remark), so the
+ * offsets of everything after it, which playing data keys on, do not move.
+ */
+function capAbcScales(abc, warn) {
+  const tooBig = (value) => {
+    const n = parseFloat(value)
+    return !isNaN(n) && n > MAX_SCALE
+  }
+  return abc
+    .replace(/^(%%|I:)(\s*scale\s+)(\S+)/gm, (m, lead, mid, value) => {
+      if (!tooBig(value)) return m
+      warn(value)
+      return '% ' + mid + value
+    })
+    .replace(/\[I:(\s*scale\s+)([^\]\s]+)/g, (m, mid, value) => {
+      if (!tooBig(value)) return m
+      warn(value)
+      return `[r:${mid}${value}`
+    })
+}
 
 function transformDOM(document, idref, ctx) {
   // abc2svg keeps its font table in globals that grow with every render, and
@@ -392,6 +417,11 @@ function transformDOM(document, idref, ctx) {
     if (!scaleConfigs || scaleConfigs.length === 0) {
       scaleConfigs = [{ name: 'default', scale: 1.0 }]
     }
+    abcContent = capAbcScales(abcContent, (value) => {
+      console.warn(
+        `abc2svg: score ${blockIndex} in ${idref || 'this chapter'} sets scale ${value} in its ABC; scales above ${MAX_SCALE} are ignored`,
+      )
+    })
 
     // Stamp the facts the stylesheet needs as classes, so abc2svg.css needs no
     // :has() (newer than container queries — no good as a fallback dependency):

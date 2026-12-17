@@ -21,6 +21,7 @@ K:C
 ````
 
 - The YAML frontmatter is optional. Each named scale pre-renders the whole tune as one variant; CSS displays exactly one. Only the names `narrow`, `wide`, `full` ever display — other names render invisibly. A **larger** scale means **bigger** engraving, i.e. the variant for the **narrowest** column.
+- **Scales above 5 are ignored**, in the frontmatter or set in the ABC (`%%scale`, `I:scale`, `[I:scale …]`), with a preview warning: much above that a line is narrower than one note, and abc2svg's line breaking never finishes when the note has lyrics.
 - **Do not write `X:1`.** The transform prepends a directive preamble that already ends with `X:1`; a second `X:` line produces `X: inside tune - ignored`, once per variant. Start the tune at `T:`.
 - Any `%%directive` you write in the block comes AFTER the preamble and overrides it — e.g. `%%vocalfont serif 13` to fight lyric crowding.
 
