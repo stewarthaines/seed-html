@@ -1,0 +1,18 @@
+# Voices named S and So
+
+Two real voices whose names differ only by a final o.
+
+```abc2svg
+---
+play: true
+parts: { S: Soprano, So: Solo }
+---
+T:S and So
+M:3/4
+L:1/4
+K:D
+V:S
+DEF | A3 |]
+V:So
+FGA | d3 |]
+```

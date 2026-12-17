@@ -1,0 +1,19 @@
+# Overlays
+
+Notes written with `&` belong to their own part, once and twice in a bar.
+
+```abc2svg
+---
+scales: { narrow: 1.9, wide: 1.15, full: 0.8 }
+play: true
+---
+T:Overlays
+M:4/4
+L:1/4
+Q:1/4=100
+K:G
+V:S
+GABc & EFGA | d4 & B4 & G4 |]
+V:B clef=bass
+G,4 | D,4 |]
+```

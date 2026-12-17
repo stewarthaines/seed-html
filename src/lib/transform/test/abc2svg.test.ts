@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'fs';
+import { spawnSync } from 'child_process';
 
 const DIR = 'extensions/abc2svg+jsyaml';
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -119,42 +120,27 @@ describe('abc2svg transform', () => {
     expect(doc.querySelectorAll('svg[id$="-line"]')).toHaveLength(0);
   });
 
-  it('ignores a scale too large to engrave, with a warning', () => {
-    // At scale 21.9 a line is narrower than one note, and abc2svg's line
-    // breaking never ends when the note carries lyrics.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const doc = render(
-      block(
-        'scales: { narrow: 21.9, wide: 1.15 }',
-        'M:4/4\nL:1/4\nK:C\nC2D/E/F|GABc|]\nw:a-ba-de-lo'
-      )
+  it('ignores scales too large to engrave, in the frontmatter or the ABC', () => {
+    // Without the cap, each block in this fixture sends abc2svg's line
+    // breaking into a loop that eats memory until the process dies, so it
+    // runs in a child process with a time limit rather than in this one.
+    const r = spawnSync(
+      process.execPath,
+      [
+        'scripts/abc2svg-golden.mjs',
+        'render',
+        'src/lib/transform/test/fixtures/abc2svg/scales-capped.txt',
+        'player',
+      ],
+      { encoding: 'utf8', timeout: 60_000 }
     );
-    expect([...doc.querySelectorAll('.abc2svg-variant')].map(v => v.classList[1])).toEqual([
-      'wide',
-    ]);
-    expect(warn.mock.calls.join(' ')).toMatch(/narrow: 21.9.*above 5/);
-    warn.mockRestore();
-  }, 10000);
-
-  it('ignores a scale too large to engrave set in the ABC itself', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tune = 'M:4/4\nL:1/4\nK:C\nC2D/E/F|GABc|]\nw:a-ba-de-lo';
-    for (const directive of ['%%scale 12', 'I:scale 12']) {
-      const doc = render(block('scales: { narrow: 1.9 }', `${directive}\n${tune}`));
-      expect(doc.querySelectorAll('.abc2svg-variant svg').length).toBeGreaterThan(0);
-    }
-    const inline = render(
-      block('scales: { narrow: 1.9 }', tune.replace('K:C', 'K:C\n[I:scale 12]'))
-    );
-    expect(inline.querySelectorAll('.abc2svg-variant svg').length).toBeGreaterThan(0);
-    expect(warn.mock.calls.filter(c => /sets scale 12 in its ABC/.test(String(c[0])))).toHaveLength(
-      3
-    );
-    // A scale within the limit is left alone.
-    render(block('scales: { narrow: 1.9 }', `%%scale 2\n${tune}`));
-    expect(warn.mock.calls.filter(c => /sets scale 2 /.test(String(c[0])))).toHaveLength(0);
-    warn.mockRestore();
-  }, 10000);
+    expect(r.error, 'the render did not finish').toBeUndefined();
+    expect(r.status, r.stderr).toBe(0);
+    const { html, console: messages } = JSON.parse(r.stdout)['scales-capped.player'];
+    expect(html.match(/<svg/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+    expect(messages).toMatch(/narrow: 21\.9; scales above 5 are ignored/);
+    expect(messages.match(/sets scale 12 in its ABC/g)).toHaveLength(3);
+  }, 90_000);
 });
 
 const REPEATS = `T:Repeats

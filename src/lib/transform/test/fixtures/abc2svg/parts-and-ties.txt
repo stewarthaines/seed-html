@@ -1,0 +1,18 @@
+# P: parts, ties and a tempo with words
+
+```abc2svg
+---
+scales: { narrow: 1.9, wide: 1.15, full: 0.8 }
+play: true
+---
+T:Parts
+M:6/8
+L:1/8
+Q:"Andante"3/8=60
+P:AABA
+K:Em
+P:A
+E2E G2A | B3- B2 z |
+P:B
+e2d B2A | G3- G2 z |]
+```

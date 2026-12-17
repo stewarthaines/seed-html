@@ -1,0 +1,64 @@
+# Block options
+
+No frontmatter:
+
+```abc2svg
+T:Plain
+M:4/4
+L:1/4
+K:C
+|: CDEF :|: GABc :|
+```
+
+Repeat links off, parts and endings:
+
+```abc2svg
+---
+repeat_links: false
+scales: { narrow: 1.9 }
+---
+T:No links
+M:4/4
+L:1/4
+K:C
+|: CDEF |1 G4 :|2 c4 |]
+```
+
+A scale name the stylesheet does not know:
+
+```abc2svg
+---
+scales: { narrow: 1.9, huge: 0.5 }
+---
+T:Huge
+M:4/4
+L:1/4
+K:C
+CDEF | GABc |]
+```
+
+Loose YAML values:
+
+```abc2svg
+---
+play: yes
+repeat_links: no
+---
+T:Loose
+M:4/4
+L:1/4
+K:C
+|: CDEF :|
+```
+
+Empty frontmatter:
+
+```abc2svg
+---
+---
+T:Empty
+M:4/4
+L:1/4
+K:C
+CDEF |]
+```

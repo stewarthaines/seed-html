@@ -1,0 +1,19 @@
+# Two tunes in one block
+
+```abc2svg
+---
+play: true
+---
+T:First
+M:4/4
+L:1/4
+K:C
+CDEF | G4 |]
+
+X:2
+T:Second
+M:4/4
+L:1/4
+K:G
+GABc | d4 |]
+```

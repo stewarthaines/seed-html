@@ -1,0 +1,17 @@
+# SVG definitions and text that looks like markup
+
+```abc2svg
+---
+scales: { narrow: 1.9, wide: 1.15 }
+---
+%%beginsvg
+<defs><path id="mark" d="M0 0l4 4"/></defs>
+%%endsvg
+%%deco mark 3 mark 0 0 0
+T:Text with id="x" and url(#y) and href="#z"
+M:4/4
+L:1/4
+K:C
+!mark!C D E F | G4 |]
+w: id="x" url(#y)
+```

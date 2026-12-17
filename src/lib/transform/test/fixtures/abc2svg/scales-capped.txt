@@ -1,0 +1,43 @@
+# Scales too large to engrave
+
+Each of these hangs abc2svg without the cap.
+
+```abc2svg
+---
+scales:
+  narrow: 21.9
+  wide: 1.15
+---
+M:4/4
+L:1/4
+Q:"Adagio"1/4=120
+K:C
+C2D/E/F|GABc|]
+w:a-ba-de-lo
+```
+
+```abc2svg
+%%scale 12
+M:4/4
+L:1/4
+K:C
+C2D/E/F|GABc|]
+w:a-ba-de-lo
+```
+
+```abc2svg
+I:scale 12
+M:4/4
+L:1/4
+K:C
+C2D/E/F|GABc|]
+w:a-ba-de-lo
+```
+
+```abc2svg
+M:4/4
+L:1/4
+K:C
+[I:scale 12]C2D/E/F|GABc|]
+w:a-ba-de-lo
+```

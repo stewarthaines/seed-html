@@ -49,3 +49,6 @@ vite.config.d.ts
 .wrangler/
 # Local-only Wrangler env vars (may contain secrets)
 .dev.vars
+
+# Golden outputs and private fixtures (scripts/abc2svg-golden.mjs)
+.golden/
