@@ -1,6 +1,6 @@
 # abc2svg transform: modernisation plan
 
-Started 17 December 2026. Status: plan, revised after a Fable review the same day; not started. Scope: `extensions/abc2svg+jsyaml/transformABC.js` (about 545 lines), with `abc2svg.css`, `SYNTAX.md` and the tests in `src/lib/transform/test/abc2svg.test.ts` and `score-player.test.ts`.
+Started 17 December 2026. Status: plan, revised after a Fable review the same day; phase 2 (hang guard) done. Scope: `extensions/abc2svg+jsyaml/transformABC.js` (about 545 lines), with `abc2svg.css`, `SYNTAX.md` and the tests in `src/lib/transform/test/abc2svg.test.ts` and `score-player.test.ts`.
 
 ## Why
 
@@ -54,11 +54,22 @@ Every phase reaches a book only when the extension is removed and added again in
 ## Phases
 
 1. **Baseline.** Commit the scale cap; build the golden harness and fixtures; add a hang test run in a child process with a time limit; check the current abc2svg release for the hang.
-2. **Hang guard.** Whichever is cheapest and holds for `%%scale` in the body: a newer abc2svg, a bounded loop in the vendored engine, or capping `%%scale` lines too. Engine changes are the author's call, and the hang goes upstream if it persists (the author's message to send).
+2. **Hang guard.** Done 17 December 2026: after the upgrade check, the author chose capping over patching the engine. `capAbcScales` turns a `%%scale`, `I:scale` or inline `[I:scale …]` above 5 into a comment of the same length (so playing-data offsets do not move) and warns; `SYNTAX.md` says so. The hang is still worth reporting upstream (the author's message to send).
 3. **No-output-change cleanup** (findings 8, 10, 13, 14, and 5's move to the DOM). Byte-identical against the golden set, except text that finding 5 used to corrupt.
 4. **Author-facing messages** (findings 11, 12), and `SYNTAX.md` updated for the cap and where errors go. Valid blocks stay byte-identical; invalid ones gain clear warnings.
 5. **Playing-data fixes** (findings 2, 3, 4). Output changes only in `data-play` and `data-starts`, each difference expected and listed.
 6. **Markup changes, if wanted, all at once** so books re-add once: per-block `%%fullsvg` suffixes with per-block font reset (6, 9), titles and roles (15), and the style leak (7) if a way is found.
+
+## Upgrade check (17 December 2026)
+
+The newest abc2svg is v1.23.7 (8 November 2026), 24 releases after the vendored v1.22.22; npm stopped at 1.22.1 and is not the source. Built unminified from the chiselapp tag tarball (the core files joined in `build.ninja`'s order, without running its build script; SourceForge refuses scripted downloads of the prebuilt zip) and tested in a scratch folder, outside the repository:
+
+- The hang is not fixed, only narrowed: with the transform's preamble and a one-bar lyric, v1.22.22 hangs at scales 9 to 21.9 and v1.23.7 at 15 to 21.9; both finish at 3 to 8 and stop early at 40 ("%%staffwidth too big"). The cap at 5 holds for both.
+- All 30 abc2svg and score-player tests pass unchanged.
+- Engraving changes as expected (the duet fits its wide variant on one line fewer; the Bulletin score is 7% smaller).
+- One playing regression: in the Bulletin score, voice II's `d d2 e d2` bar plays its last d2 half a second late in v1.23.7, on top of the next bar. Trunk has a later fix, "bad handling of advanced notes" (16 December 2026), which may or may not be this.
+
+So an upgrade does not remove the need for a hang guard, and v1.23.7 itself is not a safe upgrade for playing scores.
 
 ## Decisions for the author
 
