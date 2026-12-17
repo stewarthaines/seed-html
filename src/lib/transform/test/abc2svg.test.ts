@@ -102,6 +102,26 @@ describe('abc2svg transform', () => {
     }
   });
 
+  it('namespaces ids and their references, but not text that reads like them', () => {
+    const doc = render(
+      block(
+        'scales: { narrow: 1.9, wide: 1.15 }',
+        'T:Says id="x" and url(#y)\nM:4/4\nL:1/4\nK:C\nCDEF | GABc |]\nw: href="#z" la la la la la la la'
+      )
+    );
+    const text = doc.body.textContent ?? '';
+    expect(text).toContain('Says id="x" and url(#y)');
+    expect(text).toContain('href="#z"');
+    const ids = Array.from(doc.querySelectorAll('[id]'), el => el.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^abc1v\d+s\d+-/);
+    for (const el of doc.querySelectorAll('use')) {
+      const ref = (el.getAttribute('xlink:href') ?? el.getAttribute('href') ?? '').slice(1);
+      expect(el.closest('svg')!.querySelector(`[id="${ref}"]`), ref).not.toBeNull();
+    }
+  });
+
   it('links each end repeat to the line where the repeat starts', () => {
     const doc = render(TUNE);
     const links = [...doc.querySelectorAll('a.abc-repeat-link')];

@@ -117,28 +117,34 @@ function canPlay() {
 }
 
 /**
- * Namespace all ids (and their references) in an abc2svg SVG string. With
+ * Namespace all ids (and their references) in one engraved line's <svg>. With
  * %%fullsvg set, every line of the score is its own self-contained SVG (so a
  * score splits cleanly across pages), and each full-width line defines the
  * same internal ids (e.g. the staff-lines def "stdeffalse"). Ids must be
  * unique in the chapter (epubcheck RSC-005), and lookups resolve
  * document-wide — even into display:none variants — so each SVG gets its own
- * prefix: block, variant and line.
+ * prefix: block, variant and line. Done on the DOM, so text that happens to
+ * read like markup (a title or lyric with id="…" in it) is left as written.
+ * Repeat links already point at a line's final id, so they are left alone.
  */
 function namespaceSvgIds(svg, prefix) {
-  return svg
-    .replace(/id="([^"]+)"/g, `id="${prefix}$1"`)
-    .replace(/href="#([^"]+)"/g, `href="#${prefix}$1"`)
-    .replace(/url\(#([^)]+)\)/g, `url(#${prefix}$1)`)
+  const url = (value) => value.replace(/url\(#([^)]+)\)/g, `url(#${prefix}$1)`)
+  for (const el of [svg, ...svg.querySelectorAll('*')]) {
+    if (el.matches('a.abc-repeat-link')) continue
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.name === 'id') attr.value = prefix + attr.value
+      else if (attr.localName === 'href' && attr.value.startsWith('#')) attr.value = `#${prefix}${attr.value.slice(1)}`
+      else if (attr.value.includes('url(#')) attr.value = url(attr.value)
+    }
+    if (el.localName === 'style') el.textContent = url(el.textContent)
+  }
 }
 
 /**
  * Repeat links for one variant's render. Returns the abc2svg anno_start
  * callback, which sees every barline before its line's img_out and writes the
  * link into the line being drawn (abc.out_svg, with abc.sx/sy/sh converting the
- * barline's box to that line's coordinates), and resolve(), which turns the
- * cross-line placeholders into ids once the line has been namespaced (the
- * namespacing would otherwise give the href the CURRENT line's prefix).
+ * barline's box to that line's coordinates), and the set of lines linked to.
  * getAbc is a getter because the callback is created before the Abc instance.
  */
 function repeatLinker(getAbc, getLine, lineId) {
@@ -167,7 +173,7 @@ function repeatLinker(getAbc, getLine, lineId) {
           const cx = abc.sx(x + w / 2)
           const top = ry - 24
           abc.out_svg(
-            `<a class="abc-repeat-link" xlink:href="#@@${target}@@">` +
+            `<a class="abc-repeat-link" xlink:href="#${lineId(target)}">` +
               `<rect fill="#000" fill-opacity="0" x="${(cx - 56).toFixed(1)}" y="${top.toFixed(1)}"` +
               ` width="80" height="${(ry + abc.sh(h) - top).toFixed(1)}"/>` +
               `<text class="abc-repeat-cue" x="${cx.toFixed(1)}" y="${(ry - 5).toFixed(1)}"` +
@@ -177,9 +183,6 @@ function repeatLinker(getAbc, getLine, lineId) {
         }
       }
       if (t.endsWith(':')) openStart = line
-    },
-    resolve(svg) {
-      return svg.replace(/#abc\d+v\d+s\d+-@@(\d+)@@/g, (m, n) => `#${lineId(Number(n))}`)
     },
   }
 }
@@ -514,8 +517,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
   const user = {
     img_out: (svg) => {
       svgIndex += 1
-      const out = namespaceSvgIds(svg, `abc${blockIndex}v${i}s${svgIndex}-`)
-      lines.push(linker ? linker.resolve(out) : out)
+      lines.push(svg)
     },
     errmsg: (err) => {
       console.error(err)
@@ -536,6 +538,9 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
   // One insertion for the whole variant: appending line by line re-parses
   // everything already there each time.
   variant.innerHTML = lines.join('')
+  variant.querySelectorAll(':scope > svg').forEach((svg, n) => {
+    namespaceSvgIds(svg, `abc${blockIndex}v${i}s${n + 1}-`)
+  })
 
   // Every link is known once the tune is engraved: give each target line's
   // <svg> its id (img_out calls and the variant's svgs correspond).
