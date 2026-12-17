@@ -1,6 +1,6 @@
-# Preview hot reload (design draft, for review)
+# Preview hot reload
 
-Started 16 December 2026. Status: draft, revised after a review of the code the same day; nothing built.
+Started 16 December 2026. Status: phases 0–2 built and merged to main 17 December 2026, checked in Chrome, Firefox and Safari; phases 3 and 4 and the refinements under "Parked" are parked.
 
 ## Why
 
@@ -105,8 +105,8 @@ Instrument: `src/lib/preview/patch-plan.ts` (the planner phase 2 will use) and `
 ## Phases
 
 - **0. Measure.** On real chapters (Sugar Power, the song book, a Bricks book), log how many elements change between consecutive renders while typing, and whether unchanged source gives byte-identical output (the Bricks still above).
-- **1. Stylesheet hot swap.** Small, separately useful. Done 16 December 2026 (`src/lib/preview/stylesheet-swap.ts`, `patchStylesheets` in `PreviewSurface.svelte`): checked in Chrome on Sugar Power, where a `page.css` edit kept the body, the scroll position (600 px) and an injected marker, applied the new colour and retired the old sheet. Firefox and Safari not yet checked.
-- **2. Body patching, raw engine.** The node map, the diff, the `enhances` declarations for the five script extensions (audio-clips, bricks, puzzlescript, reader-choices, score-player), the fall-back rules, tests. This alone meets the goal: prose edits patch, and clips, scores and scenes carry on. Built 16 December 2026: `patch-apply.ts` (node map, apply), `patch-rules.ts` (the declarations, collected with the extension preview heads in `chapter-switch.service.ts`), `patchPreview` in `PreviewSurface.svelte`; print-index declares `""` so its preview-head script does not block patching. Checked in Playwright Chrome: on a Bricks page a note under the model was added, edited and removed with the WebGL canvas and an injected marker kept, and an edit to the model rewrote the page; on a long essay in John, Paul, and George, lengthening and inserting a paragraph above the viewport kept the visible paragraph at the same offset (CSS scroll anchoring) with no rewrite. Firefox and Safari not yet checked; the `findScrollAnchor` path for browsers without `overflow-anchor` is unexercised.
+- **1. Stylesheet hot swap.** Small, separately useful. Done 16 December 2026 (`src/lib/preview/stylesheet-swap.ts`, `patchStylesheets` in `PreviewSurface.svelte`): checked in Chrome on Sugar Power, where a `page.css` edit kept the body, the scroll position (600 px) and an injected marker, applied the new colour and retired the old sheet. Firefox and Safari confirmed with phase 2.
+- **2. Body patching, raw engine.** The node map, the diff, the `enhances` declarations for the five script extensions (audio-clips, bricks, puzzlescript, reader-choices, score-player), the fall-back rules, tests. This alone meets the goal: prose edits patch, and clips, scores and scenes carry on. Built 16 December 2026: `patch-apply.ts` (node map, apply), `patch-rules.ts` (the declarations, collected with the extension preview heads in `chapter-switch.service.ts`), `patchPreview` in `PreviewSurface.svelte`; print-index declares `""` so its preview-head script does not block patching. Checked in Playwright Chrome: on a Bricks page a note under the model was added, edited and removed with the WebGL canvas and an injected marker kept, and an edit to the model rewrote the page; on a long essay in John, Paul, and George, lengthening and inserting a paragraph above the viewport kept the visible paragraph at the same offset (CSS scroll anchoring) with no rewrite. Confirmed by the author in Firefox and Safari on 17 December 2026, with audio clips and abc2svg scores behaving as described.
 - **3. Later, if wanted: patching inside enhanced content.** A cancelable `seed:beforepatch` event (`preventDefault()` asks for the full rewrite) and a `seed:patched` event with the removed and inserted roots, for scripts converted to root-scoped set-up and teardown. Each of the five sets itself up once over the whole document and is not safe to run twice (clip-player caches its `audio` in a closure; score-player's `players` never shrink; bricks3d adds window listeners per stage with no teardown), so this is a refactor per script. The event is preferred over a `MutationObserver` in each script: explicit, and it runs only in the editor. The clip player could become patch-safe without it, by delegating its click and key handling to `document` as reader-choices does and looking up the `audio` each time.
 - **4. Later, if wanted.** The foliate engine's scrolled view.
 
@@ -118,6 +118,12 @@ The diff is a pure function of two trees and gets unit tests. The live patching 
 
 - A book's own preview-head script blocks patching on every page of that book, by the rule. Sugar Power and Polyphony Bulletin 39 both carry a page-map hook in `SOURCE/preview/head.xml` (`seed.hooks.paginated = …`), which also throws `seed is not defined` in the built-in preview, where `seed` is installed only by the paged engine. Guarding it with `if (window.seed)` fixes the error but not the patching; the book keeps full rewrites unless the rule learns to accept such a script.
 - An extension's `enhances` is read from the book's installed copy, so a book patches only after its script extensions are removed and added again.
+
+## Parked (17 December 2026)
+
+- Existing books whose own preview head carries a script (Sugar Power and Polyphony Bulletin 39 have the page-map hook) stay on full rewrites: no worse than before, so the rule is not loosened for them.
+- Patching inside enhanced content (phase 3) and the foliate engine (phase 4).
+- Sugar Power's own `transformDom.js` makes figure ids from `Date.now()` and `Math.random()`, so its pages never diff as unchanged; a book fix if ever wanted.
 
 ## Open questions
 
