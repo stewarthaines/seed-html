@@ -71,14 +71,12 @@ The newest abc2svg is v1.23.7 (8 November 2026), 24 releases after the vendored 
 
 So an upgrade does not remove the need for a hang guard, and v1.23.7 itself is not a safe upgrade for playing scores.
 
-## Decisions for the author
+## Decisions (17 December 2026)
 
-One at a time, when their phase comes:
-
-- Phase 2: patch the vendored engine, or only cap `%%scale` in the body?
-- Phase 4: a scale name the CSS does not know: drop it with a warning, or keep engraving it?
-- Phase 4: per-block catching of an abc2svg exception (finding 16), which is fallback behaviour.
-- Phase 6: worth doing at all, given the re-add it costs every book?
+- Phase 2: cap `%%scale` in the ABC as well as the frontmatter; do not patch the vendored engine.
+- Phase 4: a scale name the CSS does not know keeps being engraved (it may be styled by the book's own CSS); at most a note in `SYNTAX.md`, no warning.
+- Phase 4: catch an exception from abc2svg per block, so one broken score does not fail the chapter. Approved as an exception to the no-fallback rule: the block's source stays visible and the preview warns, naming the block.
+- Phase 6: do it. The re-add every book needs is not a reason against.
 
 DECISIONS 2026-08-05 ("no. too much code", on a kern pass in this transform) applies throughout: the validation in phase 4 and the internals tests in phase 3 should stay small.
 
