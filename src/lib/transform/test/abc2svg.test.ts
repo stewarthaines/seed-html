@@ -118,6 +118,23 @@ describe('abc2svg transform', () => {
     expect(doc.querySelectorAll('a.abc-repeat-link')).toHaveLength(0);
     expect(doc.querySelectorAll('svg[id$="-line"]')).toHaveLength(0);
   });
+
+  it('ignores a scale too large to engrave, with a warning', () => {
+    // At scale 21.9 a line is narrower than one note, and abc2svg's line
+    // breaking never ends when the note carries lyrics.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const doc = render(
+      block(
+        'scales: { narrow: 21.9, wide: 1.15 }',
+        'M:4/4\nL:1/4\nK:C\nC2D/E/F|GABc|]\nw:a-ba-de-lo'
+      )
+    );
+    expect([...doc.querySelectorAll('.abc2svg-variant')].map(v => v.classList[1])).toEqual([
+      'wide',
+    ]);
+    expect(warn.mock.calls.join(' ')).toMatch(/narrow: 21.9.*above 5/);
+    warn.mockRestore();
+  }, 10000);
 });
 
 const REPEATS = `T:Repeats

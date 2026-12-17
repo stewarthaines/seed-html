@@ -311,6 +311,15 @@ function lineStarts(timeline, lineOf) {
   return starts
 }
 
+// The largest scale a block's frontmatter may ask for. The staff is
+// %%staffwidth 790 at any scale, and abc2svg engraves at scale / 0.75, so a
+// line holds about 592 / scale units (118 at 5). Much narrower than that is
+// less than a clef, time signature and one note, and abc2svg's line breaking
+// then never ends when the line carries lyrics (set_lines calls ly_split in an
+// endless loop; abc2svg 1.22.22). A %%scale line in the ABC itself is not
+// checked here. Narrow-column scores use about 2.
+const MAX_SCALE = 5
+
 function transformDOM(document, idref, ctx) {
   // abc2svg keeps its font table in globals that grow with every render, and
   // names each SVG's font classes from it (f150…, then f300… for the same
@@ -364,7 +373,11 @@ function transformDOM(document, idref, ctx) {
           scaleConfigs = []
           Object.entries(frontmatterOptions.scales).forEach(([name, scale]) => {
             const numScale = Number(scale)
-            if (!isNaN(numScale) && numScale > 0) {
+            if (!isNaN(numScale) && numScale > MAX_SCALE) {
+              console.warn(
+                `abc2svg: score ${blockIndex} in ${idref || 'this chapter'} asks for scale ${name}: ${scale}; scales above ${MAX_SCALE} are ignored`,
+              )
+            } else if (!isNaN(numScale) && numScale > 0) {
               scaleConfigs.push({ name, scale: numScale })
             }
           })
