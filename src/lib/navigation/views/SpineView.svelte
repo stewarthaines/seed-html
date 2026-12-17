@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack, tick } from 'svelte';
+  import { NO_PATCH_RULES, type PreviewPatchRules } from '$lib/preview/patch-rules';
   import type { PendingEditorSelection } from '../../search/chapter-search-store.svelte.js';
   import { navigationStore } from '../navigation-store';
   import type {
@@ -116,6 +117,8 @@
       /** Preview-head fragments from installed extensions — injected into every
        *  preview regardless of includeHead (they self-guard). Never packaged. */
       extensionPreviewHead?: string;
+      /** What installed extensions' scripts enhance (preview hot reload). */
+      previewPatchRules?: PreviewPatchRules;
       /** The chapter's container path (e.g. OEBPS/Text/ch1.xhtml), for the
        *  preview document's base URL. */
       documentPath?: string;
@@ -180,6 +183,8 @@
   // includeHead toggle (they self-guard) — see process/PREVIEW_HEAD_EXTENSIONS.md.
   // Never packaged. Loaded via the per-switch SwitchContext.
   let extensionPreviewHeadContent = $state('');
+  // What installed extensions' scripts enhance (process/PREVIEW_HOT_RELOAD.md).
+  let previewPatchRules = $state<PreviewPatchRules>(NO_PATCH_RULES);
 
   /** Re-scan the project for generators (after services + workspace are ready).
    *  During a chapter switch the shared SwitchContext supplies the list (one
@@ -468,6 +473,7 @@
     previewHeadPath = context.previewHeadPath;
     previewHeadContent = context.previewHeadContent;
     extensionPreviewHeadContent = context.extensionPreviewHead;
+    previewPatchRules = context.previewPatchRules;
 
     try {
       // Always include text content for current spine item
@@ -1224,6 +1230,7 @@
       workspaceId: previewManagerWorkspaceId ?? workspace.id,
       previewHead: previewHeadContent,
       extensionPreviewHead: extensionPreviewHeadContent,
+      previewPatchRules,
       documentPath: currentChapterPath(),
     });
   }
@@ -1244,6 +1251,7 @@
       workspaceId: previewManagerWorkspaceId ?? workspace.id,
       previewHead: previewHeadContent,
       extensionPreviewHead: extensionPreviewHeadContent,
+      previewPatchRules,
     });
   }
 
@@ -1371,6 +1379,7 @@
         workspaceId,
         previewHead: previewHeadContent,
         extensionPreviewHead: extensionPreviewHeadContent,
+        previewPatchRules,
         documentPath: path,
       });
     } catch (err) {

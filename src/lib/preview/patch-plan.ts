@@ -75,6 +75,14 @@ export interface StylesheetSwap {
 export interface PatchPlan {
   /** The two strings were identical: nothing to do. */
   identical: boolean;
+  /** The new output as parsed (null when identical or unparsable): the next
+   *  plan's baseline, so its nodes stay the keys of the caller's node map. */
+  newDoc: Document | null;
+  /** Elements left as they are, as (previous, new) pairs: whole unchanged
+   *  subtrees (`same`), and containers recursed into (`container`, whose
+   *  children are covered by their own pairs and ops). Lets the caller carry
+   *  its node map over to the new output. */
+  kept: Array<{ kind: 'same' | 'container'; oldNode: Element; newNode: Element }>;
   /** Why the whole document must be rewritten, or null if the plan applies. */
   fallback: FallbackReason | null;
   ops: PatchOp[];
@@ -101,6 +109,7 @@ export interface PatchPlanOptions {
 
 interface Walk {
   ops: PatchOp[];
+  kept: PatchPlan['kept'];
   fallback: FallbackReason | null;
 }
 
@@ -196,6 +205,12 @@ function diffChildren(oldParent: Element, newParent: Element, walk: Walk): void 
     walk.fallback = 'too-large';
     return;
   }
+  for (const [mo, mn] of pairs) {
+    const o = oldKids[mo];
+    const nw = newKids[mn];
+    if (o.nodeType === 1 && nw.nodeType === 1)
+      walk.kept.push({ kind: 'same', oldNode: o as Element, newNode: nw as Element });
+  }
   // Walk the gaps between matched pairs; within a gap, pair old and new
   // children by position, recursing into matching containers.
   let oi = 0;
@@ -213,6 +228,7 @@ function diffChildren(oldParent: Element, newParent: Element, walk: Walk): void 
         return;
       }
       if (canRecurse(o, nw)) {
+        walk.kept.push({ kind: 'container', oldNode: o as Element, newNode: nw as Element });
         diffChildren(o as Element, nw as Element, walk);
         if (walk.fallback) return;
       } else {
@@ -284,31 +300,36 @@ function holdsUnsafe(op: PatchOp): boolean {
 }
 
 /**
- * Plan the patch from the previously written preview string to the next one.
- * Both are full documents as written into the preview iframe; they are parsed
- * as HTML, which is how `document.write` reads them.
+ * Plan the patch from the previously written preview document to the next
+ * one. Both are full documents as written into the preview iframe, parsed as
+ * HTML, which is how `document.write` reads them. Pass the previous output
+ * as the Document parsed last time when its nodes key a node map: the plan's
+ * nodes are then that document's own.
  */
 export function planPatch(
-  oldHtml: string,
+  previous: string | Document,
   newHtml: string,
   options: PatchPlanOptions = {}
 ): PatchPlan {
-  if (oldHtml === newHtml) {
-    return { identical: true, fallback: null, ops: [], stylesheetSwaps: [], stats: emptyStats() };
+  const blank = { ops: [], stylesheetSwaps: [], kept: [] };
+  if (previous === newHtml) {
+    return { identical: true, newDoc: null, fallback: null, ...blank, stats: emptyStats() };
   }
   const parse =
     options.parse ?? ((html: string) => new DOMParser().parseFromString(html, 'text/html'));
-  const oldDoc = parse(oldHtml);
+  const oldDoc = typeof previous === 'string' ? parse(previous) : previous;
   const newDoc = parse(newHtml);
   const fail = (fallback: FallbackReason, bodyChars = 0): PatchPlan => ({
     identical: false,
+    newDoc,
     fallback,
-    ops: [],
-    stylesheetSwaps: [],
+    ...blank,
     stats: emptyStats(bodyChars),
   });
 
-  if (!oldDoc.head || !oldDoc.body || !newDoc.head || !newDoc.body) return fail('parse');
+  if (!oldDoc.head || !oldDoc.body || !newDoc.head || !newDoc.body) {
+    return { ...fail('parse'), newDoc: null };
+  }
   const bodyChars = newDoc.body.outerHTML.length;
   if (
     !sameAttributes(oldDoc.documentElement, newDoc.documentElement) ||
@@ -319,7 +340,7 @@ export function planPatch(
   const stylesheetSwaps = diffHead(oldDoc.head, newDoc.head);
   if (!stylesheetSwaps) return fail('head', bodyChars);
 
-  const walk: Walk = { ops: [], fallback: null };
+  const walk: Walk = { ops: [], kept: [], fallback: null };
   diffChildren(oldDoc.body, newDoc.body, walk);
 
   const stats = emptyStats(bodyChars);
@@ -343,11 +364,14 @@ export function planPatch(
   )
     fallback = 'too-much';
 
+  if (fallback) return { ...fail(fallback, bodyChars), stats };
   return {
     identical: false,
-    fallback,
-    ops: fallback ? [] : walk.ops,
-    stylesheetSwaps: fallback ? [] : stylesheetSwaps,
+    newDoc,
+    fallback: null,
+    ops: walk.ops,
+    stylesheetSwaps,
+    kept: [{ kind: 'container', oldNode: oldDoc.body, newNode: newDoc.body }, ...walk.kept],
     stats,
   };
 }

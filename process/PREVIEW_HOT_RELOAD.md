@@ -53,7 +53,7 @@ These cases rewrite the whole document, as today:
 - a changed subtree that contains enhanced content (above), or a page with a script that declares nothing;
 - a changed subtree that contains `script`: inserted scripts do not reliably run (inserted `style` and `link` elements apply as usual, and every abc2svg SVG carries its own `style`);
 - the node-map shape check failed, a lookup missed, or the patch threw (the patch is wrapped and falls back; `renderedContent` is recorded only after either succeeds);
-- more than a set share of the body changed (a threshold to tune; a pasted chapter or a transform change touches everything);
+- a body too large to diff (the alignment's cell cap); there is no share-changed threshold, since a large patch is still cheaper than a rewrite and Bricks' tiny `about` page misfired on one in phase 0;
 - the paged engine (Print, Proofs): Paged.js lays out the whole document;
 - the foliate engine (device previews) in the first version.
 
@@ -75,7 +75,7 @@ With no full rewrite there is nothing to restore: the browser keeps the scroll o
 
 ## Host features that assume a rewrite
 
-- The `rewrite` content event re-runs the accessibility check and re-instruments the screen-reader preview. A patch sends a `patch` event, handled as `rewrite` at first.
+- The `rewrite` content event re-runs the accessibility check and re-instruments the screen-reader preview. A body patch sends `will-rewrite` before and `rewrite` after, so both run as they do for a write; a stylesheet-only patch sends `section-reflow`.
 - `setupIframeInteractivity` runs once per written document, keyed on `document.body`; a patch keeps the body, so nothing to redo.
 - The render stamp, the write-settle poll and the render check belong to the write path. A patch does not write; the missing-asset check re-runs over inserted nodes only.
 - Nodes the host injects (preview style, appearance theme, accessibility highlights, screen-reader marks) are not in the output and have no map entry, so the patch never touches them; a replaced block loses only marks inside it, which the `patch` event's re-check restores.
@@ -106,7 +106,7 @@ Instrument: `src/lib/preview/patch-plan.ts` (the planner phase 2 will use) and `
 
 - **0. Measure.** On real chapters (Sugar Power, the song book, a Bricks book), log how many elements change between consecutive renders while typing, and whether unchanged source gives byte-identical output (the Bricks still above).
 - **1. Stylesheet hot swap.** Small, separately useful. Done 16 December 2026 (`src/lib/preview/stylesheet-swap.ts`, `patchStylesheets` in `PreviewSurface.svelte`): checked in Chrome on Sugar Power, where a `page.css` edit kept the body, the scroll position (600 px) and an injected marker, applied the new colour and retired the old sheet. Firefox and Safari not yet checked.
-- **2. Body patching, raw engine.** The node map, the diff, the `enhances` declarations for the five script extensions (audio-clips, bricks, puzzlescript, reader-choices, score-player), the fall-back rules, the `patch` content event, tests. This alone meets the goal: prose edits patch, and clips, scores and scenes carry on.
+- **2. Body patching, raw engine.** The node map, the diff, the `enhances` declarations for the five script extensions (audio-clips, bricks, puzzlescript, reader-choices, score-player), the fall-back rules, tests. This alone meets the goal: prose edits patch, and clips, scores and scenes carry on. Built 16 December 2026: `patch-apply.ts` (node map, apply), `patch-rules.ts` (the declarations, collected with the extension preview heads in `chapter-switch.service.ts`), `patchPreview` in `PreviewSurface.svelte`; print-index declares `""` so its preview-head script does not block patching. Checked in Playwright Chrome: on a Bricks page a note under the model was added, edited and removed with the WebGL canvas and an injected marker kept, and an edit to the model rewrote the page; on a long essay in John, Paul, and George, lengthening and inserting a paragraph above the viewport kept the visible paragraph at the same offset (CSS scroll anchoring) with no rewrite. Firefox and Safari not yet checked; the `findScrollAnchor` path for browsers without `overflow-anchor` is unexercised.
 - **3. Later, if wanted: patching inside enhanced content.** A cancelable `seed:beforepatch` event (`preventDefault()` asks for the full rewrite) and a `seed:patched` event with the removed and inserted roots, for scripts converted to root-scoped set-up and teardown. Each of the five sets itself up once over the whole document and is not safe to run twice (clip-player caches its `audio` in a closure; score-player's `players` never shrink; bricks3d adds window listeners per stage with no teardown), so this is a refactor per script. The event is preferred over a `MutationObserver` in each script: explicit, and it runs only in the editor. The clip player could become patch-safe without it, by delegating its click and key handling to `document` as reader-choices does and looking up the `audio` each time.
 - **4. Later, if wanted.** The foliate engine's scrolled view.
 
@@ -114,8 +114,13 @@ Instrument: `src/lib/preview/patch-plan.ts` (the planner phase 2 will use) and `
 
 The diff is a pure function of two trees and gets unit tests. The live patching needs Playwright in Chrome and Firefox, given the Firefox write quirks recorded for this component; Safari by hand. Acceptance: with a clip playing, edit a paragraph below it; the clip keeps playing and the page does not move. Also: insert a paragraph above the viewport; nothing below it is replaced.
 
+## Found while building phase 2
+
+- A book's own preview-head script blocks patching on every page of that book, by the rule. Sugar Power and Polyphony Bulletin 39 both carry a page-map hook in `SOURCE/preview/head.xml` (`seed.hooks.paginated = …`), which also throws `seed is not defined` in the built-in preview, where `seed` is installed only by the paged engine. Guarding it with `if (window.seed)` fixes the error but not the patching; the book keeps full rewrites unless the rule learns to accept such a script.
+- An extension's `enhances` is read from the book's installed copy, so a book patches only after its script extensions are removed and added again.
+
 ## Open questions
 
-- The `enhances` selector per extension: is a selector enough, or does any script enhance content it finds some other way?
+- The `enhances` selector per extension: is a selector enough, or does any script enhance content it finds some other way? (Answered for phase 2: a selector, per the architect.)
 - The block floor: is replacing at block level fine-grained enough while typing in a long paragraph?
 - The threshold for "too much changed".

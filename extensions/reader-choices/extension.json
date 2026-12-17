@@ -3,6 +3,7 @@
   "name": "Reader choices",
   "description": "Lets readers choose servings, measures or a reading level, and shows the matching text.",
   "category": "chapter-content",
+  "enhances": ".rc-scope[data-rc-scope], .rc-choose, [data-rc-when]",
   "licenseName": "MIT",
   "scripts": [],
   "domTransforms": ["transformReaderChoices.js"],

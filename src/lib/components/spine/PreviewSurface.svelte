@@ -13,6 +13,11 @@
 
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import {
+    NO_PATCH_RULES,
+    enhancedSelector,
+    type PreviewPatchRules,
+  } from '$lib/preview/patch-rules';
   import { writable } from 'svelte/store';
   import type { TransformError } from '$lib/types/spine-editor.js';
   import { BOOK_FRAME_PATH, parseBookRoute, serveDocument } from '$lib/book-server/book-server.js';
@@ -40,6 +45,7 @@
   import { measurePreviewWrite } from '$lib/preview/patch-measure';
   import { planPatch } from '$lib/preview/patch-plan';
   import { swapStylesheets } from '$lib/preview/stylesheet-swap';
+  import { applyPatch, mapWrittenDocument, type NodeMap } from '$lib/preview/patch-apply';
   import {
     isFillDevice,
     typeOfDeviceId,
@@ -80,6 +86,7 @@
     previewHead = '',
     baseUrl = null,
     extensionPreviewHead = '',
+    previewPatchRules = NO_PATCH_RULES,
     previewAutoUpdate = DEFAULT_PREVIEW.autoUpdate,
     previewIncludeHead = DEFAULT_PREVIEW.includeHead,
     isFixedLayout = false,
@@ -149,6 +156,9 @@
      *  Injected into EVERY preview regardless of `includeHead` (fragments self-guard);
      *  authoring-time only, never packaged. */
     extensionPreviewHead?: string;
+    /** What installed extensions' scripts enhance: the preview patches changes
+     *  outside that content instead of rewriting the page. */
+    previewPatchRules?: PreviewPatchRules;
     /** Per preview type, whether the preview re-renders live on every edit. */
     previewAutoUpdate?: PreviewSettings['autoUpdate'];
     /** Per preview type, whether to inject `previewHead` into the preview <head>. */
@@ -963,6 +973,7 @@
       iframeDoc.open();
       iframeDoc.write(content);
       iframeDoc.close();
+      recordFullWrite(content, iframeDoc);
       stampWrittenDoc();
       scheduleWriteSettleCheck();
       scheduleRenderCheck();
@@ -1008,41 +1019,85 @@
   /** The built-in preview's write; development builds also measure what a
    *  hot-reload patch would have done (phase 0, src/lib/preview/patch-measure.ts). */
   function writeBuiltIn(html: string): boolean {
-    const wrote = patchStylesheets(html) || updatePreviewContent(html);
-    if (wrote) {
-      const body = previewIframe?.contentDocument?.body;
-      lastWritten = body ? { body, html } : null;
-      if (import.meta.env.DEV) measurePreviewWrite(chapterId, html);
-    }
+    const wrote = patchPreview(html) || updatePreviewContent(html);
+    if (wrote && import.meta.env.DEV) measurePreviewWrite(chapterId, html);
     return wrote;
   }
 
-  /** What the built-in preview last wrote, and the body it wrote it into: a
-   *  patch applies only to that same written document (process/PREVIEW_HOT_RELOAD.md). */
-  let lastWritten: { body: HTMLElement; html: string } | null = null;
+  /**
+   * What the built-in preview last wrote, for patching it (process/PREVIEW_HOT_RELOAD.md):
+   * the body it was written into (a patch applies only to that same document),
+   * the output as parsed, the map from parsed to live elements (null when the
+   * two did not match after the write), and the selector for content the
+   * page's scripts enhance (null when a script is unaccounted for, which
+   * rules out body patches on this page).
+   */
+  let lastWritten: {
+    body: HTMLElement;
+    parsed: Document;
+    map: NodeMap | null;
+    enhances: string | null;
+  } | null = null;
+
+  /** Record a full write: called straight after `document.write`, before any
+   *  deferred script runs, so the parsed output and the live page still match. */
+  function recordFullWrite(html: string, liveDoc: Document): void {
+    lastWritten = null;
+    try {
+      if (!liveDoc.body) return;
+      const parsed = new DOMParser().parseFromString(html, 'text/html');
+      lastWritten = {
+        body: liveDoc.body,
+        parsed,
+        map: mapWrittenDocument(parsed, liveDoc),
+        enhances: enhancedSelector(parsed, previewPatchRules),
+      };
+    } catch (error) {
+      console.warn('Preview patching is off for this document:', error);
+    }
+  }
 
   /**
-   * Phase 1 of preview hot reload: when the new render differs from what this
-   * document holds only in stylesheet hrefs (a CSS edit), swap the sheets in
-   * place and keep the page — scroll, playing media, script state. False when
-   * anything else changed, or the document is not the one last written; the
-   * caller then rewrites as before.
+   * Preview hot reload: when the new render can be reached from the document
+   * on screen by swapping stylesheets and replacing, inserting or removing
+   * elements outside script-enhanced content, do that and keep the page —
+   * scroll position, playing media, script state. False when it cannot, or
+   * the document is not the one last written; the caller then rewrites.
    */
-  function patchStylesheets(html: string): boolean {
+  function patchPreview(html: string): boolean {
     const doc = previewIframe?.contentDocument;
-    if (!lastWritten || !doc?.body || doc.body !== lastWritten.body) return false;
+    const last = lastWritten;
+    if (!last || !doc?.body || doc.body !== last.body) return false;
     try {
-      const plan = planPatch(lastWritten.html, html);
-      if (plan.identical || plan.fallback || plan.ops.length > 0) return false;
-      if (plan.stylesheetSwaps.length === 0) return false;
-      if (!swapStylesheets(doc, plan.stylesheetSwaps)) return false;
+      const plan = planPatch(last.parsed, html, { enhances: last.enhances ?? undefined });
+      if (plan.identical || plan.fallback || !plan.newDoc) return false;
+      const bodyChanges = plan.ops.length > 0;
+      if (bodyChanges && (!last.map || last.enhances === null)) return false;
+      // Stylesheets first: they change nothing unless every old sheet is found.
+      if (plan.stylesheetSwaps.length > 0 && !swapStylesheets(doc, plan.stylesheetSwaps)) {
+        return false;
+      }
+      let map = last.map;
+      if (bodyChanges) {
+        onContentEvent?.('will-rewrite');
+        // Chrome and Firefox keep the visible content in place on their own
+        // (CSS scroll anchoring); elsewhere, put the anchor back by hand.
+        const anchored = CSS.supports('overflow-anchor', 'auto');
+        const scrollTop = doc.documentElement.scrollTop || doc.body.scrollTop || 0;
+        const anchor = !anchored && scrollTop > 0 ? findScrollAnchor(doc) : null;
+        map = applyPatch(plan, last.map!, doc);
+        if (!map) return false;
+        if (anchor) restoreScrollPosition(doc, anchor, scrollTop);
+      }
+      lastWritten = { body: last.body, parsed: plan.newDoc, map, enhances: last.enhances };
+      // Replaced content needs the checks and screen-reader marks again; new
+      // styles alone can change contrast and layout.
+      onContentEvent?.(bodyChanges ? 'rewrite' : 'section-reflow');
+      return true;
     } catch (error) {
-      console.warn('Stylesheet swap failed; rewriting the preview:', error);
+      console.warn('Preview patch failed; rewriting the page:', error);
       return false;
     }
-    // New styles can change contrast and layout: refresh the open checks.
-    onContentEvent?.('section-reflow');
-    return true;
   }
 
   export function renderNow(isRetry = false): void {

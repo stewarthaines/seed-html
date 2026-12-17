@@ -4,6 +4,7 @@
   "description": "Tap-to-play audio clips in the book, with a choice of play and progress indicators for each clip.",
   "licenseName": "MIT",
   "category": "chapter-content",
+  "enhances": "span.clip[data-src], audio",
   "scripts": [],
   "domTransforms": [
     "transformClipProgress.js"

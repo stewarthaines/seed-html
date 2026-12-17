@@ -4,6 +4,7 @@
   "description": "Page numbers for a PDF's contents or index, taken from the print preview and shown only in the PDF.",
   "licenseName": "MIT",
   "category": "typesetting",
+  "enhances": "",
   "scripts": [],
   "domTransforms": ["buildPageIndex.js"],
   "stage": "derive",

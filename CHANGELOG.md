@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - PDFs are set in Noto fonts that come with the app, so a new book makes an accessible PDF without font problems. A book that names its own print fonts keeps them.
 - Books using Prism, Fountain, LaTeX, Bricks or PuzzleScript can make an accessible PDF too, once the extension is removed and added again.
-- Editing a stylesheet updates the preview in place: the page keeps its scroll position, and audio or a 3D model carries on.
+- Editing a chapter or a stylesheet updates the preview in place: the page keeps its scroll position, and audio or a 3D model carries on. Books using audio clips, scores, Bricks, PuzzleScript or reader choices get this once those extensions are removed and added again.
 
 ### Fixed
 
