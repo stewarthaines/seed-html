@@ -393,60 +393,89 @@ function capAbcScales(abc, warn) {
     })
 }
 
+/** The frontmatter keys a block may have. */
+const OPTIONS = ['scales', 'play', 'repeat_links', 'parts']
+
 /**
- * Read a block's optional YAML frontmatter. Returns the ABC body and the
+ * Read a block's optional YAML frontmatter. Returns the ABC body, the line of
+ * the block it starts on (0-based, for placing abc2svg's messages) and the
  * block's options: scales (sorted largest first, or the single default),
- * repeatLinks, wantPlay and parts. Scales above MAX_SCALE are warned about
- * and left out; a frontmatter that will not parse is reported and ignored.
+ * repeatLinks, wantPlay and parts. Anything in the frontmatter that is not
+ * used is a warning saying so; scales above MAX_SCALE are left out.
  */
 function readBlock(text, where) {
+  const warn = (message) => console.warn(`abc2svg: ${where}: ${message}`)
   let abcContent = text
-  const frontmatterMatch = abcContent.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
-
+  let bodyLine = 0
+  let options = {}
   let scaleConfigs = null
   let repeatLinks = true
   let wantPlay = false
   let parts = null
 
+  const frontmatterMatch = text.match(/^---\n(?:([\s\S]*?)\n)?---\n([\s\S]*)$/)
   if (frontmatterMatch) {
-    const [, frontmatterText, content] = frontmatterMatch
+    const [, frontmatterText = '', content] = frontmatterMatch
     abcContent = content.trim()
+    const before = text.length - content.length + (content.length - content.trimStart().length)
+    bodyLine = text.slice(0, before).split('\n').length - 1
 
+    let loaded
     try {
-      const frontmatterOptions = jsyaml.load(frontmatterText)
-      if (frontmatterOptions && frontmatterOptions.repeat_links === false) repeatLinks = false
-      if (frontmatterOptions && frontmatterOptions.play === true) wantPlay = true
-      const p = frontmatterOptions && frontmatterOptions.parts
-      if (p && typeof p === 'object' && !Array.isArray(p)) {
-        parts = {}
-        Object.entries(p).forEach(([id, label]) => {
-          if (typeof label === 'string' || typeof label === 'number') parts[id] = String(label)
-        })
-      }
-
-      if (
-        frontmatterOptions.scales &&
-        typeof frontmatterOptions.scales === 'object' &&
-        !Array.isArray(frontmatterOptions.scales)
-      ) {
-        scaleConfigs = []
-        Object.entries(frontmatterOptions.scales).forEach(([name, scale]) => {
-          const numScale = Number(scale)
-          if (!isNaN(numScale) && numScale > MAX_SCALE) {
-            console.warn(
-              `abc2svg: ${where} asks for scale ${name}: ${scale}; scales above ${MAX_SCALE} are ignored`,
-            )
-          } else if (!isNaN(numScale) && numScale > 0) {
-            scaleConfigs.push({ name, scale: numScale })
-          }
-        })
-        // Largest scale first: it fits the narrowest column, and doubles as
-        // the universal display fallback (see header).
-        scaleConfigs.sort((a, b) => b.scale - a.scale)
-      }
+      loaded = jsyaml.load(frontmatterText)
     } catch (err) {
-      console.error(err)
+      warn(`its frontmatter is not valid YAML, so it is ignored: ${String(err.message || err).split('\n')[0]}`)
     }
+    if (loaded && typeof loaded === 'object' && !Array.isArray(loaded)) options = loaded
+    else if (loaded != null) warn('its frontmatter should be "name: value" lines, so it is ignored')
+  } else if (/^---\n/.test(text)) {
+    warn('its frontmatter has no closing --- line, so the whole block is read as ABC')
+  }
+
+  Object.keys(options)
+    .filter((key) => !OPTIONS.includes(key))
+    .forEach((key) => warn(`"${key}" is not a frontmatter option, so it is ignored`))
+
+  const flag = (key) => {
+    const value = options[key]
+    if (value === undefined || typeof value === 'boolean') return value
+    warn(`${key} should be true or false, not ${JSON.stringify(value)}, so it is ignored`)
+    return undefined
+  }
+  if (flag('repeat_links') === false) repeatLinks = false
+  if (flag('play') === true) wantPlay = true
+
+  const p = options.parts
+  if (p && typeof p === 'object' && !Array.isArray(p)) {
+    parts = {}
+    Object.entries(p).forEach(([id, label]) => {
+      if (typeof label === 'string' || typeof label === 'number') parts[id] = String(label)
+      else warn(`part ${id} should be named with text, so its name is ignored`)
+    })
+  } else if (p !== undefined) {
+    warn('parts should be "voice: name" lines, so they are ignored')
+  }
+
+  const scales = options.scales
+  if (scales && typeof scales === 'object' && !Array.isArray(scales)) {
+    scaleConfigs = []
+    Object.entries(scales).forEach(([name, scale]) => {
+      const numScale = Number(scale)
+      if (!isNaN(numScale) && numScale > MAX_SCALE) {
+        console.warn(
+          `abc2svg: ${where} asks for scale ${name}: ${scale}; scales above ${MAX_SCALE} are ignored`,
+        )
+      } else if ((typeof scale === 'number' || (typeof scale === 'string' && scale.trim() !== '')) && numScale > 0) {
+        scaleConfigs.push({ name, scale: numScale })
+      } else {
+        warn(`scale ${name} should be a number above 0, not ${JSON.stringify(scale)}, so it is ignored`)
+      }
+    })
+    // Largest scale first: it fits the narrowest column, and doubles as
+    // the universal display fallback (see header).
+    scaleConfigs.sort((a, b) => b.scale - a.scale)
+  } else if (scales !== undefined) {
+    warn('scales should be "name: scale" lines, so they are ignored')
   }
   if (!scaleConfigs || scaleConfigs.length === 0) {
     scaleConfigs = [{ name: 'default', scale: 1.0 }]
@@ -456,7 +485,7 @@ function readBlock(text, where) {
       `abc2svg: ${where} sets scale ${value} in its ABC; scales above ${MAX_SCALE} are ignored`,
     )
   })
-  return { abcContent, scaleConfigs, repeatLinks, wantPlay, parts }
+  return { abcContent, bodyLine, scaleConfigs, repeatLinks, wantPlay, parts }
 }
 
 /**
@@ -502,8 +531,9 @@ X:1
  * Engrave one scale variant of a block into its div. Each engraved line is its
  * own namespaced SVG; repeat links are drawn when linking is on, and lineOf
  * (when given) records which line each note and rest is drawn on, by its
- * offset in the ABC body. Returns the tune engraved, with the preamble's length
- * that offsets in it count from.
+ * offset in the ABC body. Returns the tune engraved, the preamble's length
+ * that offsets in it count from, and abc2svg's messages ({ severity, text,
+ * offset in the ABC body or null }).
  */
 function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repeatLinks, lineOf }) {
   let svgIndex = 0
@@ -514,13 +544,19 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
     : null
   const preamble = preambleFor(scale)
   const lines = []
+  const messages = []
   const user = {
     img_out: (svg) => {
       svgIndex += 1
       lines.push(svg)
     },
-    errmsg: (err) => {
-      console.error(err)
+    // abc2svg's messages, placed by their offset in what was engraved.
+    errbld: (severity, text, file, at) => {
+      const offset = at >= 0 ? at - preamble.length : -1
+      messages.push({ severity, text, offset: offset >= 0 ? offset : null })
+    },
+    errmsg: (text) => {
+      messages.push({ severity: 'error', text, offset: null })
     },
   }
   if (linker || lineOf) {
@@ -532,7 +568,8 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
       }
     }
   }
-  const tune = engrave(idref, preamble + abcContent + '\n\n', user, (a) => {
+  // abc2svg places a message only when the text it engraves has a name.
+  const tune = engrave(idref || 'score', preamble + abcContent + '\n\n', user, (a) => {
     abc = a
   })
   // One insertion for the whole variant: appending line by line re-parses
@@ -551,7 +588,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
       if (el) el.setAttribute('id', lineId(n))
     })
   }
-  return { tune, offset: preamble.length }
+  return { tune, offset: preamble.length, messages }
 }
 
 /**
@@ -591,8 +628,46 @@ function addPlaying(document, container, play, parts) {
   })
 }
 
-/** Engrave one ```abc2svg block as its score container. */
-function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
+/**
+ * Report abc2svg's messages for a block as preview warnings, each placed by
+ * its line in the block. A message every variant gave is reported once; one
+ * that only some scales gave (a line too narrow, say) names those scales.
+ */
+function reportMessages(where, variants, abcContent, bodyLine) {
+  const seen = new Map()
+  variants.forEach(({ name, messages }) => {
+    messages.forEach(({ severity, text, offset }) => {
+      const line = offset === null ? null : bodyLine + abcContent.slice(0, offset).split('\n').length
+      const key = `${severity}\n${line}\n${text}`
+      if (!seen.has(key)) seen.set(key, { severity, text, line, names: new Set() })
+      seen.get(key).names.add(name)
+    })
+  })
+  seen.forEach(({ severity, text, line, names }) => {
+    const at = line === null ? '' : `, line ${line}`
+    const which = names.size < variants.length ? ` (scale ${[...names].join(', ')})` : ''
+    const report = severity === 'warn' ? console.warn : console.error
+    report(`abc2svg: ${where}${at}${which}: ${text}`)
+  })
+}
+
+/**
+ * Engrave one ```abc2svg block as its score container. If abc2svg fails on
+ * it, the block's source stays as it is, with a preview warning, and the rest
+ * of the chapter is engraved as usual.
+ */
+function transformBlock(document, code, options) {
+  try {
+    engraveBlock(document, code, options)
+  } catch (err) {
+    console.error(
+      `abc2svg: score ${options.blockIndex} in ${options.idref || 'this chapter'} could not be engraved, so its ABC is shown as written: ${(err && err.message) || err}`,
+    )
+  }
+}
+
+/** Engrave one ```abc2svg block, replacing it with its score container. */
+function engraveBlock(document, code, { blockIndex, count, idref, ctx }) {
   const where = `score ${blockIndex} in ${idref || 'this chapter'}`
   const container = document.createElement('div')
   container.setAttribute('class', 'abc2svg-container')
@@ -603,7 +678,7 @@ function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
   container.setAttribute('role', 'img')
   container.setAttribute('aria-label', `Musical score, part ${blockIndex} of ${count}`)
 
-  const { abcContent, scaleConfigs, repeatLinks, wantPlay, parts } = readBlock(
+  const { abcContent, bodyLine, scaleConfigs, repeatLinks, wantPlay, parts } = readBlock(
     code.querySelector('code').textContent,
     where,
   )
@@ -617,6 +692,7 @@ function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
   if (!names.includes('full')) container.classList.add('no-full')
 
   let play = wantsPlayer(wantPlay, ctx, where) ? { lineOf: [] } : null
+  const reports = []
 
   scaleConfigs.forEach((config, i) => {
     const variant = document.createElement('div')
@@ -629,7 +705,7 @@ function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
 
     const lineOf = play ? {} : null
     if (play) play.lineOf[i] = lineOf
-    const { tune, offset } = engraveVariant(variant, {
+    const { tune, offset, messages } = engraveVariant(variant, {
       abcContent,
       scale: config.scale,
       blockIndex,
@@ -638,6 +714,7 @@ function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
       repeatLinks,
       lineOf,
     })
+    reports.push({ name: config.name, messages })
     // The notes are the same at every scale: worked out once.
     if (play && !play.data && tune) {
       try {
@@ -649,6 +726,7 @@ function transformBlock(document, code, { blockIndex, count, idref, ctx }) {
     }
   })
 
+  reportMessages(where, reports, abcContent, bodyLine)
   if (play && play.data && play.data.n.length) addPlaying(document, container, play, parts)
   code.replaceWith(container)
 }

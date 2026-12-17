@@ -333,6 +333,100 @@ w: lo su`;
   });
 });
 
+describe('abc2svg messages', () => {
+  function messages(source: string, ctx?: unknown): { doc: Document; said: string[] } {
+    const said: string[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(m => said.push(`warn ${m}`));
+    const error = vi.spyOn(console, 'error').mockImplementation(m => said.push(`error ${m}`));
+    try {
+      return { doc: render(source, ctx), said };
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  }
+
+  it("places abc2svg's messages by line in the block, once for all scales", () => {
+    const { said } = messages(
+      block(
+        'scales: { narrow: 1.9, wide: 1.15 }',
+        'M:4/4\nL:1/4\nK:C\nC D3- | C4 |]\nw: a b c d e f g h'
+      )
+    );
+    expect(said).toEqual([
+      'error abc2svg: score 1 in song, line 7: Bad tie',
+      'error abc2svg: score 1 in song, line 8: Too many words in lyric line',
+    ]);
+  });
+
+  it('says what in the frontmatter is ignored', () => {
+    const { said } = messages(
+      block(
+        'play: yes\nrepeat_links: no\ncolour: red\nscales: { narrow: 1.9, wide: 0, full: [1] }',
+        'K:C\nCDEF|]'
+      )
+    );
+    expect(said).toEqual([
+      'warn abc2svg: score 1 in song: "colour" is not a frontmatter option, so it is ignored',
+      'warn abc2svg: score 1 in song: repeat_links should be true or false, not "no", so it is ignored',
+      'warn abc2svg: score 1 in song: play should be true or false, not "yes", so it is ignored',
+      'warn abc2svg: score 1 in song: scale wide should be a number above 0, not 0, so it is ignored',
+      'warn abc2svg: score 1 in song: scale full should be a number above 0, not [1], so it is ignored',
+    ]);
+  });
+
+  it('reports frontmatter that cannot be read', () => {
+    const fence = (body: string) => ['``` abc2svg', body, '```', ''].join('\n');
+    const { doc, said } = messages(
+      [
+        fence('---\n---\nK:C\nCDEF|]'),
+        fence('---\nplay: [unclosed\n---\nK:C\nCDEF|]'),
+        fence('---\n- a list\n---\nK:C\nCDEF|]'),
+        fence('---\nK:C\nCDEF|]'),
+      ].join('\n')
+    );
+    expect(doc.querySelectorAll('.abc2svg-container')).toHaveLength(4);
+    expect(said[0]).toMatch(
+      /^warn abc2svg: score 2 in song: its frontmatter is not valid YAML, so it is ignored: /
+    );
+    expect(said.slice(1)).toEqual([
+      'warn abc2svg: score 3 in song: its frontmatter should be "name: value" lines, so it is ignored',
+      'warn abc2svg: score 4 in song: its frontmatter has no closing --- line, so the whole block is read as ABC',
+    ]);
+  });
+
+  it('leaves a score abc2svg fails on as written, and engraves the rest', () => {
+    // abc2svg gives each instance its own tosvg, so wrap the constructor.
+    const engine = globals.abc2svg as {
+      Abc: new (user: unknown) => { tosvg: (n: unknown, t: unknown) => unknown };
+    };
+    const Real = engine.Abc;
+    function Failing(user: unknown) {
+      const abc = new Real(user);
+      const tosvg = abc.tosvg;
+      abc.tosvg = (name, text) => {
+        if (String(text).includes('T:Broken')) throw new Error('internal failure');
+        return tosvg.call(abc, name, text);
+      };
+      return abc;
+    }
+    Failing.prototype = Real.prototype;
+    engine.Abc = Failing as unknown as typeof Real;
+    try {
+      const { doc, said } = messages(
+        block('', 'T:Broken\nK:C\nCDEF|]') + '\n' + block('', 'T:Fine\nK:C\nCDEF|]')
+      );
+      expect(doc.querySelectorAll('.abc2svg-container')).toHaveLength(1);
+      expect(doc.querySelector('pre code')?.textContent).toContain('T:Broken');
+      expect(said).toEqual([
+        'error abc2svg: score 1 in song could not be engraved, so its ABC is shown as written: internal failure',
+      ]);
+    } finally {
+      engine.Abc = Real;
+    }
+  });
+});
+
 describe('abc2svg internals', () => {
   // The transform's list of what it relies on inside abc2svg (the comment
   // above resetFonts in transformABC.js). When an abc2svg upgrade fails here,

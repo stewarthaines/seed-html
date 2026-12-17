@@ -22,7 +22,7 @@ K:C
 
 - The YAML frontmatter is optional. Each named scale pre-renders the whole tune as one variant; CSS displays exactly one. Only the names `narrow`, `wide`, `full` ever display — other names render invisibly. A **larger** scale means **bigger** engraving, i.e. the variant for the **narrowest** column.
 - **Scales above 5 are ignored**, in the frontmatter or set in the ABC (`%%scale`, `I:scale`, `[I:scale …]`), with a preview warning: much above that a line is narrower than one note, and abc2svg's line breaking never finishes when the note has lyrics.
-- **Do not write `X:1`.** The transform prepends a directive preamble that already ends with `X:1`; a second `X:` line produces `X: inside tune - ignored`, once per variant. Start the tune at `T:`.
+- **Do not write `X:1`.** The transform prepends a directive preamble that already ends with `X:1`; a second `X:` line produces `X: inside tune - ignored`. Start the tune at `T:`.
 - Any `%%directive` you write in the block comes AFTER the preamble and overrides it — e.g. `%%vocalfont serif 13` to fight lyric crowding.
 
 ## Repeat links
@@ -46,7 +46,7 @@ What plays is what is written, with repeats, first and second endings, ties and 
 
 ## Where errors go
 
-abc2svg reports problems (bad ties, lyric miscounts) through `errmsg`, which this extension routes to the **preview warnings chip**, tagged `transformABC.js`, deduplicated with a ×count (one message per rendered variant is normal). The page itself stays silent: an errored `w:` line is dropped WHOLE — the music renders, the lyrics for that line simply vanish. **After any edit, check the warnings chip.**
+abc2svg's problems (bad ties, lyric miscounts, unknown decorations) appear in the **preview warnings chip**, tagged `transformABC.js`, each naming its score and, when abc2svg knows it, the line in the block, counting the block's first line (the opening `---` when there is frontmatter) as line 1: `score 2 in song, line 7: Bad tie`. A problem only some scales hit (a line too narrow) names those scales; otherwise it is reported once for the block. Frontmatter that is ignored (an unknown option, `play: yes` instead of `true`, a scale that is not a number) is a warning too. A score abc2svg fails on altogether is left as its ABC source, with a warning, and the rest of the chapter is engraved. The page itself stays silent: an errored `w:` line is dropped WHOLE — the music renders, the lyrics for that line simply vanish. **After any edit, check the warnings chip.**
 
 ## Lyrics (`w:` lines) — the big trap
 
@@ -91,7 +91,7 @@ Syllables map to notes in order. Before writing a `w:` line, count: notes in the
 %%deco lift 3 nul 12 0 0
 ```
 
-then `!lift!!pralltriller!d2` raises the ornament by exactly the deco's height (12). Order is load-bearing — `!lift!` must come FIRST or the spacer stacks on top and nothing moves. The empty glyph must be written `<g id="nul"></g>`, not self-closing `<g id="nul"/>`, or every variant reports `no definition of nul`. Define several heights (`lift6`, `lift12`, …) as needed; stacking only lifts — there is no downward nudge.
+then `!lift!!pralltriller!d2` raises the ornament by exactly the deco's height (12). Order is load-bearing — `!lift!` must come FIRST or the spacer stacks on top and nothing moves. The empty glyph must be written `<g id="nul"></g>`, not self-closing `<g id="nul"/>`, or the preview reports `no definition of nul`. Define several heights (`lift6`, `lift12`, …) as needed; stacking only lifts — there is no downward nudge.
 
 ## Cleaning OCR / xml2abc output
 
