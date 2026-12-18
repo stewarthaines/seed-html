@@ -1,6 +1,6 @@
 # The source travels as a folder, not an archive
 
-Status: 18 December 2026. Reviewed against the code and specs (Fable, same day); findings folded in. Phases 0–2 done on branch `source-in-container`; phase 3 (device and EPUBCheck checks) open.
+Status: 18 December 2026. Reviewed against the code and specs (Fable, same day); findings folded in. Phases 0–2 done on branch `source-in-container`; phase 3: KOReader on the Kobo Clara 2E opens Gorani with no zip errors in crash.log (18 December); Books on macOS and iOS and the in-app EPUBCheck are good (author, same day). Java EPUBCheck not run (author satisfied with the in-app check). Thorium and READ.html not checked.
 
 ## Why
 
