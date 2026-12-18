@@ -1,5 +1,5 @@
 /**
- * Type definitions for SOURCE.zip management system
+ * Type definitions for the book source (SOURCE/)
  *
  * Provides comprehensive types for SOURCE/ directory management,
  * ZIP creation/extraction, and file classification.

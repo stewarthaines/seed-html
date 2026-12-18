@@ -1,6 +1,6 @@
 # The source travels as a folder, not an archive
 
-Status: 18 December 2026. Reviewed against the code and specs (Fable, same day); findings folded in. Phases 0 and 1 done on branch `source-in-container`.
+Status: 18 December 2026. Reviewed against the code and specs (Fable, same day); findings folded in. Phases 0–2 done on branch `source-in-container`; phase 3 (device and EPUBCheck checks) open.
 
 ## Why
 

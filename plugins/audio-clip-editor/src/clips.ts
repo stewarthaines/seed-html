@@ -1,8 +1,8 @@
 /**
  * The per-project clip library: named regions per audio file, persisted as
  * SOURCE/plugins/audio-clip-editor/clips.json inside the project workspace so
- * it rides along in SEED.zip (survives packaging, export/import, moving
- * machines). Written directly through the workspace handle, publish-plugin
+ * it rides along in the book's SOURCE/ folder (survives packaging,
+ * export/import, moving machines). Written directly through the workspace handle, publish-plugin
  * style; the schema is plugin-private and the host never reads it.
  */
 

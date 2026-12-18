@@ -1397,7 +1397,7 @@ export class WorkspaceService {
    * silently would be worse), which makes these immortal unless they are
    * surfaced and deletable. This lists them for the manifest view.
    *
-   * Excluded from "unmanifested": SOURCE/ (travels as SEED.zip), the EPUB
+   * Excluded from "unmanifested": SOURCE/ (the book's source, packaged with it), the EPUB
    * skeleton (mimetype, META-INF/container.xml, the OPF itself), the embedded
    * editor build, and the app's own workspace-state file.
    */

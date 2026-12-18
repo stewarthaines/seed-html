@@ -1,6 +1,6 @@
 /**
  * SEED.html embedding — capturing the editor's own single-file build and storing
- * it in a workspace so packaging can embed it at the EPUB root (next to SEED.zip),
+ * it in a workspace so packaging can embed it at the EPUB root (next to the SOURCE/ folder),
  * making the EPUB self-editing.
  *
  * The bytes are obtained either by fetching the running page (hosted http only;

@@ -10,16 +10,11 @@ import type { FileStorageAPI } from '../storage';
 import type { SourceFileType, SourceStats, SettingsValidation } from './types.js';
 
 /**
- * Filename of the bundled editor-source archive inside a packaged EPUB. New
- * (and re-exported) projects always write SEED.zip; imports also accept the
- * legacy SOURCE.zip. This is the archive *filename* only — the extracted
- * in-workspace directory is always `SOURCE/` (see validateSourcePath etc.).
+ * Filenames of the editor-source archive older books carry at the container
+ * root: SEED.zip, and before it SOURCE.zip. Books now carry their source as a
+ * SOURCE/ folder; import still reads these archives.
  */
-export const SOURCE_ARCHIVE_NAME = 'SEED.zip';
-/** Legacy archive filename, still read on import for older EPUBs. */
-const LEGACY_SOURCE_ARCHIVE_NAME = 'SOURCE.zip';
-/** Archive filenames accepted on import (preferred first). */
-export const SOURCE_ARCHIVE_NAMES = [SOURCE_ARCHIVE_NAME, LEGACY_SOURCE_ARCHIVE_NAME];
+export const SOURCE_ARCHIVE_NAMES = ['SEED.zip', 'SOURCE.zip'];
 
 /**
  * The README packaging writes at the top of the book's SOURCE/ folder, saying

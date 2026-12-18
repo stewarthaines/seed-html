@@ -25,7 +25,8 @@ vi.mock('../storage/index.ts', () => ({
 }));
 
 // Mock OPFUtils to avoid happy-dom namespace parsing issues
-vi.mock('./opf-utils.js', () => ({
+vi.mock('./opf-utils.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('./opf-utils.js')>()),
   OPFUtils: {
     parseOPFMetadata: vi.fn(() => ({
       title: 'Test Book',
@@ -183,42 +184,80 @@ describe('EPUBPackager', () => {
       expect(progressCallback).toHaveBeenCalledWith(expect.objectContaining({ phase: 'complete' }));
     });
 
-    it('bundles the SEED.zip source archive by default when SOURCE/ files exist', async () => {
+    const spyCollect = () =>
+      vi
+        .spyOn(
+          (
+            packager as unknown as {
+              sourceManager: { collectSourceFiles: (ws: string) => Promise<unknown> };
+            }
+          ).sourceManager,
+          'collectSourceFiles'
+        )
+        .mockResolvedValue({
+          files: [
+            {
+              path: 'SOURCE/settings.json',
+              content: new TextEncoder().encode('{}').buffer as ArrayBuffer,
+            },
+            {
+              path: 'SOURCE/text/chapter01.txt',
+              content: new TextEncoder().encode('# One').buffer as ArrayBuffer,
+            },
+          ],
+          skipped: [],
+        });
+
+    it('includes the source as SOURCE/ files, a README and a package link', async () => {
       mockStorage.listFiles.mockResolvedValue([
         ...mockValidFiles.map(f => f.path),
         'SOURCE/settings.json',
+        'SOURCE/text/chapter01.txt',
       ]);
-      const sourceSpy = vi
-        .spyOn(
-          (packager as unknown as { sourceManager: { createSourceZip: () => Promise<Blob> } })
-            .sourceManager,
-          'createSourceZip'
-        )
-        .mockResolvedValue(new Blob(['source-zip'], { type: 'application/zip' }));
+      const sourceSpy = spyCollect();
 
-      const result = await packager.packageEPUB(mockWorkspaceId);
+      const files = await packager.readWorkspaceFiles(mockWorkspaceId);
+      const paths = files.map(f => f.path);
 
-      expect(result.success).toBe(true);
       expect(sourceSpy).toHaveBeenCalledWith(mockWorkspaceId);
+      expect(paths).toEqual(
+        expect.arrayContaining([
+          'SOURCE/settings.json',
+          'SOURCE/text/chapter01.txt',
+          'SOURCE/README.txt',
+        ])
+      );
+      expect(paths).not.toContain('SEED.zip');
+
+      const readme = new TextDecoder().decode(
+        files.find(f => f.path === 'SOURCE/README.txt')!.content
+      );
+      expect(readme).toContain('text/ - ');
+      expect(readme).not.toContain('extensions/ - ');
+
+      const opf = new TextDecoder().decode(
+        files.find(f => f.path === 'OEBPS/content.opf')!.content
+      );
+      expect(opf).toContain('rel="seedhtml:source"');
+      expect(opf).toContain('href="../SOURCE/README.txt"');
+      expect(opf).toContain('seedhtml: https://readitinabook.com/vocab/#');
     });
 
-    it('omits the SEED.zip source archive when includeSource is false', async () => {
+    it('leaves out the source, README and link when includeSource is false', async () => {
       mockStorage.listFiles.mockResolvedValue([
         ...mockValidFiles.map(f => f.path),
         'SOURCE/settings.json',
       ]);
-      const sourceSpy = vi
-        .spyOn(
-          (packager as unknown as { sourceManager: { createSourceZip: () => Promise<Blob> } })
-            .sourceManager,
-          'createSourceZip'
-        )
-        .mockResolvedValue(new Blob(['source-zip'], { type: 'application/zip' }));
+      const sourceSpy = spyCollect();
 
-      const result = await packager.packageEPUB(mockWorkspaceId, { includeSource: false });
+      const files = await packager.readWorkspaceFiles(mockWorkspaceId, { includeSource: false });
 
-      expect(result.success).toBe(true);
       expect(sourceSpy).not.toHaveBeenCalled();
+      expect(files.some(f => f.path.startsWith('SOURCE/'))).toBe(false);
+      const opf = new TextDecoder().decode(
+        files.find(f => f.path === 'OEBPS/content.opf')!.content
+      );
+      expect(opf).not.toContain('seedhtml:source');
     });
 
     it('never packages the app-internal .workspace-metadata.json', async () => {
@@ -260,7 +299,7 @@ describe('EPUBPackager', () => {
     });
 
     it('should not compress already compressed formats', () => {
-      const formats = ['jpg', 'jpeg', 'png', 'gif', 'mp3', 'mp4', 'webp', 'zip'];
+      const formats = ['jpg', 'jpeg', 'png', 'gif', 'mp3', 'mp4', 'webp'];
 
       formats.forEach(ext => {
         const result = packager.optimizeCompression(`test.${ext}`, new ArrayBuffer(0));
@@ -277,6 +316,12 @@ describe('EPUBPackager', () => {
         expect(result.method).toBe(0x08);
         expect(result.reason).toBe('Text-based content compresses well');
       });
+    });
+
+    it('deflates a .zip, so no stored ZIP sits inside the book', () => {
+      expect(
+        packager.optimizeCompression('OEBPS/downloads/data.zip', new ArrayBuffer(0)).method
+      ).toBe(0x08);
     });
 
     it('should compress unknown formats by default', () => {

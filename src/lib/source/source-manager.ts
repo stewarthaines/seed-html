@@ -1,13 +1,13 @@
 /**
- * SourceManager - Core editor-source archive management class
+ * SourceManager - the book source (SOURCE/) going into and out of a packaged book
  *
- * Handles creation, extraction, and validation of the editor-source archive
- * (packaged as SEED.zip; legacy SOURCE.zip still imported) — i.e. the SOURCE/
- * directory tree — for EPUB workspace management. This class works on the
- * SOURCE/ files and a Blob; the archive *filename* is owned by the packager.
+ * Handles the book's source — the workspace's SOURCE/ tree — as it goes into a
+ * packaged book (collectSourceFiles: plain files under SOURCE/) and comes back
+ * out (importSourceEntries, from the book's SOURCE/ folder or, for older books,
+ * a SEED.zip / SOURCE.zip archive via extractSourceZip).
  */
 
-import { ZipWriter, Zip } from '../zip';
+import { Zip } from '../zip';
 import type { FileStorageAPI } from '../storage';
 import {
   classifySourceFile,
@@ -46,63 +46,62 @@ export class SourceManager {
   constructor(private fileStorage: FileStorageAPI) {}
 
   /**
-   * Create SOURCE.zip from workspace SOURCE/ directory
+   * The workspace's SOURCE/ files as they go into a packaged book, each at its
+   * workspace path. Track-changes base snapshots (SOURCE/main/<path>) go as a
+   * diff against the current content when that is smaller; import rehydrates
+   * them. Files import would refuse (see validateSourcePath) and a workspace
+   * SOURCE/README.txt (the name is reserved for the generated README) are left
+   * out and reported, so a packaged source always imports.
    */
-  async createSourceZip(workspaceId: string): Promise<Blob | null> {
-    try {
-      // Check if workspace exists
-      const workspaces = await this.fileStorage.listWorkspaces();
-      if (!workspaces.includes(workspaceId)) {
-        throw new Error(`Workspace ${workspaceId} not found`);
+  async collectSourceFiles(workspaceId: string): Promise<{
+    files: { path: string; content: ArrayBuffer }[];
+    skipped: { name: string; reason: string }[];
+  }> {
+    const workspaces = await this.fileStorage.listWorkspaces();
+    if (!workspaces.includes(workspaceId)) {
+      throw new Error(`Workspace ${workspaceId} not found`);
+    }
+
+    const files: { path: string; content: ArrayBuffer }[] = [];
+    const skipped: { name: string; reason: string }[] = [];
+    const sourceFiles = (await this.fileStorage.listFiles(workspaceId)).filter(isSourceFile);
+
+    for (const filePath of sourceFiles) {
+      if (isSourceReadme(filePath)) {
+        skipped.push({ name: filePath, reason: 'reserved name' });
+        continue;
+      }
+      if (!validateSourcePath(filePath)) {
+        skipped.push({ name: filePath, reason: 'invalid path' });
+        continue;
       }
 
-      // Get all files in workspace
-      const allFiles = await this.fileStorage.listFiles(workspaceId);
-      const sourceFiles = allFiles.filter(path => isSourceFile(path));
-
-      // Return null if no SOURCE/ files
-      if (sourceFiles.length === 0) {
-        return null;
+      let content: ArrayBuffer;
+      try {
+        content = await this.fileStorage.readFile(workspaceId, filePath);
+      } catch (error) {
+        throw new Error(`Failed to read file ${filePath}: ${error}`);
       }
 
-      // Create ZIP writer
-      const zipWriter = new ZipWriter();
-
-      // Add all SOURCE/ files to ZIP. Track-changes base snapshots
-      // (SOURCE/main/<path>) are shipped as a diff vs the current content when that
-      // is smaller — rehydrated to a full copy on import.
-      for (const filePath of sourceFiles) {
-        try {
-          const content = await this.fileStorage.readFile(workspaceId, filePath);
-
-          if (filePath.startsWith(BASE_PREFIX)) {
-            const original = filePath.slice(BASE_PREFIX.length);
-            const patch = await this.tryEncodeBaseDiff(workspaceId, original, content);
-            if (patch !== null) {
-              await zipWriter.addFile(basePatchPath(original), patch);
-              continue;
-            }
-          }
-
-          await zipWriter.addFile(filePath, content);
-        } catch (error) {
-          throw new Error(`Failed to read file ${filePath}: ${error}`);
+      if (filePath.startsWith(BASE_PREFIX)) {
+        const original = filePath.slice(BASE_PREFIX.length);
+        const patch = await this.tryEncodeBaseDiff(workspaceId, original, content);
+        if (patch !== null) {
+          files.push({
+            path: basePatchPath(original),
+            content: new TextEncoder().encode(patch).buffer as ArrayBuffer,
+          });
+          continue;
         }
       }
 
-      // Build and return ZIP blob
-      try {
-        const zipBlob = await zipWriter.buildBlob();
-        return zipBlob;
-      } catch (error) {
-        throw new Error(`ZIP creation failed: ${error}`);
-      }
-    } catch (error) {
-      if (error instanceof Error) {
-        throw error;
-      }
-      throw new Error(`Failed to create SOURCE.zip: ${error}`);
+      files.push({ path: filePath, content });
     }
+
+    for (const { name, reason } of skipped) {
+      console.warn(`Not packaging ${name}: ${reason}`);
+    }
+    return { files, skipped };
   }
 
   /**

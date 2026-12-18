@@ -1,29 +1,29 @@
-# SOURCE.zip Management API Documentation
+# Book Source (SOURCE/) API Documentation
 
 ## Overview
 
-The SOURCE.zip management system consolidates workspace `SOURCE/` directory files into a single `SOURCE.zip` manifest item during EPUB packaging, maintaining clean EPUB structure while preserving individual SOURCE files for editing.
+A workspace keeps the book's source — plain-text chapters, settings, transform scripts, extensions, plugin data — under `SOURCE/`. A packaged book carries that tree as a `SOURCE/` folder of plain files at the container root, with a generated `SOURCE/README.txt` and a package link to it (see `docs/EPUB_EMBEDDING.md`). Books packaged earlier carry the same tree in a `SEED.zip` (older: `SOURCE.zip`) archive, which import still reads.
 
 **Main Classes:**
 
-- `SourceManager` - Core SOURCE.zip creation, extraction, and validation
+- `SourceManager` - collecting the source for packaging, importing it from a book, and managing the SOURCE/ structure
 - Integration points with `EPUBPackager`, `EPUBUnpacker`, and `WorkspaceManager`
 
 ## Core Files
 
-- **`source-manager.ts`** - Main SourceManager class with all SOURCE.zip operations
-- **`source-utils.ts`** - Helper utilities for file classification and validation
-- **`types.ts`** - Complete TypeScript interfaces and type definitions
-- **`index.ts`** - Clean API exports
+- **`source-manager.ts`** - The SourceManager class
+- **`source-utils.ts`** - Path validation, classification, the reserved README name, legacy archive names
+- **`source-readme.ts`** - The generated `SOURCE/README.txt` text
+- **`types.ts`** - TypeScript interfaces and type definitions
+- **`index.ts`** - API exports
 
 ## Key Features
 
-- Browser-native ZIP operations using existing ZIP library
+- Source as plain container files: anyone who unzips the book sees it
+- One import path for a `SOURCE/` folder and a legacy archive, with per-file skips for bad names
+- Track-changes base snapshots shipped as diffs when smaller, rehydrated on import
 - Automatic SOURCE/ directory structure initialization
-- SOURCE.zip creation with STORE compression (no double compression)
-- Round-trip packaging/unpacking with validation
 - File type classification and statistics
-- Integration with existing File Storage API and EPUB workflows
 
 ## Class Documentation
 
@@ -39,7 +39,7 @@ constructor(private fileStorage: FileStorageAPI)
 
 - `fileStorage: FileStorageAPI` - File storage instance for workspace operations
 
-**Output:** `SourceManager` - SOURCE.zip manager instance
+**Output:** `SourceManager` instance
 
 **Side Effects:** None (dependencies are stored for later use)
 
@@ -53,30 +53,20 @@ const storage = new FileStorageAPI();
 const sourceManager = new SourceManager(storage);
 ```
 
-#### createSourceZip()
+#### collectSourceFiles()
 
 ```typescript
-async createSourceZip(workspaceId: string): Promise<Blob | null>
+async collectSourceFiles(workspaceId: string): Promise<{
+  files: { path: string; content: ArrayBuffer }[];
+  skipped: { name: string; reason: string }[];
+}>
 ```
 
-**Input:**
+The workspace's SOURCE/ files as they go into a packaged book, each at its workspace path. `EPUBPackager` adds them to the EPUB, followed by the generated README and the package link.
 
-- `workspaceId: string` - Workspace identifier containing SOURCE/ directory
-
-**Output:** `Promise<Blob | null>` - SOURCE.zip blob, or null if no SOURCE/ files exist
-
-**Side Effects:** None (read-only operation)
-
-**Usage:**
-
-```typescript
-const sourceZip = await sourceManager.createSourceZip('workspace-123');
-if (sourceZip) {
-  console.log('SOURCE.zip created:', sourceZip.size, 'bytes');
-} else {
-  console.log('No SOURCE/ files found');
-}
-```
+- Track-changes bases (`SOURCE/main/<path>`) go as `SOURCE/main/<path>.patch` when the diff against the current content is smaller.
+- A workspace `SOURCE/README.txt` (any case) is skipped with reason `reserved name`; names import would refuse are skipped with reason `invalid path`. Both are logged.
+- Throws `Workspace … not found` and `Failed to read file …`.
 
 #### importSourceEntries()
 
@@ -260,14 +250,14 @@ interface SourceStats {
 
 ## Common Integration Patterns
 
-### EPUB Packaging with SOURCE.zip
+### EPUB Packaging with the source
 
 ```typescript
 import { SourceManager } from '$lib/source';
 import { EPUBPackager } from '$lib/epub';
 import { FileStorageAPI } from '$lib/storage';
 
-// Package workspace to EPUB with SOURCE.zip
+// Package workspace to EPUB with its source
 async function packageEPUBWithSource(workspaceId: string) {
   const storage = new FileStorageAPI();
   const sourceManager = new SourceManager(storage);
@@ -275,23 +265,23 @@ async function packageEPUBWithSource(workspaceId: string) {
 
   // Check if workspace has SOURCE/ files
   if (await sourceManager.hasSourceFiles(workspaceId)) {
-    console.log('Including SOURCE.zip in EPUB package');
+    console.log('Including the SOURCE/ folder in the EPUB package');
   }
 
-  // Package normally - EPUBPackager handles SOURCE.zip automatically
+  // Package normally - EPUBPackager adds SOURCE/, its README and the link
   const result = await packager.packageWorkspace(workspaceId);
   return result.epubBlob;
 }
 ```
 
-### EPUB Unpacking with SOURCE.zip
+### EPUB Unpacking with the source
 
 ```typescript
 import { SourceManager } from '$lib/source';
 import { EPUBUnpacker } from '$lib/epub';
 import { Zip } from '$lib/zip';
 
-// Unpack EPUB with SOURCE.zip extraction
+// Unpack EPUB, importing its source
 async function unpackEPUBWithSource(epubBuffer: ArrayBuffer, workspaceId: string) {
   const zip = new Zip(epubBuffer);
   const storage = new FileStorageAPI();
@@ -380,14 +370,12 @@ The SourceManager uses specific error types for different failure scenarios:
 
 ```typescript
 try {
-  const sourceZip = await sourceManager.createSourceZip(workspaceId);
+  const { files, skipped } = await sourceManager.collectSourceFiles(workspaceId);
 } catch (error) {
-  if (error.message.includes('No SOURCE directory found')) {
-    // Handle missing SOURCE/ directory
+  if (error.message.includes('not found')) {
+    // Handle a missing workspace
   } else if (error.message.includes('Failed to read file')) {
     // Handle file access errors
-  } else if (error.message.includes('ZIP creation failed')) {
-    // Handle ZIP library errors
   } else {
     // Handle other errors
   }
@@ -398,7 +386,6 @@ Common error scenarios:
 
 - **Missing SOURCE/ directory** - No SOURCE/ files to package
 - **File access errors** - Permission or storage failures
-- **ZIP creation failures** - ZIP library or memory errors
 - **Invalid file structure** - Corrupted or malformed SOURCE/ content
 - **Validation failures** - SOURCE/ structure doesn't meet requirements
 
@@ -407,7 +394,7 @@ Common error scenarios:
 **Comprehensive unit tests** covering all SourceManager methods:
 
 - Mock File Storage API integration
-- Round-trip SOURCE.zip creation and extraction
+- Round-trip collection and import, through a folder and a legacy archive
 - Edge cases: empty directories, large files, corrupted ZIPs
 - Error handling and validation scenarios
 - Integration with EPUB packaging/unpacking workflows
@@ -418,14 +405,14 @@ Run tests with: `npm test src/lib/source`
 
 - **Memory efficiency**: Simple in-memory operations for SOURCE/ files
 - **No streaming**: Relies on browser memory limits for simplicity
-- **STORE compression**: No compression for SOURCE.zip (EPUB already compresses)
+- **Compression**: SOURCE/ files are compressed per file by the packager, like the book's own files
 - **File classification**: Automatic type detection based on path and content
 - **Validation caching**: Validation results can be cached for performance
 
 ## Integration Notes
 
 - **File Storage API**: Seamless integration with OPFS/IndexedDB backends
-- **ZIP Library**: Uses existing `ZipWriter` and `Zip` classes
-- **EPUB Workflows**: Automatic SOURCE.zip handling in packaging/unpacking
+- **ZIP Library**: `Zip` reads legacy archives
+- **EPUB Workflows**: Automatic SOURCE/ handling in packaging/unpacking
 - **Workspace Management**: SOURCE/ structure initialization and validation
 - **Transform Pipeline**: Ready for settings.json and script file management

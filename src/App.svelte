@@ -2095,7 +2095,7 @@
     }
   };
 
-  // Plain "destination format" EPUB: no SEED.zip / SEED.html, downloaded directly.
+  // Plain "destination format" EPUB: no SOURCE/ folder or SEED.html, downloaded directly.
   let plainEpubExporting = $state(false);
   const handleExportPlainEpub = async (options?: PackageOptions) => {
     if (!currentWorkspaceState || plainEpubExporting) return;
@@ -2139,7 +2139,7 @@
     }
   };
 
-  // SEED.html destination format: the Active EPUB (SEED.zip inside, no nested
+  // SEED.html destination format: the Active EPUB (SOURCE/ inside, no nested
   // editor) wrapped in the app's own document — the double-clickable
   // self-editing book (process/SEED_HTML_PACKAGE.md). HTTP-only, like PDF.
   let seedHtmlExporting = $state(false);

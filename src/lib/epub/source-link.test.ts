@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { removeSourceLinks, SOURCE_LINK_REL } from './source-link.js';
+import {
+  addSourceLink,
+  removeSourceLinks,
+  sourceLinkHref,
+  SOURCE_LINK_REL,
+} from './source-link.js';
 
 const opf = (metadataExtra: string) => `<?xml version="1.0" encoding="utf-8"?>
 <package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="id" prefix="seedhtml: https://readitinabook.com/vocab/#">
@@ -47,5 +52,60 @@ describe('removeSourceLinks', () => {
 
   it('returns null for an OPF that does not parse', () => {
     expect(removeSourceLinks('<package><metadata>')).toBeNull();
+  });
+});
+
+describe('sourceLinkHref', () => {
+  it('is relative to the package document', () => {
+    expect(sourceLinkHref('OEBPS/content.opf')).toBe('../SOURCE/README.txt');
+    expect(sourceLinkHref('content.opf')).toBe('SOURCE/README.txt');
+    expect(sourceLinkHref('a/b/package.opf')).toBe('../../SOURCE/README.txt');
+  });
+});
+
+describe('addSourceLink', () => {
+  const count = (text: string, needle: string) => text.split(needle).length - 1;
+
+  it('adds one link and keeps the existing prefixes', () => {
+    const out = addSourceLink(
+      opf('').replace(
+        'prefix="seedhtml: https://readitinabook.com/vocab/#"',
+        'prefix="rendition: http://www.idpf.org/vocab/rendition/#"'
+      ),
+      'OEBPS/content.opf'
+    );
+    expect(count(out, 'rel="seedhtml:source"')).toBe(1);
+    expect(out).toContain('href="../SOURCE/README.txt"');
+    expect(out).toContain('media-type="text/plain"');
+    expect(out).toContain('rendition: http://www.idpf.org/vocab/rendition/#');
+    expect(out).toContain('seedhtml: https://readitinabook.com/vocab/#');
+  });
+
+  it('never writes two links or two prefix declarations', () => {
+    const once = addSourceLink(opf(''), 'OEBPS/content.opf');
+    const twice = addSourceLink(once, 'OEBPS/content.opf');
+    expect(count(twice, 'rel="seedhtml:source"')).toBe(1);
+    expect(count(twice, 'seedhtml: ')).toBe(1);
+  });
+
+  it('moves an older seedhtml prefix URI to the current one', () => {
+    const out = addSourceLink(
+      opf('').replace(
+        'https://readitinabook.com/vocab/#',
+        'https://github.com/stewarthaines/seed-html/vocab/#'
+      ),
+      'OEBPS/content.opf'
+    );
+    expect(out).not.toContain('github.com');
+    expect(out).toContain('seedhtml: https://readitinabook.com/vocab/#');
+  });
+
+  it('gives an EPUB 2 package no link', () => {
+    const epub2 = opf('').replace('version="3.0"', 'version="2.0"');
+    expect(addSourceLink(epub2, 'OEBPS/content.opf')).toBe(epub2);
+  });
+
+  it('leaves an OPF that does not parse unchanged', () => {
+    expect(addSourceLink('<package><metadata>', 'OEBPS/content.opf')).toBe('<package><metadata>');
   });
 });

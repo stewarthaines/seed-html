@@ -2,7 +2,7 @@
 
 This document positions **SEED.html** (Simple EPUB Editor) against the other tools a technically competent user is likely to weigh when choosing an EPUB workflow. It is written to be factual rather than promotional: the aim is to show where SEED is genuinely different, and — just as importantly — where it deliberately does less than the alternatives.
 
-Two things frame everything below. First, SEED is **not a general-purpose EPUB editor**: it authors and round-trips _its own_ SEED EPUBs (the ones that carry an embedded `SEED.zip` source archive), and it is not a Sigil- or Calibre-style tool for opening and repairing arbitrary third-party EPUBs. Second, SEED is **EPUB-3-first**: it targets EPUB 3 as its native output and treats PDF as a deliberate but secondary export. Tools like InDesign, Pandoc, and Quarto target many output formats for good reason; SEED intentionally does not compete on that axis.
+Two things frame everything below. First, SEED is **not a general-purpose EPUB editor**: it authors and round-trips _its own_ SEED EPUBs (the ones that carry their own `SOURCE/` folder), and it is not a Sigil- or Calibre-style tool for opening and repairing arbitrary third-party EPUBs. Second, SEED is **EPUB-3-first**: it targets EPUB 3 as its native output and treats PDF as a deliberate but secondary export. Tools like InDesign, Pandoc, and Quarto target many output formats for good reason; SEED intentionally does not compete on that axis.
 
 ## What SEED optimises for
 

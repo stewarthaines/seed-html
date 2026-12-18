@@ -1258,7 +1258,7 @@ describe('OPFUtils', () => {
       expectValidXML(xml, 'OPF with seedhtml:viewport');
 
       expect(xml).toContain('<meta property="seedhtml:viewport">width=1200, height=1600</meta>');
-      expect(xml).toContain('seedhtml: https://github.com/stewarthaines/seed-html/vocab/#');
+      expect(xml).toContain('seedhtml: https://readitinabook.com/vocab/#');
       expect(xml).not.toContain('rendition:viewport');
     });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SourceManager } from '../source-manager.js';
+import { ZipWriter } from '../../zip';
 import { MockFileStorage } from '../../test/mocks/file-storage.mock.js';
 import {
   createMockZipWriter,
@@ -56,6 +57,18 @@ vi.mock('../../zip', () => ({
   }),
 }));
 
+/**
+ * Pack collectSourceFiles' output into a (mocked) archive, the way older books
+ * carried their source, so these tests can round-trip through extractSourceZip.
+ */
+async function packSource(sm: SourceManager, ws: string): Promise<Blob | null> {
+  const { files } = await sm.collectSourceFiles(ws);
+  if (files.length === 0) return null;
+  const writer = new ZipWriter();
+  for (const f of files) await writer.addFile(f.path, f.content);
+  return writer.buildBlob();
+}
+
 describe('SourceManager', () => {
   let sourceManager: SourceManager;
   let mockFileStorage: MockFileStorage;
@@ -70,12 +83,12 @@ describe('SourceManager', () => {
     vi.clearAllMocks();
   });
 
-  describe('createSourceZip()', () => {
+  describe('collectSourceFiles() (packed as an archive)', () => {
     it.skip('should return null for empty SOURCE/ directory', async () => {
       const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
       await mockFileStorage.addTestFiles(workspaceId, createEmptySourceStructure());
 
-      const result = await sourceManager.createSourceZip(workspaceId);
+      const result = await packSource(sourceManager, workspaceId);
 
       expect(result).toBeNull();
     });
@@ -88,7 +101,7 @@ describe('SourceManager', () => {
       };
       await mockFileStorage.addTestFiles(workspaceId, files);
 
-      const result = await sourceManager.createSourceZip(workspaceId);
+      const result = await packSource(sourceManager, workspaceId);
 
       expect(result).toBeInstanceOf(Blob);
       expect(result!.type).toBe('application/zip');
@@ -99,7 +112,7 @@ describe('SourceManager', () => {
       const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
       await mockFileStorage.addTestFiles(workspaceId, createCompleteSourceStructure());
 
-      const result = await sourceManager.createSourceZip(workspaceId);
+      const result = await packSource(sourceManager, workspaceId);
 
       expect(result).toBeInstanceOf(Blob);
 
@@ -123,7 +136,7 @@ describe('SourceManager', () => {
       };
       await mockFileStorage.addTestFiles(workspaceId, files);
 
-      const result = await sourceManager.createSourceZip(workspaceId);
+      const result = await packSource(sourceManager, workspaceId);
 
       expect(result).toBeInstanceOf(Blob);
 
@@ -141,7 +154,7 @@ describe('SourceManager', () => {
       const workspaceId = TEST_WORKSPACE_IDS.LARGE;
       await mockFileStorage.addTestFiles(workspaceId, createLargeSourceStructure());
 
-      const result = await sourceManager.createSourceZip(workspaceId);
+      const result = await packSource(sourceManager, workspaceId);
 
       expect(result).toBeInstanceOf(Blob);
       expect(result!.size).toBeGreaterThan(1024 * 1024); // Should be > 1MB
@@ -150,7 +163,7 @@ describe('SourceManager', () => {
     it('should throw error for workspace not found', async () => {
       const workspaceId = 'non-existent-workspace';
 
-      await expect(sourceManager.createSourceZip(workspaceId)).rejects.toThrow(
+      await expect(packSource(sourceManager, workspaceId)).rejects.toThrow(
         'Workspace non-existent-workspace not found'
       );
     });
@@ -162,9 +175,7 @@ describe('SourceManager', () => {
       // Simulate file read failure
       mockFileStorage.setFailureMode('read');
 
-      await expect(sourceManager.createSourceZip(workspaceId)).rejects.toThrow(
-        'Failed to read file'
-      );
+      await expect(packSource(sourceManager, workspaceId)).rejects.toThrow('Failed to read file');
     });
 
     it.skip('should handle ZIP creation errors', async () => {
@@ -178,7 +189,7 @@ describe('SourceManager', () => {
         return mockWriter;
       });
 
-      await expect(sourceManager.createSourceZip(workspaceId)).rejects.toThrow(
+      await expect(packSource(sourceManager, workspaceId)).rejects.toThrow(
         'Failed to build ZIP blob'
       );
     });
@@ -595,7 +606,7 @@ describe('SourceManager', () => {
         'SOURCE/main/SOURCE/text/ch01.txt': baseLines,
       });
 
-      const blob = await sourceManager.createSourceZip(ws);
+      const blob = await packSource(sourceManager, ws);
       const names = await zipFilenames(blob!);
       expect(names).toContain('SOURCE/main/SOURCE/text/ch01.txt.patch');
       expect(names).not.toContain('SOURCE/main/SOURCE/text/ch01.txt');
@@ -617,7 +628,7 @@ describe('SourceManager', () => {
         'SOURCE/main/SOURCE/text/x.txt': 'a\n',
       });
 
-      const blob = await sourceManager.createSourceZip(ws);
+      const blob = await packSource(sourceManager, ws);
       const names = await zipFilenames(blob!);
       expect(names).toContain('SOURCE/main/SOURCE/text/x.txt');
       expect(names).not.toContain('SOURCE/main/SOURCE/text/x.txt.patch');
@@ -648,6 +659,23 @@ describe('SourceManager', () => {
       expect(await mockFileStorage.readTextFile(ws, 'SOURCE/main/SOURCE/text/ch.txt')).toBe(
         'orig\n'
       );
+    });
+  });
+
+  describe('collectSourceFiles()', () => {
+    it('leaves out the reserved README name and names import would refuse', async () => {
+      const ws = 'collect-skips';
+      await mockFileStorage.addTestFiles(ws, {
+        'SOURCE/settings.json': '{}',
+        'SOURCE/readme.txt': 'author file with the reserved name',
+        'SOURCE/extensions/katex/.DS_Store': 'x',
+      });
+      const { files, skipped } = await sourceManager.collectSourceFiles(ws);
+      expect(files.map(f => f.path)).toEqual(['SOURCE/settings.json']);
+      expect(skipped).toEqual([
+        { name: 'SOURCE/readme.txt', reason: 'reserved name' },
+        { name: 'SOURCE/extensions/katex/.DS_Store', reason: 'invalid path' },
+      ]);
     });
   });
 

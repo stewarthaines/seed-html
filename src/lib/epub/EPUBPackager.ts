@@ -14,7 +14,9 @@ import {
   type EPUBMetadata,
 } from './opf-utils.js';
 import { getMimeType } from '../utils/mime-types.js';
-import { SourceManager, SOURCE_ARCHIVE_NAME } from '../source/index.js';
+import { SourceManager, SOURCE_README_PATH } from '../source/index.js';
+import { sourceReadme } from '../source/source-readme.js';
+import { addSourceLink } from './source-link.js';
 import { SEED_HTML_NAME, localizedSeedHtml } from './seed-html.js';
 import { PUBLISH_WORKSPACE_ID } from '../workspace/types.js';
 
@@ -46,8 +48,9 @@ export interface PackageOptions {
   includeSeedFiles?: boolean;
   /** Embed the editor build (SEED.html) at the EPUB root as a non-manifest payload. */
   includeSeedHtml?: boolean;
-  /** Bundle the SOURCE/ tree as the editor-source archive (SEED.zip). Default true;
-   * set false for a plain, non-self-editing "destination" EPUB. */
+  /** Include the book's source: the SOURCE/ tree as plain files, its README and
+   * the package link to it. Default true; set false for a plain, non-self-editing
+   * "destination" EPUB. */
   includeSource?: boolean;
   /** Persist the packaged blob to the shared publish output dir (for the Publish
    * view). Default true; set false for a throwaway direct-download export. */
@@ -174,7 +177,7 @@ export class EPUBPackager {
 
     // Separate SOURCE/ files from EPUB files. The editor build (SEED.html) lives
     // at the workspace root but is a non-manifest payload added conditionally
-    // below (mirroring SEED.zip), so it's excluded from the generic sweep.
+    // below (like the source), so it's excluded from the generic sweep.
     // `.workspace-metadata.json` is app-internal workspace state (see
     // settings.service.ts) — never part of the book.
     const sourceFiles = allFilePaths.filter(f => f.startsWith('SOURCE/'));
@@ -209,29 +212,35 @@ export class EPUBPackager {
       }
     }
 
-    // Bundle the SOURCE/ files into the editor-source archive (SEED.zip) if any
-    // exist. The archive holds the SOURCE/ tree; only its filename is SEED.zip.
-    // Skipped for a plain "without SEED" export (includeSource: false).
+    // The book's source travels as plain files under SOURCE/ in the container,
+    // with a generated SOURCE/README.txt saying what the folder is, and the
+    // package document links to that README. Skipped for a plain "without
+    // SEED" export (includeSource: false).
     if (options.includeSource !== false && sourceFiles.length > 0) {
       try {
-        const sourceZip = await this.sourceManager.createSourceZip(workspaceId);
-        if (sourceZip) {
-          const sourceZipBuffer = await sourceZip.arrayBuffer();
+        const { files: source } = await this.sourceManager.collectSourceFiles(workspaceId);
+        if (source.length > 0) {
+          for (const { path, content } of source) {
+            files.push({ path, content, size: content.byteLength, mimeType: getMimeType(path) });
+          }
+          const readme = new TextEncoder().encode(sourceReadme(source.map(f => f.path)))
+            .buffer as ArrayBuffer;
           files.push({
-            path: SOURCE_ARCHIVE_NAME,
-            content: sourceZipBuffer,
-            size: sourceZipBuffer.byteLength,
-            mimeType: 'application/zip',
+            path: SOURCE_README_PATH,
+            content: readme,
+            size: readme.byteLength,
+            mimeType: 'text/plain',
           });
+          this.linkSource(files);
         }
       } catch (error) {
-        console.warn(`Failed to create ${SOURCE_ARCHIVE_NAME}:`, error);
+        console.warn('Failed to include the book source:', error);
       }
     }
 
     // Embed the editor build (SEED.html) at the EPUB root when enabled and present,
     // making the EPUB self-editing. Not added to the OPF manifest — a data payload
-    // alongside SEED.zip.
+    // alongside the SOURCE/ folder.
     if (options.includeSeedHtml) {
       try {
         if (await this.fileStorage.fileExists(workspaceId, SEED_HTML_NAME)) {
@@ -257,6 +266,24 @@ export class EPUBPackager {
     }
 
     return files;
+  }
+
+  /**
+   * Point the package document at the source README (see source-link.ts). The
+   * link is added to the OPF as it goes into the package; the stored OPF is
+   * never changed. Without a container.xml or OPF the book is left as it is.
+   */
+  private linkSource(files: WorkspaceFile[]): void {
+    const container = files.find(f => f.path === 'META-INF/container.xml');
+    if (!container) return;
+    const rootfilePath = OPFUtils.parseRootfilePath(new TextDecoder().decode(container.content));
+    const opf = files.find(f => f.path === rootfilePath);
+    if (!opf) return;
+    const linked = new TextEncoder().encode(
+      addSourceLink(new TextDecoder().decode(opf.content), rootfilePath)
+    ).buffer as ArrayBuffer;
+    opf.content = linked;
+    opf.size = linked.byteLength;
   }
 
   private async extractMetadata(files: WorkspaceFile[]): Promise<EPUBMetadata> {
@@ -292,8 +319,10 @@ export class EPUBPackager {
 
     const ext = fileName.split('.').pop()?.toLowerCase();
 
-    // Already compressed formats - store only
-    if (['jpg', 'jpeg', 'png', 'gif', 'mp3', 'mp4', 'webp', 'zip'].includes(ext || '')) {
+    // Already compressed formats - store only. Not zip: a ZIP stored inside the
+    // book puts a second end-of-central-directory record near the end of the
+    // file, and some readers (KOReader's crengine) take that one.
+    if (['jpg', 'jpeg', 'png', 'gif', 'mp3', 'mp4', 'webp'].includes(ext || '')) {
       return { method: 0x00, reason: 'Already compressed format' };
     }
 

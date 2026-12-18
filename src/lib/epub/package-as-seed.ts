@@ -8,7 +8,7 @@
  * project into browser storage (src/lib/import/boot-payload.ts) and edits
  * live there, exactly as today.
  *
- * The payload is the Active EPUB with SEED.zip and WITHOUT an embedded editor
+ * The payload is the Active EPUB with its SOURCE/ folder and WITHOUT an embedded editor
  * copy — the wrapper is the editor; nesting a second one is pure size.
  *
  * HTTP-only: fetching the app's own document needs the app origin. Note the
