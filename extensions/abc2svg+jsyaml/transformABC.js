@@ -143,19 +143,45 @@ function namespaceSvgIds(svg, prefix) {
 }
 
 /**
- * Confine the rules in an engraved line's <style> to scores. abc2svg writes
- * them for a page of music alone, so some are bare (.box, .stroke, tspan) and
- * would otherwise style the whole chapter. They stay in the SVG, for reading
- * systems that leave out the book's stylesheet.
+ * Confine the rules in an engraved line's <style> to its score. abc2svg writes
+ * them for a page of music alone, so its class names (.stroke, .box, .g, …)
+ * would otherwise style the whole chapter. Each class a rule names gets the
+ * score's prefix, in the rules and in the elements that carry it. Renaming
+ * rather than adding an ancestor selector keeps rules reaching what abc2svg
+ * draws through <use> (the staff lines of every line after the first): a
+ * <use> copy has no ancestors to match. A rule naming no class (a bare tspan)
+ * is confined by `.abc2svg-container` instead. The rules stay in the SVG, for
+ * reading systems that leave out the book's stylesheet. Classes no rule names
+ * (the extension's own, such as abc-repeat-link) are left as they are.
  */
-function scopeSvgStyle(style) {
-  style.textContent = style.textContent.replace(/(^|\})([^{}@]+)\{/g, (m, close, selectors) => {
-    const scoped = selectors
-      .split(',')
-      .map((sel) => (sel.trim() ? `.abc2svg-container ${sel.trim()}` : sel))
-      .join(',')
-    return `${close}${selectors.match(/^\s*/)[0]}${scoped}{`
-  })
+function scopeSvgClasses(svg, prefix) {
+  const styles = Array.from(svg.querySelectorAll('style'))
+  const defined = new Set()
+  for (const style of styles) {
+    for (const [, , selectors] of style.textContent.matchAll(/(^|\})([^{}@]+)\{/g)) {
+      for (const m of selectors.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) defined.add(m[1])
+    }
+  }
+  const rename = (name) => (defined.has(name) ? prefix + name : name)
+  for (const style of styles) {
+    style.textContent = style.textContent.replace(/(^|\})([^{}@]+)\{/g, (m, close, selectors) => {
+      const scoped = selectors
+        .split(',')
+        .map((sel) => {
+          const trimmed = sel.trim()
+          if (!trimmed) return sel
+          if (!/\.-?[_a-zA-Z]/.test(trimmed)) return `.abc2svg-container ${trimmed}`
+          return trimmed.replace(/\.(-?[_a-zA-Z][\w-]*)/g, (c, name) => `.${rename(name)}`)
+        })
+        .join(',')
+      return `${close}${selectors.match(/^\s*/)[0]}${scoped}{`
+    })
+  }
+  for (const el of [svg, ...svg.querySelectorAll('[class]')]) {
+    const value = el.getAttribute('class')
+    if (!value) continue
+    el.setAttribute('class', value.split(/\s+/).map(rename).join(' '))
+  }
 }
 
 /**
@@ -613,7 +639,7 @@ function engraveVariant(variant, { abcContent, scale, blockIndex, i, idref, repe
   variant.innerHTML = lines.join('')
   variant.querySelectorAll(':scope > svg').forEach((svg, n) => {
     namespaceSvgIds(svg, `abc${blockIndex}v${i}s${n + 1}-`)
-    svg.querySelectorAll('style').forEach(scopeSvgStyle)
+    scopeSvgClasses(svg, `abc${blockIndex}-`)
   })
 
   // Every link is known once the tune is engraved: give each target line's

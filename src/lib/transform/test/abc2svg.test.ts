@@ -135,8 +135,34 @@ describe('abc2svg transform', () => {
     const styles = [...doc.querySelectorAll('svg style')].map(st => st.textContent ?? '');
     expect(styles.length).toBeGreaterThan(0);
     for (const css of styles) {
-      for (const [, selectors] of css.matchAll(/(?:^|\})\s*([^{}]+)\{/g)) {
-        for (const sel of selectors.split(',')) expect(sel.trim()).toMatch(/^\.abc2svg-container /);
+      for (const [, selectors] of css.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+        for (const sel of selectors.split(',')) {
+          const trimmed = sel.trim();
+          // A class rule names the score's own classes; any other is confined.
+          if (trimmed.startsWith('.abc2svg-container ')) {
+            expect(trimmed.slice('.abc2svg-container '.length)).not.toMatch(/\./);
+          } else {
+            const names = [...trimmed.matchAll(/\.([\w-]+)/g)].map(m => m[1]);
+            expect(names.length).toBeGreaterThan(0);
+            for (const name of names) expect(name).toMatch(/^abc1-/);
+          }
+        }
+      }
+    }
+  });
+
+  it('styles what a line draws through <use>, such as its staff lines', () => {
+    // A <use> copy has no ancestors, so a rule that names one would not reach
+    // it: the lines after the first lost their staff lines that way.
+    const long = 'M:4/4\nL:1/4\nK:C\n' + 'CDEF | GABc | '.repeat(12) + '|]';
+    const doc = render(block('scales: { narrow: 1.9 }', long));
+    const used = [...doc.querySelectorAll('defs [class]')];
+    expect(used.length).toBeGreaterThan(0);
+    for (const el of used) {
+      const rules = el.closest('svg')!.querySelector('style')!.textContent ?? '';
+      for (const cls of el.getAttribute('class')!.split(/\s+/)) {
+        expect(cls).toMatch(/^abc1-/);
+        expect(rules).toMatch(new RegExp(`(^|[}\\s])\\.${cls}\\{`));
       }
     }
   });
