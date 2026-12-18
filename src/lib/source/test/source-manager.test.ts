@@ -235,9 +235,13 @@ describe('SourceManager', () => {
       ]);
       const zipBlob = await createZipBlobFromMockZip(maliciousZip);
 
-      await expect(sourceManager.extractSourceZip(workspaceId, zipBlob)).rejects.toThrow(
-        'Invalid file path'
-      );
+      // The bad name is skipped and reported; the rest of the source imports.
+      const result = await sourceManager.extractSourceZip(workspaceId, zipBlob);
+      expect(result.skipped).toEqual([
+        { name: 'SOURCE/../../../etc/passwd', reason: 'invalid path' },
+      ]);
+      expect(result.written).toEqual(['SOURCE/normal.txt']);
+      expect(await mockFileStorage.fileExists(workspaceId, 'SOURCE/normal.txt')).toBe(true);
     });
 
     it('should overwrite existing SOURCE/ files', async () => {
@@ -644,6 +648,63 @@ describe('SourceManager', () => {
       expect(await mockFileStorage.readTextFile(ws, 'SOURCE/main/SOURCE/text/ch.txt')).toBe(
         'orig\n'
       );
+    });
+  });
+
+  describe('importSourceEntries()', () => {
+    const entry = (name: string, text: string) => ({
+      name,
+      read: async () => new TextEncoder().encode(text).buffer as ArrayBuffer,
+    });
+
+    it('writes SOURCE files and skips the generated README, in any case', async () => {
+      const ws = 'import-readme';
+      await mockFileStorage.createWorkspace(ws);
+      const result = await sourceManager.importSourceEntries(ws, [
+        entry('SOURCE/settings.json', '{}'),
+        entry('SOURCE/README.txt', 'generated'),
+        entry('SOURCE/readme.TXT', 'generated'),
+      ]);
+      expect(result.written).toEqual(['SOURCE/settings.json']);
+      expect(result.skipped.map(s => s.reason)).toEqual(['generated', 'generated']);
+      expect(await mockFileStorage.fileExists(ws, 'SOURCE/README.txt')).toBe(false);
+    });
+
+    it('skips system files and reserved names one by one', async () => {
+      const ws = 'import-system';
+      await mockFileStorage.createWorkspace(ws);
+      const result = await sourceManager.importSourceEntries(ws, [
+        entry('SOURCE/extensions/katex/.DS_Store', 'x'),
+        entry('SOURCE/text/con.txt', 'x'),
+        entry('SOURCE/text/ch.txt', 'text'),
+      ]);
+      expect(result.written).toEqual(['SOURCE/text/ch.txt']);
+      expect(result.skipped).toHaveLength(2);
+    });
+
+    it('prefers a full base copy over a patch for the same file', async () => {
+      const ws = 'import-both-bases';
+      await mockFileStorage.createWorkspace(ws);
+      const result = await sourceManager.importSourceEntries(ws, [
+        entry('SOURCE/text/ch.txt', 'edited since\n'),
+        entry('SOURCE/main/SOURCE/text/ch.txt.patch', 'stale patch'),
+        entry('SOURCE/main/SOURCE/text/ch.txt', 'fresh base\n'),
+      ]);
+      expect(result.skipped).toEqual([
+        { name: 'SOURCE/main/SOURCE/text/ch.txt.patch', reason: 'full base present' },
+      ]);
+      expect(await mockFileStorage.readTextFile(ws, 'SOURCE/main/SOURCE/text/ch.txt')).toBe(
+        'fresh base\n'
+      );
+    });
+
+    it('throws when a write fails', async () => {
+      const ws = 'import-write-fail';
+      await mockFileStorage.createWorkspace(ws);
+      mockFileStorage.setFailureMode('write');
+      await expect(
+        sourceManager.importSourceEntries(ws, [entry('SOURCE/settings.json', '{}')])
+      ).rejects.toThrow('Failed to write file');
     });
   });
 });

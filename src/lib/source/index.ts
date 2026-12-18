@@ -10,7 +10,14 @@
 export { SourceManager } from './source-manager.js';
 
 // Utility functions
-export { SOURCE_ARCHIVE_NAME, SOURCE_ARCHIVE_NAMES } from './source-utils.js';
+export {
+  SOURCE_ARCHIVE_NAME,
+  SOURCE_ARCHIVE_NAMES,
+  SOURCE_README_PATH,
+  isSourceReadme,
+  sanitizeSourcePath,
+} from './source-utils.js';
+export type { SourceEntry, SourceImportResult } from './source-manager.js';
 
 // Chapter frontmatter (the leading `---` YAML block) and its store
 export {

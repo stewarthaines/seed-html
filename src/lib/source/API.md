@@ -78,31 +78,36 @@ if (sourceZip) {
 }
 ```
 
-#### extractSourceZip()
+#### importSourceEntries()
 
 ```typescript
-async extractSourceZip(workspaceId: string, sourceZipBlob: Blob): Promise<void>
+async importSourceEntries(workspaceId: string, entries: SourceEntry[]): Promise<SourceImportResult>
 ```
+
+Writes a book's SOURCE/ files into the workspace, whether they came from the book's `SOURCE/` folder or a legacy archive. `EPUBUnpacker` calls it for the folder; `extractSourceZip` calls it for an archive.
 
 **Input:**
 
-- `workspaceId: string` - Target workspace for extraction
-- `sourceZipBlob: Blob` - SOURCE.zip content to extract
+- `workspaceId: string` - Target workspace
+- `entries: SourceEntry[]` - `{ name, read() }` per file; `name` as found in the book or archive
 
-**Output:** `Promise<void>` - Resolves when extraction completes
+**Output:** `SourceImportResult` - `written` (workspace paths) and `skipped` (`{ name, reason }`)
 
-**Side Effects:**
+**Rules:**
 
-- Creates SOURCE/ directory structure in workspace
-- Writes all extracted files to workspace storage
-- Overwrites existing SOURCE/ files
+- A name that is not a valid SOURCE path (traversal, `.DS_Store`, `Thumbs.db`, reserved Windows names) skips that one file with reason `invalid path`; the rest import.
+- `SOURCE/README.txt` (any case) is skipped with reason `generated`: packaging writes it fresh every time and it is never kept in the workspace. The name is reserved; see `SOURCE_README_PATH` and `isSourceReadme`.
+- Current files are written before track-changes bases, so a `SOURCE/main/<path>.patch` can be rehydrated against the current content. A patch that cannot be applied is skipped and reported.
+- When a full base `SOURCE/main/<path>` and its `.patch` both arrive, the full copy wins.
+- A storage write failure throws `Failed to write file …`.
 
-**Usage:**
+#### extractSourceZip()
 
 ```typescript
-await sourceManager.extractSourceZip('workspace-123', sourceZipBlob);
-console.log('SOURCE.zip extracted to workspace');
+async extractSourceZip(workspaceId: string, sourceZipBlob: Blob): Promise<SourceImportResult>
 ```
+
+Imports a legacy editor-source archive (`SEED.zip`, or the older `SOURCE.zip`) by passing its entries to `importSourceEntries`. Same rules and result.
 
 #### hasSourceFiles()
 
@@ -293,8 +298,9 @@ async function unpackEPUBWithSource(epubBuffer: ArrayBuffer, workspaceId: string
   const sourceManager = new SourceManager(storage);
   const unpacker = new EPUBUnpacker(storage);
 
-  // Unpack normally - EPUBUnpacker handles SOURCE.zip automatically
-  const result = await unpacker.extractToWorkspace(zip, workspaceId);
+  // Unpack normally - EPUBUnpacker imports a SOURCE/ folder, or a root SEED.zip /
+  // SOURCE.zip, through importSourceEntries
+  const result = await unpacker.extractToWorkspace(zip, workspaceId, 'OEBPS/content.opf');
 
   // Validate SOURCE/ structure if it was extracted
   if (await sourceManager.hasSourceFiles(workspaceId)) {

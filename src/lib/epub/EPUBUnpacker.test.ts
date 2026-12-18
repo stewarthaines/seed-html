@@ -192,7 +192,7 @@ describe('EPUBUnpacker', () => {
       async archiveName => {
         const extractSpy = vi
           .spyOn(SourceManager.prototype, 'extractSourceZip')
-          .mockResolvedValue(undefined);
+          .mockResolvedValue({ written: [], skipped: [] });
 
         const mockFile = new File(['mock epub data'], 'test.epub', {
           type: 'application/epub+zip',
@@ -309,6 +309,120 @@ describe('EPUBUnpacker', () => {
 
       expect(result.isValid).toBe(false);
       expect(result.validation.errors.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('the book source on import', () => {
+    const CONTAINER =
+      '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">' +
+      '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>';
+    const OPF_WITH_LINK =
+      '<?xml version="1.0" encoding="utf-8"?>\n<package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="id">' +
+      '<metadata><link rel="seedhtml:source" href="../SOURCE/README.txt" media-type="text/plain"/></metadata>' +
+      '<manifest/><spine/></package>';
+
+    const unpackWith = async (extra: ZipEntry[], opf = '<package></package>') => {
+      const { Zip } = await import('../zip/index.js');
+      (Zip as any).mockReturnValue(
+        createMockZip([
+          createMockZipEntry('mimetype', 'application/epub+zip'),
+          createMockZipEntry('META-INF/container.xml', CONTAINER),
+          createMockZipEntry('OEBPS/content.opf', opf),
+          ...extra,
+        ])
+      );
+      mockStorage.writeFile.mockResolvedValue(true);
+      mockStorage.writeTextFile.mockResolvedValue(true);
+      mockStorage.createWorkspace.mockResolvedValue(true);
+      const file = new File(['epub'], 'book.epub', { type: 'application/epub+zip' });
+      return unpacker.unpackEPUB(file, 'ws');
+    };
+
+    const writtenPaths = () => [
+      ...mockStorage.writeFile.mock.calls.map((c: any[]) => c[1]),
+      ...mockStorage.writeTextFile.mock.calls.map((c: any[]) => c[1]),
+    ];
+
+    it('hands a SOURCE/ folder to the source manager, not the generic write', async () => {
+      const importSpy = vi
+        .spyOn(SourceManager.prototype, 'importSourceEntries')
+        .mockResolvedValue({ written: ['SOURCE/settings.json'], skipped: [] });
+
+      const result = await unpackWith([
+        createMockZipEntry('SOURCE/settings.json', '{}'),
+        createMockZipEntry('SOURCE/text/ch.txt', 'text'),
+      ]);
+
+      expect(result.success).toBe(true);
+      expect(importSpy).toHaveBeenCalledTimes(1);
+      expect(importSpy.mock.calls[0][1].map(e => e.name)).toEqual([
+        'SOURCE/settings.json',
+        'SOURCE/text/ch.txt',
+      ]);
+      expect(writtenPaths().some((p: string) => p.startsWith('SOURCE/'))).toBe(false);
+      importSpy.mockRestore();
+    });
+
+    it('skips aliased spellings of SOURCE/ paths', async () => {
+      const importSpy = vi
+        .spyOn(SourceManager.prototype, 'importSourceEntries')
+        .mockResolvedValue({ written: [], skipped: [] });
+
+      await unpackWith([
+        createMockZipEntry('SOURCE/settings.json', '{}'),
+        createMockZipEntry('SOURCE//settings.json', 'evil'),
+        createMockZipEntry('./SOURCE/scripts/x.js', 'evil'),
+        createMockZipEntry('SOURCE\\scripts\\y.js', 'evil'),
+      ]);
+
+      expect(importSpy.mock.calls[0][1].map(e => e.name)).toEqual(['SOURCE/settings.json']);
+      expect(writtenPaths()).not.toContain('SOURCE//settings.json');
+      expect(writtenPaths()).not.toContain('./SOURCE/scripts/x.js');
+      expect(writtenPaths()).not.toContain('SOURCE\\scripts\\y.js');
+      importSpy.mockRestore();
+    });
+
+    it('takes an archive only at the container root', async () => {
+      const extractSpy = vi
+        .spyOn(SourceManager.prototype, 'extractSourceZip')
+        .mockResolvedValue({ written: [], skipped: [] });
+
+      await unpackWith([createMockZipEntry('OEBPS/downloads/SOURCE.zip', 'a download')]);
+
+      expect(extractSpy).not.toHaveBeenCalled();
+      expect(writtenPaths()).toContain('OEBPS/downloads/SOURCE.zip');
+      extractSpy.mockRestore();
+    });
+
+    it('prefers the folder when a book carries both', async () => {
+      const importSpy = vi
+        .spyOn(SourceManager.prototype, 'importSourceEntries')
+        .mockResolvedValue({ written: [], skipped: [] });
+      const extractSpy = vi
+        .spyOn(SourceManager.prototype, 'extractSourceZip')
+        .mockResolvedValue({ written: [], skipped: [] });
+
+      const result = await unpackWith([
+        createMockZipEntry('SOURCE/settings.json', '{}'),
+        createMockZipEntry('SEED.zip', 'archive'),
+      ]);
+
+      expect(importSpy).toHaveBeenCalledTimes(1);
+      expect(extractSpy).not.toHaveBeenCalled();
+      expect(result.success).toBe(true);
+      importSpy.mockRestore();
+      extractSpy.mockRestore();
+    });
+
+    it('removes the source link from the stored package document', async () => {
+      await unpackWith([], OPF_WITH_LINK);
+
+      const opfWrite = mockStorage.writeTextFile.mock.calls.find(
+        (c: any[]) => c[1] === 'OEBPS/content.opf'
+      );
+      expect(opfWrite).toBeDefined();
+      expect(opfWrite[2]).not.toContain('seedhtml:source');
+      expect(opfWrite[2]).toContain('<spine');
     });
   });
 });

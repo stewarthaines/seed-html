@@ -22,6 +22,20 @@ const LEGACY_SOURCE_ARCHIVE_NAME = 'SOURCE.zip';
 export const SOURCE_ARCHIVE_NAMES = [SOURCE_ARCHIVE_NAME, LEGACY_SOURCE_ARCHIVE_NAME];
 
 /**
+ * The README packaging writes at the top of the book's SOURCE/ folder, saying
+ * what the folder is. It describes the current layout, so it is generated on
+ * every package and never kept in the workspace: imports skip it and packaging
+ * ignores a workspace file of the same name. The name is reserved.
+ */
+export const SOURCE_README_PATH = 'SOURCE/README.txt';
+
+/** Whether a SOURCE path is the generated README (case-insensitive, as EPUB
+ *  checkers compare container names). */
+export function isSourceReadme(path: string): boolean {
+  return path.toLowerCase() === SOURCE_README_PATH.toLowerCase();
+}
+
+/**
  * Classify a SOURCE/ file by its path and extension
  */
 export function classifySourceFile(path: string): SourceFileType {
