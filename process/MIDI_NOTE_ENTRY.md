@@ -1,6 +1,6 @@
 # MIDI note entry plugin
 
-Status: plan, 18 December 2026, revised after a Fable review the same day (record at the end). Phase 0 spike done the same day (findings below); phase 1 next.
+Status: plan, 18 December 2026, revised after a Fable review the same day (record at the end). Phase 0 spike and phase 1 done the same day; phase 2 next.
 
 ## Why
 
@@ -58,7 +58,7 @@ Two pure, unit-tested functions on the text before the caret.
 
 **Key in force**, matching abc2svg's `new_key` and `get_key` (`abc2svg-1.js` about 6716–6777, 9581–9596):
 
-- Find the enclosing fenced block (`` ```abc2svg ``) and skip its YAML frontmatter; outside a block, the panel says so and writes nothing.
+- Find the enclosing fenced `abc2svg` block and skip its YAML frontmatter; outside a block, the panel says so and writes nothing.
 - Each `X:` starts over. A header `K:` applies to every voice; a body `K:` or inline `[K:]` applies to the current voice only, so the reader tracks `V:` lines and inline `[V:]`.
 - The tonic is an uppercase `A`–`G` with an optional `#`/`b`. Clef-only forms (`K:bass`, `[K:treble]`, `K:alto`, `K:clef=bass`) change the clef and leave the key alone; `SYNTAX.md` (about 86) shows they occur.
 - Modes by their first three letters, case-insensitive: `maj`, `ion`, `min`, `aeo`, `dor`, `phr`, `lyd`, `mix`, `loc`; a bare `m` is minor only at the end or before whitespace (`K:Am clef=bass`).
@@ -90,7 +90,7 @@ Not tested: Firefox on readitinabook.com, where the site permission add-on is ex
 ## Phases
 
 0. **Spike (half a day).** A throwaway panel page that asks for MIDI on a click, lists devices and logs note-ons, with the author's keyboard. Confirms: no `allow` needed; the permission flow in Chrome, and in Firefox on localhost and on readitinabook.com; that `execCommand('insertText')` into the textarea keeps Cmd-Z working in Firefox and Chrome; time from the last note to the preview. Findings recorded here.
-1. **Host: undo-friendly insert** (both insert paths, one helper, browser test). Its own commit.
+1. **Host: undo-friendly insert** (both insert paths, one helper, browser test). Its own commit. Done 18 December 2026: `insertIntoTextarea` in `src/lib/editor/insert-text.ts`, used by `insertClipDirective` (plugin panels, generators, the built-in clip editor) and `insertDroppedText` (dropped files and images); unit tests for the fallbacks and a Chromium test (`npm run test:plugins`) that the insert and the edit before it can both be undone, which fails with the old splice.
 2. **Host wiring and the plugin.** Panel wiring and the optional OPFS handle; then the plugin: permission button, device picker, armed/paused, key selector, octave shift, spelling with per-letter-and-octave bar state, chords, leading-space separation, rest and bar buttons, optional echo tone, the not-available state. Pure functions (spelling, chord grouping, bar state) unit-tested; the panel tested with a fake `MIDIAccess` that sends note-ons and checks the `insert` messages. `package.json` carries `seedhtmlPlugin.name` and a description (`scripts/readme-extensions.mjs` about 76). UI strings in `locales/*.po` for every catalog, JSON regenerated, short and saying what the author gains.
 3. **Cursor context.** The `cursor` message and the collapsed-caret hook in the host; `contract.ts` guards, `src/lib/plugins/API.md` and the DECISIONS wording updated with it; the key and bar readers above.
 4. **Small extras, only if wanted:** sustain pedal (controller 64) for a bar line; a scientific-pitch mode (`A4`) for `score: start:` frontmatter and prose.
