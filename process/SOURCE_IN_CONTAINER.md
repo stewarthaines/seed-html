@@ -1,6 +1,6 @@
 # The source travels as a folder, not an archive
 
-Status: plan, 18 December 2026. Reviewed against the code and specs (Fable, same day); findings folded in. Not started.
+Status: 18 December 2026. Reviewed against the code and specs (Fable, same day); findings folded in. Phases 0 and 1 done on branch `source-in-container`.
 
 ## Why
 
