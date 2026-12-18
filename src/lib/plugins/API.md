@@ -133,7 +133,7 @@ Sent once the plugin has posted `plugin-ready`. Provides:
 }
 ```
 
-Inserts a string at the cursor position in the currently active textarea. The content is always a plain string — HTML, markdown, or plain text — assembled by the plugin. The main app performs the insertion without interpreting the format. Used by `panel` plugins.
+Inserts a string at the cursor position in the currently active textarea. The content is always a plain string — HTML, markdown, or plain text — assembled by the plugin. The main app performs the insertion without interpreting the format. Used by `panel` plugins. The insertion goes through the browser's own editing (`insertIntoTextarea`, `src/lib/editor/insert-text.ts`), so the author can undo it, and the edits before it, with Cmd-Z.
 
 ### Plugin → Main → Plugin (describing the book for a PDF)
 

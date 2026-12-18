@@ -50,6 +50,7 @@
     mediaDuration,
   } from '$lib/import/import-media.js';
   import { showToast } from '$lib/stores/toast.svelte.js';
+  import { insertIntoTextarea } from '$lib/editor/insert-text.js';
   import { BASE_PREFIX } from '$lib/track-changes/base-snapshot.js';
   import { diffSegments, applySelectedHunks, markIntraLine } from '$lib/track-changes/hunks.js';
   import { persisted, asInt } from '$lib/state/persisted.svelte.js';
@@ -269,25 +270,8 @@
   function insertClipDirective(clipText: string): void {
     const textarea = textContentPane === 1 ? pane1Textarea : pane2Textarea;
     if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const currentValue = textarea.value;
-
-    // Insert the clip directive at cursor position
-    const newValue = currentValue.slice(0, start) + clipText + currentValue.slice(end);
-    textarea.value = newValue;
-
-    // Update cursor position after insertion
-    const newCursorPos = start + clipText.length;
-    textarea.setSelectionRange(newCursorPos, newCursorPos);
-
-    // Trigger input event to update store
-    const inputEvent = new Event('input', { bubbles: true });
-    textarea.dispatchEvent(inputEvent);
-
-    // Focus back to textarea
-    textarea.focus();
+    // Through the browser's editing, so Cmd-Z can take it out again.
+    insertIntoTextarea(textarea, clipText);
   }
 
   // A recording from the audio plugin, or a map from the place-maps plugin,
@@ -478,8 +462,8 @@
     insertDroppedText(pane, snippet, selection);
   }
 
-  // The insertClipDirective splice, generalised to a given pane and an optional
-  // post-insert selection (offsets relative to the inserted text).
+  // insertClipDirective for a given pane, with an optional post-insert
+  // selection (offsets relative to the inserted text).
   function insertDroppedText(
     pane: 1 | 2,
     text: string,
@@ -487,18 +471,7 @@
   ): void {
     const textarea = pane === 1 ? pane1Textarea : pane2Textarea;
     if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
-    if (select) {
-      textarea.setSelectionRange(start + select.start, start + select.end);
-    } else {
-      const pos = start + text.length;
-      textarea.setSelectionRange(pos, pos);
-    }
-    // Trigger input so the file store persists the change.
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    textarea.focus();
+    insertIntoTextarea(textarea, text, select);
   }
 
   /**

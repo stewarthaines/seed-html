@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Undo works after inserting an audio clip, an image, a map or generated text, and no longer forgets the typing before it.
 - A mistyped @media rule in a book's stylesheet no longer stops the PDF from being made.
 - In READ.html on its own, outside SEED.html, the Score player's play buttons now show their icons.
 - Score warnings in the preview say which score and line they come from, and a score that can't be engraved no longer stops the rest of the chapter. Books get this once the abc2svg extension is removed and added again.
