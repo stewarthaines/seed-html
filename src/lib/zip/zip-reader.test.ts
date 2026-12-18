@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { Zip } from './zip-reader.js';
 
 // Mock the utils module
-vi.mock('./utils.js', () => ({
+vi.mock('./utils.js', async importOriginal => ({
+  readFileName: (await importOriginal<typeof import('./utils.js')>()).readFileName,
   bufferToStream: vi.fn(
     buffer =>
       new ReadableStream({

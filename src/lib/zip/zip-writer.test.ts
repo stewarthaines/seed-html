@@ -3,6 +3,7 @@ import { ZipWriter } from './zip-writer.js';
 
 // Mock the utils module
 vi.mock('./utils.js', () => ({
+  ZIP_FLAG_UTF8: 0x0800,
   bufferToStream: vi.fn(
     buffer =>
       new ReadableStream({

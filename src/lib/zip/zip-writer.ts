@@ -1,5 +1,11 @@
-import { bufferToStream, streamToBlob } from './utils.js';
+import { bufferToStream, streamToBlob, ZIP_FLAG_UTF8 } from './utils.js';
 import type { ZipWriterEntry, AddFileOptions, DosTime, SupportedDataType } from './types.js';
+
+/** Header flags for an encoded name: the UTF-8 bit when any byte is non-ASCII,
+ *  so unzip tools show such names correctly; plain ASCII names stay unflagged. */
+function nameFlags(nameBytes: Uint8Array): number {
+  return nameBytes.some(b => b > 0x7f) ? ZIP_FLAG_UTF8 : 0;
+}
 
 /**
  * ZIP file writer with compression capabilities
@@ -159,8 +165,8 @@ export class ZipWriter {
     view.setUint32(0, 0x04034b50, true);
     // Version needed to extract
     view.setUint16(4, 20, true);
-    // General purpose bit flag
-    view.setUint16(6, 0, true);
+    // General purpose bit flag: bit 11 when the name is not plain ASCII
+    view.setUint16(6, nameFlags(fileNameBytes), true);
     // Compression method
     view.setUint16(8, entry.compressionMethod, true);
     // Last mod time & date (simplified - using current time)
@@ -199,8 +205,8 @@ export class ZipWriter {
     view.setUint16(4, 20, true);
     // Version needed to extract
     view.setUint16(6, 20, true);
-    // General purpose bit flag
-    view.setUint16(8, 0, true);
+    // General purpose bit flag: bit 11 when the name is not plain ASCII
+    view.setUint16(8, nameFlags(fileNameBytes), true);
     // Compression method
     view.setUint16(10, entry.compressionMethod, true);
     // Last mod time & date
