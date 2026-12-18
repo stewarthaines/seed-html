@@ -24,11 +24,12 @@
     shift: number;
     spaced: boolean;
     hear: boolean;
+    armed: boolean;
     device: DevicePreference | null;
   }
 
   function load(): Saved {
-    const defaults: Saved = { tonic: 'C', mode: 'major', shift: 0, spaced: true, hear: false, device: null };
+    const defaults: Saved = { tonic: 'C', mode: 'major', shift: 0, spaced: true, hear: false, armed: true, device: null };
     try {
       const saved = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Saved>;
       return {
@@ -36,8 +37,8 @@
         mode: MODES.includes(saved.mode as Mode) ? saved.mode! : defaults.mode,
         shift: [-2, -1, 0, 1, 2].includes(saved.shift ?? NaN) ? saved.shift! : defaults.shift,
         spaced: typeof saved.spaced === 'boolean' ? saved.spaced : defaults.spaced,
-        // The tone needs a click here to start, so it is never on at load.
-        hear: false,
+        hear: typeof saved.hear === 'boolean' ? saved.hear : defaults.hear,
+        armed: typeof saved.armed === 'boolean' ? saved.armed : defaults.armed,
         device:
           typeof saved.device?.id === 'string' && typeof saved.device?.name === 'string'
             ? { id: saved.device.id, name: saved.device.name }
@@ -53,12 +54,12 @@
   let mode = $state<Mode>(saved.mode);
   let shift = $state(saved.shift);
   let spaced = $state(saved.spaced);
-  let hear = $state(false);
-  let armed = $state(true);
+  let hear = $state(saved.hear);
+  let armed = $state(saved.armed);
   let device = $state<DevicePreference | null>(saved.device);
 
   $effect(() => {
-    const value: Saved = { tonic, mode, shift, spaced, hear: false, device };
+    const value: Saved = { tonic, mode, shift, spaced, hear, armed, device };
     try {
       localStorage.setItem(STORE, JSON.stringify(value));
     } catch {
@@ -73,9 +74,12 @@
 
   // Set by the keyboard's volume knob (controller 7 or 20); full until it moves.
   let volume = 1;
-  let audio: AudioContext | null = null;
+  // Started on load when the tone was left on. The browser may hold it
+  // suspended until the panel is clicked; `wake` resumes it then.
+  let audio: AudioContext | null = hear ? new AudioContext() : null;
   function tone(midi: number): void {
     if (!hear || !audio || volume === 0) return;
+    if (audio.state === 'suspended') void audio.resume();
     const now = audio.currentTime;
     const osc = audio.createOscillator();
     const gain = audio.createGain();
@@ -91,6 +95,10 @@
     // The click that turns it on is the gesture that lets the AudioContext start.
     if (hear && !audio) audio = new AudioContext();
     if (hear) void audio?.resume();
+  }
+
+  function wake(): void {
+    if (hear && audio?.state === 'suspended') void audio.resume();
   }
 
   const entry = new NoteEntry(
@@ -163,6 +171,9 @@
     void audio?.close();
   });
 </script>
+
+<!-- Any click or key in the panel may resume a tone the browser held back. -->
+<svelte:window onpointerdown={wake} onkeydown={wake} />
 
 <div class="midi-panel">
   {#if !supported}
