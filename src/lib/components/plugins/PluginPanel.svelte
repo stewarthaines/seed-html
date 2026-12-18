@@ -28,8 +28,9 @@
     pluginUrl: string;
     /** Identifier echoed to the plugin in its `init` message. */
     projectId: string;
-    /** Directory handle handed over in `init`; null (no OPFS backend) fails over. */
-    getDirHandle: () => Promise<FileSystemDirectoryHandle | null>;
+    /** Directory handle handed over in `init`; null (no OPFS backend) fails over.
+     *  Omit for a plugin that reads no book files: it then gets no `init`. */
+    getDirHandle?: () => Promise<FileSystemDirectoryHandle | null>;
     /** Receives the payload of the plugin's `insert` messages. */
     onInsert?: (content: string) => void;
     /** Adds a file the plugin made to the book and resolves to its href;
@@ -132,7 +133,7 @@
 
   async function sendPluginInit(): Promise<void> {
     const frameWindow = pluginFrame?.contentWindow;
-    if (!frameWindow) return;
+    if (!frameWindow || !getDirHandle) return;
     const handle = await getDirHandle();
     if (!handle) {
       // No OPFS backend (e.g. the IndexedDB fallback) — the plugin can't work

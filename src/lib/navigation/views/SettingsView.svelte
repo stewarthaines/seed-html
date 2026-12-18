@@ -47,6 +47,7 @@
     removeSeedHtml,
   } from '../../epub/seed-html.js';
   import type { PluginManifestEntry } from '../../plugins/contract';
+  import { pluginSupported } from '../../plugins/plugin-registry';
   import PluginFrame from '../../components/plugins/PluginFrame.svelte';
   import { settingsSection } from '../../stores/settings-section.js';
   import type { ExtensionCatalogEntry } from '../../extensions/extension-catalog';
@@ -973,7 +974,11 @@
       items.push({
         id: 'plugins',
         label: $t('Plugins'),
-        summary: $t('{n} on', { n: enabledPluginIds.length }),
+        summary: $t('{n} on', {
+          n: availablePlugins.filter(
+            plugin => enabledPluginIds.includes(plugin.id) && pluginSupported(plugin.id)
+          ).length,
+        }),
       });
     }
     if (publishPluginUrl && getPublishDirHandle) {
@@ -1394,16 +1399,24 @@
           {/if}
         {:else if activeSection === 'plugins'}
           {#each availablePlugins as plugin (plugin.id)}
+            {@const supported = pluginSupported(plugin.id)}
             <div class="setting-group">
-              <label class="setting-label">
+              <label class="setting-label" class:setting-label-disabled={!supported}>
                 <input
                   type="checkbox"
-                  checked={enabledPluginIds.includes(plugin.id)}
+                  checked={supported && enabledPluginIds.includes(plugin.id)}
+                  disabled={!supported}
+                  aria-describedby={supported ? undefined : `plugin-unsupported-${plugin.id}`}
                   onchange={event =>
                     onTogglePlugin?.(plugin.id, (event.target as HTMLInputElement).checked)}
                 />
                 <span class="setting-text">{plugin.name}</span>
               </label>
+              {#if !supported}
+                <p id="plugin-unsupported-{plugin.id}" class="setting-description">
+                  {$t('Not available in this browser.')}
+                </p>
+              {/if}
             </div>
           {/each}
         {:else if activeSection === 'destinations'}
@@ -2327,6 +2340,11 @@
     align-items: flex-start;
     gap: 0.5rem;
     cursor: pointer;
+  }
+
+  .setting-label-disabled {
+    cursor: default;
+    color: var(--color-text-tertiary);
   }
 
   .setting-label input[type='checkbox'] {

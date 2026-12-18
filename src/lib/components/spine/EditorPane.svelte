@@ -104,6 +104,7 @@
     audioPluginUrl = null,
     photoPluginUrl = null,
     placeMapsPluginUrl = null,
+    midiPluginUrl = null,
     chapterId = null,
     onWorkspaceUpdate,
   }: {
@@ -163,6 +164,8 @@
     photoPluginUrl?: string | null;
     /** place-maps plugin entry, when available + enabled; null hides the panel. */
     placeMapsPluginUrl?: string | null;
+    /** midi-note-entry plugin entry, when available + enabled; null hides the panel. */
+    midiPluginUrl?: string | null;
     /** Spine item id of the open chapter — the photo-regions and place-maps
         panels scope to it. */
     chapterId?: string | null;
@@ -697,12 +700,13 @@
   // Insert panels (audio clip editor / images / generators): one active at a
   // time. The per-panel `…Visible` names survive as deriveds so the render
   // blocks read as before.
-  type InsertPanelId = 'audio' | 'images' | 'regions' | 'places' | 'generators';
+  type InsertPanelId = 'audio' | 'images' | 'regions' | 'places' | 'midi' | 'generators';
   let activeInsertPanel = $state<InsertPanelId | null>(null);
   const audioEditorVisible = $derived(activeInsertPanel === 'audio');
   const mediaBrowserVisible = $derived(activeInsertPanel === 'images');
   const photoRegionsVisible = $derived(activeInsertPanel === 'regions');
   const placeMapsVisible = $derived(activeInsertPanel === 'places');
+  const midiVisible = $derived(activeInsertPanel === 'midi');
   const generatorPanelVisible = $derived(activeInsertPanel === 'generators');
 
   let textareaSelection = $state<{ start: number; end: number } | null>(null);
@@ -750,6 +754,10 @@
     // Plugin-only too. Offered without any images: it makes the map files.
     if (textPaneActive && workspace && placeMapsPluginUrl) {
       list.push({ id: 'places', label: $t('Place Maps') });
+    }
+    // Plugin-only; it reads no book files.
+    if (textPaneActive && midiPluginUrl) {
+      list.push({ id: 'midi', label: $t('MIDI Note Entry') });
     }
     if (textPaneActive && hasGenerators) {
       list.push({ id: 'generators', label: $t('Generators') });
@@ -1287,6 +1295,20 @@
         onAddMedia={addPluginMediaFile}
         activeChapterId={chapterId ?? undefined}
         title={$t('Place Maps')}
+      />
+    </div>
+  {/if}
+
+  <!-- MIDI note entry: writes the notes played on a MIDI keyboard at the
+       cursor. Plugin-only; it reads no book files, so it gets no handle. -->
+  {#if midiVisible && midiPluginUrl && textPaneActive && workspace}
+    <div class="insert-panel-host">
+      {@render insertPanelClose($t('MIDI Note Entry'))}
+      <PluginPanel
+        pluginUrl={midiPluginUrl}
+        projectId={workspace.id}
+        onInsert={insertClipDirective}
+        title={$t('MIDI Note Entry')}
       />
     </div>
   {/if}

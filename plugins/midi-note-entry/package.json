@@ -1,0 +1,32 @@
+{
+  "name": "midi-note-entry",
+  "version": "0.1.0",
+  "description": "Writes the notes played on a MIDI keyboard into an ABC score at the cursor, spelled for the key.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 8004",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "svelte": "^5.55.9",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-singlefile": "^2.3.3"
+  },
+  "seedhtmlPlugin": {
+    "id": "midi-note-entry",
+    "name": "MIDI Note Entry",
+    "presentation": "panel",
+    "buildEntry": "dist/plugin.html"
+  },
+  "keywords": [
+    "epub",
+    "abc",
+    "midi",
+    "music",
+    "plugin"
+  ],
+  "license": "MIT"
+}

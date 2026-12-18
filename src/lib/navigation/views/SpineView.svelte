@@ -77,6 +77,7 @@
     audioPluginUrl = null,
     photoPluginUrl = null,
     placeMapsPluginUrl = null,
+    midiPluginUrl = null,
     onPreviewUpdate,
     onWorkspaceUpdate,
     pendingEditorSelection = null,
@@ -100,6 +101,8 @@
     photoPluginUrl?: string | null;
     /** place-maps plugin entry, when available + enabled; null hides its panel. */
     placeMapsPluginUrl?: string | null;
+    /** midi-note-entry plugin entry, when available + enabled; null hides its panel. */
+    midiPluginUrl?: string | null;
     onPreviewUpdate?: (detail: {
       xhtmlContent: string;
       /** The XHTML as written to the workspace this render (no blob URLs).
@@ -1763,6 +1766,7 @@
       {audioPluginUrl}
       {photoPluginUrl}
       {placeMapsPluginUrl}
+      {midiPluginUrl}
       chapterId={selectedItemId}
       onWorkspaceUpdate={ws => onWorkspaceUpdate?.(ws)}
     />

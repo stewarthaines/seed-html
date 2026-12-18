@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A MIDI keyboard can write notes into a score as you play, spelled for the key, in Chrome and Firefox: turn on the MIDI Note Entry plugin in Settings.
+
 ### Changed
 
 - PDFs are set in Noto fonts that come with the app, so a new book makes an accessible PDF without font problems. A book that names its own print fonts keeps them.

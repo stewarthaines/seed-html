@@ -96,15 +96,37 @@ export function resolvePluginEntryUrl(
 }
 
 /**
- * A plugin is used only when it is both available (in the manifest) and enabled
- * by the user. Pure helper so callers can combine manifest + settings state.
+ * Browser features a plugin cannot work without, by plugin id. A plugin whose
+ * feature is missing cannot be turned on (its Settings toggle is disabled) and
+ * is never active, whatever the saved settings say.
+ */
+const REQUIRED_FEATURES: Record<string, (nav: Navigator) => boolean> = {
+  // Web MIDI: Chrome and Firefox; not Safari.
+  'midi-note-entry': nav => typeof nav.requestMIDIAccess === 'function',
+};
+
+/** Whether this browser has what the plugin needs. */
+export function pluginSupported(
+  id: string,
+  nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator
+): boolean {
+  const test = REQUIRED_FEATURES[id];
+  if (!test) return true;
+  return nav ? test(nav) : false;
+}
+
+/**
+ * A plugin is used only when it is available (in the manifest), enabled by the
+ * user and supported by this browser. Pure helper so callers can combine
+ * manifest + settings state.
  */
 export function findActivePlugin(
   available: PluginManifestEntry[],
   enabledIds: Iterable<string>,
-  id: string
+  id: string,
+  nav?: Navigator
 ): PluginManifestEntry | null {
   const enabled = new Set(enabledIds);
-  if (!enabled.has(id)) return null;
+  if (!enabled.has(id) || !pluginSupported(id, nav)) return null;
   return available.find(entry => entry.id === id) ?? null;
 }

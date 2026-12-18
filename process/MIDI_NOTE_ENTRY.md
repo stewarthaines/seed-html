@@ -1,6 +1,6 @@
 # MIDI note entry plugin
 
-Status: plan, 18 December 2026, revised after a Fable review the same day (record at the end). Phase 0 spike and phase 1 done the same day; phase 2 next.
+Status: plan, 18 December 2026, revised after a Fable review the same day (record at the end). Phases 0 to 2 done the same day; phase 2 awaits the author's keyboard test and one phase 2 decision (spacing, taken provisionally, below).
 
 ## Why
 
@@ -58,7 +58,7 @@ Two pure, unit-tested functions on the text before the caret.
 
 **Key in force**, matching abc2svg's `new_key` and `get_key` (`abc2svg-1.js` about 6716–6777, 9581–9596):
 
-- Find the enclosing fenced `abc2svg` block and skip its YAML frontmatter; outside a block, the panel says so and writes nothing.
+- Find the enclosing fenced `abc2svg` or `abcjs` block (both take ABC with optional YAML frontmatter) and skip the frontmatter; outside a block, the panel says so and writes nothing. abcjs may carry accidentals across octaves where abc2svg does not; the rule of writing an explicit mark when another octave of the letter was altered in the bar is right under both. Other notations can be added as fence names later.
 - Each `X:` starts over. A header `K:` applies to every voice; a body `K:` or inline `[K:]` applies to the current voice only, so the reader tracks `V:` lines and inline `[V:]`.
 - The tonic is an uppercase `A`–`G` with an optional `#`/`b`. Clef-only forms (`K:bass`, `[K:treble]`, `K:alto`, `K:clef=bass`) change the clef and leave the key alone; `SYNTAX.md` (about 86) shows they occur.
 - Modes by their first three letters, case-insensitive: `maj`, `ion`, `min`, `aeo`, `dor`, `phr`, `lyd`, `mix`, `loc`; a bare `m` is minor only at the end or before whitespace (`K:Am clef=bass`).
@@ -92,6 +92,7 @@ Not tested: Firefox on readitinabook.com, where the site permission add-on is ex
 0. **Spike (half a day).** A throwaway panel page that asks for MIDI on a click, lists devices and logs note-ons, with the author's keyboard. Confirms: no `allow` needed; the permission flow in Chrome, and in Firefox on localhost and on readitinabook.com; that `execCommand('insertText')` into the textarea keeps Cmd-Z working in Firefox and Chrome; time from the last note to the preview. Findings recorded here.
 1. **Host: undo-friendly insert** (both insert paths, one helper, browser test). Its own commit. Done 18 December 2026: `insertIntoTextarea` in `src/lib/editor/insert-text.ts`, used by `insertClipDirective` (plugin panels, generators, the built-in clip editor) and `insertDroppedText` (dropped files and images); unit tests for the fallbacks and a Chromium test (`npm run test:plugins`) that the insert and the edit before it can both be undone, which fails with the old splice.
 2. **Host wiring and the plugin.** Panel wiring and the optional OPFS handle; then the plugin: permission button, device picker, armed/paused, key selector, octave shift, spelling with per-letter-and-octave bar state, chords, leading-space separation, rest and bar buttons, optional echo tone, the not-available state. Pure functions (spelling, chord grouping, bar state) unit-tested; the panel tested with a fake `MIDIAccess` that sends note-ons and checks the `insert` messages. `package.json` carries `seedhtmlPlugin.name` and a description (`scripts/readme-extensions.mjs` about 76). UI strings in `locales/*.po` for every catalog, JSON regenerated, short and saying what the author gains.
+   Done 18 December 2026, provisionally: `plugins/midi-note-entry/` (`spell.ts` and `entry.ts`, pure and unit-tested; `App.svelte` the panel). Where `navigator.requestMIDIAccess` is missing (Safari), the plugin cannot be turned on: its Settings toggle is disabled with "Not available in this browser.", and `findActivePlugin` never returns it, whatever the saved settings say (author's decision; `pluginSupported` in `src/lib/plugins/plugin-registry.ts` holds the feature test per plugin). Elsewhere the panel is offered in every book once the plugin is enabled (author's decision); `PluginPanel`'s `getDirHandle` is now optional, and a panel without it gets no `init`. Notes are spaced by default, with a switch for writing them together. Until phase 3 reads the score, the panel cannot know whether the author has typed a bar line, so it never leaves an accidental for the bar to imply: a repeated F♯ in a bar is written `^F ^F`, and a bar line typed by hand does not clear its accidentals (the panel's own bar-line button does). Checked in Chromium with a fake keyboard (Playwright's browser has no MIDI): G major, `G =F ^F [G,B,D] | =F z`, and Cmd-Z takes the last insert out. The settings (key, octave, spacing, and the keyboard chosen, by id and name) are kept in this browser's local storage; the chosen keyboard is taken again when the panel reopens or the keyboard reconnects. Where the browser already allows MIDI (`navigator.permissions.query({ name: 'midi' })` says granted), the panel connects on opening without the button. "Hear notes" sounds what is played even while "Write notes" is off, so the author can play without writing (author's request). The keyboard's volume knob sets the tone's loudness, never what is written: controller 7 (MIDI's channel volume) or 20 (what the author's iRig KEYS MINI knob sends), on any channel; other controllers are ignored (author's decision, over a "learn this knob" step). The level is not kept: each opening starts at full until the knob moves.
 3. **Cursor context.** The `cursor` message and the collapsed-caret hook in the host; `contract.ts` guards, `src/lib/plugins/API.md` and the DECISIONS wording updated with it; the key and bar readers above.
 4. **Small extras, only if wanted:** sustain pedal (controller 64) for a bar line; a scientific-pitch mode (`A4`) for `score: start:` frontmatter and prose.
 
@@ -113,9 +114,9 @@ Device: the author's keyboard in Chrome and Firefox, writing into an ABC block i
 
 One at a time, when their phase comes:
 
-- Phase 2: is a Chrome-and-Firefox-only tool acceptable, with Safari saying MIDI is not available?
+- Phase 2: is a Chrome-and-Firefox-only tool acceptable? Decided: yes; in Safari the plugin's toggle is disabled and the panel never appears.
 - Phase 2: notes separated by spaces (unbeamed) by default, or written together?
-- Phase 2: offer the panel in every book, or only in books with the abc2svg extension?
+- Phase 2: offer the panel in every book, or only in books with the abc2svg extension? Decided: every book; abc2svg is one user, abcjs another, and other notations may follow.
 - Phase 3: outside an ABC block, write nothing, or write note names anyway?
 - Phase 4: which extras, if any.
 

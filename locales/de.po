@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15\n"
-"PO-Revision-Date: 2026-12-15\n"
+"POT-Creation-Date: 2026-12-18\n"
+"PO-Revision-Date: 2026-12-18\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -1169,6 +1169,10 @@ msgstr "Verbinden"
 msgid "Connect & Pick Folder"
 msgstr "Verbinden & Ordner auswählen"
 
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Connect a MIDI keyboard"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 msgid "Connect to Dropbox"
 msgstr "Mit Dropbox verbinden"
@@ -1683,6 +1687,10 @@ msgstr "Dokument"
 
 #: src/lib/components/shell/AboutDialog.svelte
 msgid "Documentation"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Dorian"
 msgstr ""
 
 #: src/lib/components/manifest/ManifestPreview.svelte
@@ -2657,6 +2665,10 @@ msgstr "Gefahren"
 msgid "heading"
 msgstr "Überschrift"
 
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Hear notes"
+msgstr ""
+
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
 msgid "hidden file"
 msgstr "versteckte Datei"
@@ -2988,6 +3000,7 @@ msgstr "Kapitel behalten"
 msgid "Kept in this browser"
 msgstr "In diesem Browser gespeichert"
 
+#: plugins/midi-note-entry/src/App.svelte
 #: src/lib/components/settings/CustomMetaCatalogSettings.svelte
 #: src/lib/components/settings/GeneratorSettings.svelte
 msgid "Key"
@@ -2996,6 +3009,10 @@ msgstr "Schlüssel"
 #: src/lib/components/settings/CustomMetaCatalogSettings.svelte
 msgid "Key must not contain spaces"
 msgstr "Schlüssel darf keine Leerzeichen enthalten"
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Keyboard"
+msgstr ""
 
 #: src/lib/metadata/custom-meta-catalog.svelte.ts
 msgid "Kindle"
@@ -3226,8 +3243,16 @@ msgstr "Paketstruktur sperren und Inhaltsänderungen verfolgen"
 msgid "Locked while track changes is on"
 msgstr "Gesperrt, solange die Änderungsverfolgung aktiv ist"
 
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Locrian"
+msgstr ""
+
 #: plugins/audio-clip-editor/src/App.svelte
 msgid "Loop"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Lydian"
 msgstr ""
 
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
@@ -3245,6 +3270,10 @@ msgstr "Hauptbereich"
 #: src/lib/components/shell/BrandBar.svelte
 msgid "Main navigation"
 msgstr "Hauptnavigation"
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "major"
+msgstr ""
 
 #: plugins/accessible-pdf/src/App.svelte
 #: src/lib/navigation/views/PublishView.svelte
@@ -3311,8 +3340,24 @@ msgstr "Nachricht:"
 msgid "Metadata"
 msgstr "Metadaten"
 
+#: src/lib/components/spine/EditorPane.svelte
+msgid "MIDI Note Entry"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "minor"
+msgstr ""
+
 #: src/lib/components/spine/PreviewSurface.svelte
 msgid "Missing files"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Mixolydian"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Mode"
 msgstr ""
 
 #: src/lib/components/books/BooksShelf.svelte
@@ -3595,6 +3640,10 @@ msgstr "Keine passende Datei im Ordner"
 msgid "No metadata available"
 msgstr "Keine Metadaten verfügbar"
 
+#: plugins/midi-note-entry/src/App.svelte
+msgid "No MIDI keyboard is connected."
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "No package yet."
 msgstr "Noch kein Paket."
@@ -3672,6 +3721,10 @@ msgstr "In diesem Browser nicht verfügbar — zum Verbinden eines USB-Geräts w
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "Not available in this browser — linking a folder needs the File System Access API (Chrome, Edge)"
 msgstr "In diesem Browser nicht verfügbar — zum Verknüpfen eines Ordners wird die File System Access API benötigt (Chrome, Edge)"
+
+#: src/lib/navigation/views/SettingsView.svelte
+msgid "Not available in this browser."
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Not checked"
@@ -3773,6 +3826,10 @@ msgstr "Zahl"
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 msgid "OAuth Client ID"
 msgstr "OAuth-Client-ID"
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Octave"
+msgstr ""
 
 #: src/lib/components/settings/TrackChangesPanel.svelte
 #: src/lib/navigation/views/SettingsView.svelte
@@ -4085,6 +4142,10 @@ msgstr ""
 
 #: src/lib/components/spine/EditorPane.svelte
 msgid "Photo Regions"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Phrygian"
 msgstr ""
 
 #: plugins/place-maps/src/App.svelte
@@ -5064,6 +5125,10 @@ msgstr "Quellcode auf GitHub"
 msgid "Source rendering"
 msgstr "Quelldarstellung"
 
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Space between notes"
+msgstr ""
+
 #: src/lib/components/spine/PreviewPane.svelte
 msgid "Speak announcements aloud"
 msgstr "Ansagen laut vorlesen"
@@ -5261,6 +5326,10 @@ msgstr ""
 msgid "The book took too long to lay out."
 msgstr ""
 
+#: plugins/midi-note-entry/src/App.svelte
+msgid "The browser did not allow MIDI."
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "The catalog cannot be read right now."
 msgstr "Der Katalog kann gerade nicht gelesen werden."
@@ -5370,6 +5439,10 @@ msgstr "Dieses Buch"
 #: src/App.svelte
 #: src/lib/navigation/views/PublishView.svelte
 msgid "This book cannot be packaged."
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "This browser can't use a MIDI keyboard."
 msgstr ""
 
 #: plugins/place-maps/src/App.svelte
@@ -5771,6 +5844,18 @@ msgstr ""
 #: src/lib/components/shell/TopBar.svelte
 msgid "Write"
 msgstr "Schreiben"
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Write a bar line"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Write a rest"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Write notes"
+msgstr ""
 
 #: plugins/accessible-pdf/src/App.svelte
 msgid "Writing the PDF…"

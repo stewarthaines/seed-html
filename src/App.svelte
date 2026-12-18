@@ -211,6 +211,10 @@
   // a small locator map for each to the book (process/PLACE_MAPS.md). No
   // built-in equivalent, so the panel is simply absent otherwise.
   const PLACE_MAPS_PLUGIN_ID = 'place-maps';
+  // The midi-note-entry `panel` plugin: writes the notes played on a MIDI
+  // keyboard at the editor's cursor (process/MIDI_NOTE_ENTRY.md). Plugin-only;
+  // findActivePlugin leaves it off in browsers without Web MIDI.
+  const MIDI_PLUGIN_ID = 'midi-note-entry';
   // The accessible-pdf `view` plugin: takes the Make a PDF card's place on Share
   // when available + enabled; Save as PDF stays as the fallback.
   const PDF_PLUGIN_ID = 'accessible-pdf';
@@ -232,6 +236,10 @@
   });
   let placeMapsPluginUrl = $derived.by(() => {
     const entry = findActivePlugin(availablePlugins, enabledPluginIds, PLACE_MAPS_PLUGIN_ID);
+    return entry ? resolvePluginEntryUrl(entry) : null;
+  });
+  let midiPluginUrl = $derived.by(() => {
+    const entry = findActivePlugin(availablePlugins, enabledPluginIds, MIDI_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
   let pdfPluginUrl = $derived.by(() => {
@@ -2701,6 +2709,7 @@
             {audioPluginUrl}
             {photoPluginUrl}
             {placeMapsPluginUrl}
+            {midiPluginUrl}
             onPreviewUpdate={handleSpinePreviewUpdate}
             onWorkspaceUpdate={updatedWorkspace => {
               if (appState) appState.workspace = updatedWorkspace;
