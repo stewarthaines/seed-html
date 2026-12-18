@@ -3,7 +3,7 @@
  *
  * Holds authorable head metadata for a spine item — currently just the chapter
  * title used in the content document's `<title>`. It lives next to the chapter's
- * plain-text source so it travels with the SOURCE set (packed into SOURCE.zip /
+ * plain-text source so it travels with the SOURCE set (the SOURCE/ folder in
  * the Active EPUB) and round-trips, while keeping the `.txt` pure prose.
  *
  * Shaped as an object so it can grow (e.g. per-chapter stylesheet/viewport

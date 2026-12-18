@@ -369,7 +369,7 @@ export const KNOWN_META_NAMES: ReadonlySet<string> = new Set(['generator']);
  */
 export const SEEDHTML_VIEWPORT_PROPERTY = 'seedhtml:viewport';
 export const SEEDHTML_PREFIX = 'seedhtml';
-export const SEEDHTML_PREFIX_URI = 'https://github.com/stewarthaines/seed-html/vocab/#';
+export const SEEDHTML_PREFIX_URI = 'https://readitinabook.com/vocab/#';
 
 export const RESERVED_PREFIXES: ReadonlySet<string> = new Set([
   'a11y',

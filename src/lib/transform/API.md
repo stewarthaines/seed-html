@@ -26,7 +26,7 @@ The Transform Pipeline executes JavaScript transform scripts to convert plain te
 
 - Secure sandboxed JavaScript execution with 2-second timeout
 - Sequential pipeline: text transform → DOM transforms in order
-- Integration with SOURCE.zip for script loading
+- Scripts loaded from the workspace's SOURCE/ tree
 - 3rd party library support via global injection
 - Context-aware transforms for advanced features (navigation TOC)
 - Fail-fast error handling with detailed user messaging
@@ -775,7 +775,7 @@ Run tests with: `npm test src/lib/transform`
 
 ## Integration Notes
 
-- **SOURCE.zip Integration** - Scripts and extensions loaded from SOURCE/ structure
+- **SOURCE/ Integration** - Scripts and extensions loaded from the SOURCE/ structure
 - **Blob URL Manager** - Extension libraries loaded via blob URLs for security
 - **File Storage API** - Seamless integration with OPFS/IndexedDB backends
 - **Navigation Editor** - Manifest context provided for :toc directive support

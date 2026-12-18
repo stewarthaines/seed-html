@@ -305,7 +305,7 @@ To embed SEED.html in an EPUB:
    │   ├── content.opf
    |   └── [...]
    ├── SEED.html
-   └── SEED.zip
+   └── SOURCE/
    ```
 
 2. **Include Extraction Instructions**

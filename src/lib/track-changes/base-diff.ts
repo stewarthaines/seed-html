@@ -2,7 +2,7 @@
  * Packaging optimization for track-changes base snapshots.
  *
  * In the live workspace a base snapshot is a full copy at `SOURCE/main/<path>`.
- * When that ships inside SEED.zip it duplicates near-identical content, so at
+ * When that ships in the packaged book it duplicates near-identical content, so at
  * package time we substitute a unified diff (current → base) when that's smaller,
  * and rehydrate the full base on import. Diffs are stored at
  * `SOURCE/main/<path>.patch` so each entry is self-describing (a plain entry is a

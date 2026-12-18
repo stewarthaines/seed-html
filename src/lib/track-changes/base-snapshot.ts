@@ -4,7 +4,7 @@
  * When a workspace is in review mode, the first time a *trackable* source file is
  * about to be overwritten we copy its current bytes to `SOURCE/main/<path>`. That
  * snapshot is the base a patchset diffs against, and it travels inside the EPUB
- * (under SOURCE/, packaged into SEED.zip) so a returned review copy is
+ * (in the SOURCE/ folder of the packaged book) so a returned review copy is
  * self-describing.
  *
  * Trackable content this iteration: chapter plain text (`SOURCE/text/*.txt`) and

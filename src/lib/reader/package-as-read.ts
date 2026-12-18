@@ -13,8 +13,8 @@
  *
  * The reader treats an embedded book as trusted by construction (its scripts
  * run without a consent prompt) — which is why only the plain packaging (no
- * SEED.zip / SEED.html) belongs in the payload: this is a one-way destination
- * format, like PDF.
+ * SOURCE/ folder or SEED.html) belongs in the payload: this is a one-way
+ * destination format, like PDF.
  *
  * HTTP-only, like the Read affordance: fetching the shell needs dist/read/
  * served over HTTP, so gate callers on isHttpContext().

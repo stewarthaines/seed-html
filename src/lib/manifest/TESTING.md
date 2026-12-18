@@ -502,7 +502,7 @@ describe('Cache Management', () => {
 
 - ✅ SOURCE directory listing
 - ✅ SOURCE file content access
-- ✅ SOURCE.zip extraction integration
+- ✅ SOURCE/ import integration (folder or legacy archive)
 
 ## 3. Storybook Stories
 

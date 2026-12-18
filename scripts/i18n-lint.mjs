@@ -60,8 +60,6 @@ const ALLOW_EXACT = new Set([
   'RGB',
   'OKLCH',
   'SEED.html',
-  'SEED.zip',
-  'EPUB+SEED.zip',
   'WebDAV',
   'S3',
   'R2',

@@ -43,7 +43,7 @@ let embeddedLocales: string[] = [];
  * always kept. Returns the codes that were removed.
  *
  * NOTE: if catalogs ever travel by a path that is NOT re-established each
- * startup (e.g. SEED.zip transport, the deferred Phase D), that source must be
+ * startup (e.g. carried in the book's SOURCE/ folder, the deferred Phase D), that source must be
  * added to the legitimate set here.
  */
 async function sweepOrphanCatalogs(

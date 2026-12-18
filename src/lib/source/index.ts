@@ -1,16 +1,22 @@
 /**
- * Editor-source archive (SEED.zip) Management API
+ * Book source (SOURCE/) API
  *
- * Complete API for managing SOURCE/ directory files and the editor-source
- * archive (SEED.zip; legacy SOURCE.zip still imported) creation/extraction in
- * EPUB workspaces.
+ * Managing a workspace's SOURCE/ files, and carrying them in a packaged book: as
+ * a SOURCE/ folder with a generated README (older books: a SEED.zip / SOURCE.zip
+ * archive, still imported).
  */
 
 // Main classes
 export { SourceManager } from './source-manager.js';
 
 // Utility functions
-export { SOURCE_ARCHIVE_NAME, SOURCE_ARCHIVE_NAMES } from './source-utils.js';
+export {
+  SOURCE_ARCHIVE_NAMES,
+  SOURCE_README_PATH,
+  isSourceReadme,
+  sanitizeSourcePath,
+} from './source-utils.js';
+export type { SourceEntry, SourceImportResult } from './source-manager.js';
 
 // Chapter frontmatter (the leading `---` YAML block) and its store
 export {

@@ -1,4 +1,4 @@
-import { bufferToStream, streamToBlob, readString } from './utils.js';
+import { bufferToStream, streamToBlob, readString, readFileName } from './utils.js';
 import type { ZipEntry, CentralDirectoryEntry, EndOfCentralDirectory } from './types.js';
 
 /**
@@ -152,7 +152,12 @@ export class Zip {
       compressedSize: this.#dataView.getUint32(offset + 18, true),
       uncompressedSize: this.#dataView.getUint32(offset + 22, true),
       fileNameLength,
-      fileName: readString(this.#dataView, offset + 30, fileNameLength),
+      fileName: readFileName(
+        this.#dataView,
+        offset + 30,
+        fileNameLength,
+        this.#dataView.getUint16(offset + 6, true)
+      ),
       extraLength,
       extra: readString(this.#dataView, offset + 30 + fileNameLength, extraLength),
       startsAt: 0, // Will be set by caller
@@ -188,7 +193,12 @@ export class Zip {
       internalAttributes: this.#dataView.getUint16(offset + 36, true),
       externalAttributes: this.#dataView.getUint32(offset + 38, true),
       offset: this.#dataView.getUint32(offset + 42, true),
-      fileName: readString(this.#dataView, offset + 46, fileNameLength),
+      fileName: readFileName(
+        this.#dataView,
+        offset + 46,
+        fileNameLength,
+        this.#dataView.getUint16(offset + 8, true)
+      ),
       extra: readString(this.#dataView, offset + 46 + fileNameLength, extraLength),
       comments: readString(
         this.#dataView,

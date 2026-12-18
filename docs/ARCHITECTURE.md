@@ -388,7 +388,7 @@ sequenceDiagram
         FS->>FS: Determine optimal storage path
     end
 
-    WS->>WS: Extract SOURCE.zip if present
+    WS->>WS: Import SOURCE/ (or a legacy SEED.zip) if present
     WS->>WS: Load OPF document
     WS->>U: Workspace ready
 ```

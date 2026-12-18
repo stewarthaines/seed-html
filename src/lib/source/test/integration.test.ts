@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SourceManager } from '../source-manager.js';
+import { ZipWriter } from '../../zip';
 import { MockFileStorage } from '../../test/mocks/file-storage.mock.js';
 import { createMockZipWriter, createMockZip } from './mocks/zip-library.mock.js';
 import {
@@ -31,6 +32,18 @@ vi.mock('../../zip', () => ({
   }),
 }));
 
+/**
+ * Pack collectSourceFiles' output into a (mocked) archive, the way older books
+ * carried their source, so these tests can round-trip through extractSourceZip.
+ */
+async function packSource(sm: SourceManager, ws: string): Promise<Blob | null> {
+  const { files } = await sm.collectSourceFiles(ws);
+  if (files.length === 0) return null;
+  const writer = new ZipWriter();
+  for (const f of files) await writer.addFile(f.path, f.content);
+  return writer.buildBlob();
+}
+
 describe('SourceManager Integration Tests', () => {
   let sourceManager: SourceManager;
   let mockFileStorage: MockFileStorage;
@@ -54,7 +67,7 @@ describe('SourceManager Integration Tests', () => {
       await mockFileStorage.addTestFiles(workspaceId, originalFiles);
 
       // 2. Create SOURCE.zip
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).toBeInstanceOf(Blob);
 
       // 3. Create new workspace for extraction
@@ -85,7 +98,7 @@ describe('SourceManager Integration Tests', () => {
 
       // Perform 3 round-trips
       for (let i = 1; i <= 3; i++) {
-        const sourceZip = await sourceManager.createSourceZip(currentWorkspaceId);
+        const sourceZip = await packSource(sourceManager, currentWorkspaceId);
         expect(sourceZip).toBeInstanceOf(Blob);
 
         const nextWorkspaceId = `${TEST_WORKSPACE_IDS.MINIMAL}-round${i}`;
@@ -120,7 +133,7 @@ describe('SourceManager Integration Tests', () => {
       await mockFileStorage.addTestFiles(workspaceId, filesWithBinary);
 
       // Round-trip
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       const extractWorkspaceId = TEST_WORKSPACE_IDS.MINIMAL;
       await sourceManager.extractSourceZip(extractWorkspaceId, sourceZip!);
 
@@ -143,7 +156,7 @@ describe('SourceManager Integration Tests', () => {
       await mockFileStorage.addTestFiles(workspaceId, createEmptySourceStructure());
 
       // Should create SOURCE.zip even with just settings.json
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).not.toBeNull();
 
       // hasSourceFiles should return true (settings.json counts as a source file)
@@ -170,7 +183,7 @@ describe('SourceManager Integration Tests', () => {
       const hasSource = await sourceManager.hasSourceFiles(workspaceId);
       expect(hasSource).toBe(true);
 
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).toBeInstanceOf(Blob);
 
       // EPUB files should be processed normally (simulated)
@@ -179,31 +192,7 @@ describe('SourceManager Integration Tests', () => {
       }
     });
 
-    it('should create SOURCE.zip manifest item when SOURCE/ files exist', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteSourceStructure());
-
-      // Simulate manifest item creation
-      const hasSource = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSource).toBe(true);
-
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
-      expect(sourceZip).toBeInstanceOf(Blob);
-
-      // Simulate the bundled archive descriptor (note: it is added directly to
-      // the EPUB, not as an OPF manifest item).
-      const manifestItem = {
-        id: 'source-zip',
-        href: 'SEED.zip',
-        mediaType: 'application/zip',
-      };
-
-      expect(manifestItem.id).toBe('source-zip');
-      expect(manifestItem.href).toBe('SEED.zip');
-      expect(manifestItem.mediaType).toBe('application/zip');
-    });
-
-    it('should not create SOURCE.zip manifest item when no SOURCE/ files exist', async () => {
+    it('packages no source when no SOURCE/ files exist', async () => {
       const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
 
       // Create workspace with only EPUB files
@@ -216,7 +205,7 @@ describe('SourceManager Integration Tests', () => {
       const hasSource = await sourceManager.hasSourceFiles(workspaceId);
       expect(hasSource).toBe(false);
 
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).toBeNull();
     });
   });
@@ -228,7 +217,7 @@ describe('SourceManager Integration Tests', () => {
       await mockFileStorage.addTestFiles(originalWorkspaceId, originalFiles);
 
       // Create SOURCE.zip (simulating EPUB packaging)
-      const sourceZip = await sourceManager.createSourceZip(originalWorkspaceId);
+      const sourceZip = await packSource(sourceManager, originalWorkspaceId);
       expect(sourceZip).toBeInstanceOf(Blob);
 
       // Simulate EPUB unpacking workflow
@@ -278,7 +267,7 @@ describe('SourceManager Integration Tests', () => {
       const originalFiles = createCompleteSourceStructure();
       await mockFileStorage.addTestFiles(originalWorkspaceId, originalFiles);
 
-      const sourceZip = await sourceManager.createSourceZip(originalWorkspaceId);
+      const sourceZip = await packSource(sourceManager, originalWorkspaceId);
       const extractWorkspaceId = TEST_WORKSPACE_IDS.MINIMAL;
       await sourceManager.extractSourceZip(extractWorkspaceId, sourceZip!);
 
@@ -364,7 +353,7 @@ describe('SourceManager Integration Tests', () => {
       const originalFiles = createCompleteSourceStructure();
       await mockFileStorage.addTestFiles(workspaceId, originalFiles);
 
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       const extractWorkspaceId = TEST_WORKSPACE_IDS.MINIMAL;
 
       // Simulate partial failure during extraction
@@ -414,7 +403,7 @@ describe('SourceManager Integration Tests', () => {
       // Simulate storage quota exceeded during ZIP creation
       mockFileStorage.setFailureMode('write');
 
-      await expect(sourceManager.createSourceZip(workspaceId)).rejects.toThrow();
+      await expect(packSource(sourceManager, workspaceId)).rejects.toThrow();
     });
   });
 
@@ -436,7 +425,7 @@ describe('SourceManager Integration Tests', () => {
 
       // Should still create ZIP efficiently
       const startTime = Date.now();
-      const sourceZip = await sourceManager.createSourceZip(workspaceId);
+      const sourceZip = await packSource(sourceManager, workspaceId);
       const endTime = Date.now();
 
       expect(sourceZip).toBeInstanceOf(Blob);

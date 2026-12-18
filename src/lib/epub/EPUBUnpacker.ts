@@ -8,7 +8,14 @@
 import { Zip } from '../zip/index.js';
 import { FileStorageAPI } from '../storage/index.js';
 import { OPFUtils } from './opf-utils.js';
-import { SourceManager, SOURCE_ARCHIVE_NAMES } from '../source/index.js';
+import {
+  SourceManager,
+  SOURCE_ARCHIVE_NAMES,
+  sanitizeSourcePath,
+  type SourceEntry,
+  type SourceImportResult,
+} from '../source/index.js';
+import { removeSourceLinks } from './source-link.js';
 
 export interface UnpackResult {
   success: boolean;
@@ -69,7 +76,7 @@ export class EPUBUnpacker {
       }
 
       // 4. Extract files to workspace using File Storage API
-      const extraction = await this.extractToWorkspace(zip, workspaceId);
+      const extraction = await this.extractToWorkspace(zip, workspaceId, validation.rootfilePath);
 
       return {
         success: extraction.success,
@@ -221,9 +228,14 @@ export class EPUBUnpacker {
   }
 
   /**
-   * Extracts all ZIP entries to the specified workspace
+   * Extracts all ZIP entries to the specified workspace. `rootfilePath` (from
+   * container.xml) names the package document, whose source link is removed.
    */
-  async extractToWorkspace(zip: Zip, workspaceId: string): Promise<ExtractionResult> {
+  async extractToWorkspace(
+    zip: Zip,
+    workspaceId: string,
+    rootfilePath?: string
+  ): Promise<ExtractionResult> {
     const extractedFiles: string[] = [];
     const skippedFiles: string[] = [];
     const errors: string[] = [];
@@ -246,10 +258,13 @@ export class EPUBUnpacker {
       }
     }
 
-    // Initialize SourceManager for the editor-source archive (SEED.zip / legacy
-    // SOURCE.zip) handling.
+    // The book's source arrives as a SOURCE/ folder (current books) or a
+    // SEED.zip / legacy SOURCE.zip archive at the container root (older ones).
+    // Either way it goes through the source manager's checks, not the generic
+    // write below.
     const sourceManager = new SourceManager(this.fileStorage);
-    let sourceZipEntry: any = null;
+    const sourceEntries: SourceEntry[] = [];
+    let archiveEntry: (typeof zip.entries)[number] | null = null;
 
     for (const entry of zip.entries) {
       try {
@@ -258,26 +273,48 @@ export class EPUBUnpacker {
           continue;
         }
 
-        // Check if this is the editor-source archive (SEED.zip or legacy
-        // SOURCE.zip) — handle it specially, after all other files.
         const name = entry.fileName;
-        if (
-          SOURCE_ARCHIVE_NAMES.includes(name) ||
-          SOURCE_ARCHIVE_NAMES.some(n => name.endsWith('/' + n))
-        ) {
-          sourceZipEntry = entry;
+        if (SOURCE_ARCHIVE_NAMES.includes(name)) {
+          archiveEntry = entry;
+          continue;
+        }
+
+        // Route on the normalised name, so an aliased spelling (`/SOURCE/x`,
+        // `SOURCE//x`, `./SOURCE/x`, `SOURCE\x`) can't reach the workspace's
+        // SOURCE/ through the generic write. Aliases are skipped, not imported.
+        const normalised = sanitizeSourcePath(name);
+        if (normalised.startsWith('SOURCE/')) {
+          if (normalised !== name) {
+            skippedFiles.push(name);
+            continue;
+          }
+          sourceEntries.push({
+            name,
+            read: async () => (await entry.extract()).arrayBuffer(),
+          });
           continue;
         }
 
         // Extract file using ZIP library's built-in decompression
         const blob = await entry.extract();
-        const arrayBuffer = await blob.arrayBuffer();
+        let content: ArrayBuffer | string = await blob.arrayBuffer();
+
+        // The package document of a packaged book links to its source README;
+        // that link is a packaging-time fact and is not kept.
+        if (rootfilePath && name === rootfilePath) {
+          const stripped = removeSourceLinks(new TextDecoder().decode(content));
+          if (stripped !== null) content = stripped;
+        }
 
         // Store in File Storage API workspace
-        await this.fileStorage.writeFile(workspaceId, entry.fileName, arrayBuffer);
-
-        extractedFiles.push(entry.fileName);
-        totalBytes += arrayBuffer.byteLength;
+        if (typeof content === 'string') {
+          await this.fileStorage.writeTextFile(workspaceId, name, content);
+          totalBytes += new TextEncoder().encode(content).byteLength;
+        } else {
+          await this.fileStorage.writeFile(workspaceId, name, content);
+          totalBytes += content.byteLength;
+        }
+        extractedFiles.push(name);
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         errors.push(`Failed to extract ${entry.fileName}: ${errorMessage}`);
@@ -285,21 +322,23 @@ export class EPUBUnpacker {
       }
     }
 
-    // Extract the editor-source archive (SEED.zip / legacy SOURCE.zip) if present.
-    if (sourceZipEntry) {
-      try {
-        const sourceZipBlob = await sourceZipEntry.extract();
-        await sourceManager.extractSourceZip(workspaceId, sourceZipBlob);
-
-        // Report the archive extraction (the archive itself is not stored as a
-        // workspace file — its contents are extracted to the SOURCE/ directory).
-        extractedFiles.push(`${sourceZipEntry.fileName} (extracted to SOURCE/ directory)`);
-        totalBytes += sourceZipBlob.size;
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-        errors.push(`Failed to extract ${sourceZipEntry.fileName}: ${errorMessage}`);
-        skippedFiles.push(sourceZipEntry.fileName);
+    // A book should carry its source one way; if it carries both, the folder
+    // wins and the archive is reported as skipped.
+    try {
+      let imported: SourceImportResult | null = null;
+      if (sourceEntries.length > 0) {
+        imported = await sourceManager.importSourceEntries(workspaceId, sourceEntries);
+        if (archiveEntry) skippedFiles.push(archiveEntry.fileName);
+      } else if (archiveEntry) {
+        imported = await sourceManager.extractSourceZip(workspaceId, await archiveEntry.extract());
       }
+      if (imported) {
+        extractedFiles.push(...imported.written);
+        skippedFiles.push(...imported.skipped.map(s => s.name));
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      errors.push(`Failed to import the book's source: ${errorMessage}`);
     }
 
     return {

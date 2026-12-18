@@ -465,7 +465,7 @@ describe('Extension Manager Integration', () => {
       expect(cachedNames).toContain('lodash');
     });
 
-    it('should handle EPUB export with SOURCE.zip integration', async () => {
+    it('keeps extensions under SOURCE/ ready for packaging', async () => {
       const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
 
       // 1. Set up complete workspace with extensions
@@ -475,7 +475,7 @@ describe('Extension Manager Integration', () => {
       const extensions = await extensionManager.listWorkspaceExtensions(workspaceId);
       expect(extensions.length).toBeGreaterThan(0);
 
-      // 3. Simulate SOURCE.zip creation (extensions should be included)
+      // 3. Extensions travel in the book's SOURCE/ folder
       const allFiles = await mockFileStorage.listFiles(workspaceId);
       const extensionFiles = allFiles.filter(path => path.startsWith('SOURCE/extensions/'));
 

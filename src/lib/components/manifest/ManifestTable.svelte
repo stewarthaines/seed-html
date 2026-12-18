@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n';
   import PaneHeader from '../layout/PaneHeader.svelte';
-  import { SOURCE_ARCHIVE_NAME } from '../../source/index.js';
+  import { groupByDirectory } from '../../manifest/group-by-directory.js';
   import { SEED_HTML_NAME } from '../../epub/seed-html.js';
   import type { ManifestItem, SourceItem, ValidationResult } from '../../manifest/types';
   import { persisted, type Codec } from '../../state/persisted.svelte.js';
@@ -35,7 +35,7 @@
      *  workspace paths). Rendered in their own "Not in manifest" group. */
     unmanifestedItems?: SourceItem[];
     /** Whether the embedded editor (SEED.html) is present — shown as a
-        non-deletable payload row next to SEED.zip. */
+        non-deletable payload row among the package files. */
     seedHtmlPresent?: boolean;
     /** Read-only EPUB: no Load File button, no per-row delete. */
     readOnly?: boolean;
@@ -91,7 +91,7 @@
     // always start with SOURCE/.
     ...unmanifestedItems.map(item => ({ ...item, _type: 'source' as const })),
     // The embedded editor build (SEED.html) — a non-manifest payload, shown in
-    // the SEED.zip group. Informational and non-deletable.
+    // the Package Files group. Informational and non-deletable.
     ...(seedHtmlPresent
       ? [
           {
@@ -171,63 +171,49 @@
     items: typeof filteredItems;
   };
 
-  // Group manifest items by their full directory path (the href's dirname).
-  // Every distinct directory that directly contains files becomes its own
-  // group, so nesting is honoured and a parent with no direct files yields no
-  // heading while its subgroups still do. SOURCE files stay in one flat group;
-  // content.opf gets its own. Root-level files (no directory) render first
-  // without a heading.
+  // Manifest items and SOURCE files are each grouped by the folder that
+  // directly holds them (see groupByDirectory): one collapsible heading per
+  // folder, indented by depth. content.opf and the embedded editor build share
+  // the Package Files group. Root-level manifest files render first without a
+  // heading.
   const groups = $derived.by((): RowGroup[] => {
     const manifest = filteredItems.filter(i => i._type === 'manifest');
     const source = filteredItems.filter(
-      i =>
-        (i._type === 'source' && (i as SourceItem).path.startsWith('SOURCE/')) ||
-        i._type === 'seed-html'
+      i => i._type === 'source' && (i as SourceItem).path.startsWith('SOURCE/')
     );
     const strays = filteredItems.filter(
       i => i._type === 'source' && !(i as SourceItem).path.startsWith('SOURCE/')
     );
-    const opf = filteredItems.filter(i => i._type === 'opf');
-
-    const root: typeof filteredItems = [];
-    const byDir = new Map<string, typeof filteredItems>();
-    for (const item of manifest) {
-      const segs = (item as ManifestItem).href.split('/');
-      const dir = segs.slice(0, -1).join('/');
-      if (!dir) {
-        root.push(item);
-      } else {
-        const list = byDir.get(dir) ?? [];
-        list.push(item);
-        byDir.set(dir, list);
-      }
-    }
+    const opf = filteredItems.filter(i => i._type === 'opf' || i._type === 'seed-html');
 
     const result: RowGroup[] = [];
-    if (root.length) {
-      result.push({ key: 'root', label: '', kind: 'root', indent: 0, items: sortGroup(root) });
+    const manifestGroups = groupByDirectory(manifest, i => (i as ManifestItem).href);
+    if (manifestGroups.root.length) {
+      result.push({
+        key: 'root',
+        label: '',
+        kind: 'root',
+        indent: 0,
+        items: sortGroup(manifestGroups.root),
+      });
     }
-    const dirs = [...byDir.keys()].sort((a, b) => {
-      const al = a.toLowerCase();
-      const bl = b.toLowerCase();
-      return al < bl ? -1 : al > bl ? 1 : 0;
-    });
-    for (const dir of dirs) {
+    for (const { dir, depth, items } of manifestGroups.dirs) {
       result.push({
         key: `dir:${dir}`,
         label: `${dir}/`,
         kind: 'dir',
-        indent: dir.split('/').length - 1,
-        items: sortGroup(byDir.get(dir)!),
+        indent: depth,
+        items: sortGroup(items),
       });
     }
-    if (source.length) {
+    for (const { dir, depth, items } of groupByDirectory(source, i => (i as SourceItem).path)
+      .dirs) {
       result.push({
-        key: 'source',
-        label: SOURCE_ARCHIVE_NAME,
+        key: `source:${dir}`,
+        label: `${dir}/`,
         kind: 'source',
-        indent: 0,
-        items: sortGroup(source),
+        indent: depth,
+        items: sortGroup(items),
       });
     }
     if (opf.length) {

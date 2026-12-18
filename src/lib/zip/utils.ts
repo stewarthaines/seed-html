@@ -131,6 +131,29 @@ export function readString(dataView: DataView, offset: number, length: number): 
   return str.join('');
 }
 
+/** ZIP general-purpose flag bit 11: the entry's name is UTF-8. */
+export const ZIP_FLAG_UTF8 = 0x0800;
+
+/**
+ * Read an entry name. Names flagged UTF-8 (bit 11) are decoded as UTF-8; an
+ * unflagged name is decoded as UTF-8 too when its bytes are valid UTF-8, since
+ * many writers (SEED.html's own, before it set the flag) emit UTF-8 without the
+ * flag. Otherwise each byte is one character, as before.
+ */
+export function readFileName(
+  dataView: DataView,
+  offset: number,
+  length: number,
+  flags: number
+): string {
+  const bytes = new Uint8Array(dataView.buffer, dataView.byteOffset + offset, length);
+  try {
+    return new TextDecoder('utf-8', { fatal: (flags & ZIP_FLAG_UTF8) === 0 }).decode(bytes);
+  } catch {
+    return readString(dataView, offset, length);
+  }
+}
+
 /**
  * Reads a null-terminated string from DataView at given offset
  */

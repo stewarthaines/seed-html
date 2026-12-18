@@ -1,7 +1,8 @@
 /**
  * The per-project region library: the boxes drawn on each image, persisted as
  * SOURCE/plugins/photo-regions/regions.json inside the project workspace so it
- * rides along in SEED.zip (survives packaging, export/import, moving machines).
+ * rides along in the book's SOURCE/ folder (survives packaging, export/import,
+ * moving machines).
  * Written directly through the workspace handle, audio-clip-editor style; the
  * schema is plugin-private and the host never reads it.
  *
