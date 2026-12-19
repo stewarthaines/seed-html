@@ -1,0 +1,46 @@
+/**
+ * The reader at its branded root URL, and a plain 404 for everything under
+ * it — Cloudflare Pages Function, routes `/READ.html` and `/READ.html/*`.
+ *
+ * `/READ.html`: Pages force-normalizes `.html` asset URLs, so the branded path
+ * must be owned by a Function (Functions run before asset routing) — the same
+ * arrangement as functions/SEED.html.ts. The two products live side by side
+ * at the origin root: /SEED.html makes books, /READ.html reads them. The query
+ * string (`?book=`, `?catalog=`) rides along untouched.
+ *
+ * Anything under `/READ.html/`: a 404. The reader's served-book route lives at
+ * /READ.html/__book/… and is answered by the reader's own service worker
+ * (src/pwa/read-sw-template.js), never by the network. A request that does
+ * reach the network (no worker in control, a hard reload, the worker being
+ * retired) would otherwise fall to Pages' not-found fallback, which serves the
+ * SEED.html app with a 200 — loading the whole editor into a book's frame.
+ * process/READ_OFFLINE_WORKER.md.
+ *
+ * One Function owns both: an optional catch-all also matches `/READ.html`
+ * itself, ahead of a sibling `functions/READ.html.ts`.
+ */
+
+interface Env {
+  ASSETS: { fetch: (input: URL | Request) => Promise<Response> };
+}
+
+// onRequest (not onRequestGet) so HEAD behaves like GET; ASSETS.fetch
+// preserves the original method.
+export async function onRequest(context: { request: Request; env: Env }): Promise<Response> {
+  const url = new URL(context.request.url);
+  if (url.pathname !== '/READ.html') {
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  const asset = new URL(url);
+  asset.pathname = '/read/READ'; // the vendored file's normalized asset path
+  const response = await context.env.ASSETS.fetch(new Request(asset, context.request));
+  // A saved copy of this page IS a working READ.html (empty payload slot), so
+  // name it that when the browser derives a Save As filename. `inline` keeps
+  // normal rendering.
+  const headers = new Headers(response.headers);
+  headers.set('Content-Disposition', 'inline; filename="READ.html"');
+  return new Response(response.body, { status: response.status, headers });
+}

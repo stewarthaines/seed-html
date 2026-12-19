@@ -30,6 +30,8 @@
     "src/assets/**/*.js",
     "src/lib/storage/opfs-worker.js",
     "src/pwa/sw-template.js",
+    "src/pwa/read-sw-template.js",
+    "src/pwa/book-relay.js",
     "src/stories/**/*",
     "src/lib/zip/test/create-fixtures.js",
     "src/stories/transform-scripts/*.js",

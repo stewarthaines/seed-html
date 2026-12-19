@@ -10,6 +10,7 @@ import analyzer from "rollup-plugin-analyzer";
 import checker from "vite-plugin-checker";
 import packageJson from "./package.json";
 import { isDomTransformStage } from "./src/lib/extensions/stages.js";
+import { readerWorkerVersion, workerSource } from "./src/pwa/worker-build.js";
 
 const dirname =
   typeof __dirname !== "undefined"
@@ -89,40 +90,50 @@ export default defineConfig({
       },
     },
     viteSingleFile(),
-    // Dev only: serve the worker template at /sw.js with a `dev-` version, in
-    // which the worker only serves books (/__book/…) and never caches — see
-    // src/pwa/sw-template.js and process/PREVIEW_SERVED_BOOK.md.
+    // Dev only: serve both workers from their templates with a `dev-`
+    // version, in which they only serve books (/__book/…, /READ.html/__book/…)
+    // and never cache — see src/pwa/sw-template.js, read-sw-template.js and
+    // process/PREVIEW_SERVED_BOOK.md.
     {
       name: 'serve-service-worker-dev',
       apply: 'serve',
       configureServer(server) {
-        server.middlewares.use('/sw.js', async (_req, res) => {
-          const template = await fs.readFile(
-            path.join(dirname, 'src', 'pwa', 'sw-template.js'),
-            'utf8'
-          );
-          res.setHeader('Content-Type', 'text/javascript');
-          res.setHeader('Cache-Control', 'no-store');
-          res.end(template.replaceAll('__SW_VERSION__', `dev-${Date.now()}`));
-        });
+        const serveWorker = (url: string, template: string) =>
+          server.middlewares.use(url, async (_req, res) => {
+            res.setHeader('Content-Type', 'text/javascript');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(await workerSource(dirname, template, `dev-${Date.now()}`));
+          });
+        serveWorker('/sw.js', 'sw-template.js');
+        serveWorker('/READ.sw.js', 'read-sw-template.js');
       },
     },
-    // Build only: emit dist/sw.js (the offline-PWA service worker) from
-    // src/pwa/sw-template.js, stamping a per-build cache version so each deploy
-    // supersedes the previous offline cache.
+    // Build only: emit dist/sw.js (SEED.html's offline worker), stamped per
+    // build so each deploy supersedes the previous offline cache, and
+    // dist/READ.sw.js (the reader's), stamped with a hash of the reader and
+    // its own sources so it reinstalls only when those change
+    // (process/READ_OFFLINE_WORKER.md).
     {
       name: 'emit-service-worker',
       apply: 'build',
       async generateBundle() {
-        const template = await fs.readFile(
-          path.join(dirname, 'src', 'pwa', 'sw-template.js'),
-          'utf8'
-        );
-        const version = `${packageJson.version}-${Date.now()}`;
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
-          source: template.replaceAll('__SW_VERSION__', version),
+          source: await workerSource(
+            dirname,
+            'sw-template.js',
+            `${packageJson.version}-${Date.now()}`
+          ),
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: 'READ.sw.js',
+          source: await workerSource(
+            dirname,
+            'read-sw-template.js',
+            await readerWorkerVersion(dirname)
+          ),
         });
       },
     },
@@ -388,7 +399,7 @@ export default defineConfig({
       },
     },
     // Dev only: serve the vendored reader at its branded root URL. In production
-    // functions/READ.html.ts (a Pages Function) owns /READ.html; Vite doesn't run
+    // functions/READ.html/[[path]].ts (a Pages Function) owns /READ.html; Vite doesn't run
     // Pages Functions, so without this the request falls through to the SPA HTML
     // fallback and the editor answers — whose ?book= handler then captures reader
     // links. The underlying asset stays served by Vite at /read/READ.html.

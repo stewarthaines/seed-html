@@ -174,6 +174,19 @@ you need WebDAV uploads to servers that don't (or can't) send CORS headers.
   on the same domain. Functions take precedence over static assets, so `/dav`
   is never shadowed by the SPA fallback.
 
+**The two service workers:** the build emits `dist/sw.js`, SEED.html's
+offline worker (scope `/`, versioned per build), and `dist/READ.sw.js`, the
+reader's (scope `/READ.html`, versioned by a hash of the vendored reader and
+its own sources, so editor releases don't reinstall it). Each serves its own
+book route: `/__book/…` for the editor's preview, `/READ.html/__book/…` for
+the reader. Both are built from `src/pwa/` (`worker-build.js` inlines the
+shared `book-relay.js`); see `process/READ_OFFLINE_WORKER.md`.
+
+**`functions/READ.html/[[path]].ts`** answers every path under `/READ.html/`
+with a plain 404. Without it Pages' not-found fallback serves the SEED.html
+app with a 200, so a reader book frame that reached the network (no worker in
+control, a hard reload) would load the whole editor.
+
 **The WebDAV proxy (`functions/dav.ts`, route `/dav`):** the plugin POSTs to
 `/dav` (same origin → no CORS) and the Function re-issues the real WebDAV
 request server-to-server. Targets are validated by
