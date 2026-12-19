@@ -1,6 +1,6 @@
 # READ.html offline: the reader's own service worker
 
-Status: phase 1 committed on read-html branch `reader-worker` (4b4d1e3, 59e68a6; release and vendoring to follow); phase 2 built on SEED.html branch `reader-worker` and checked locally in Chromium under wrangler; reviewed by Fable 19 December 2026 and revised. Two repos: read-html (the reader) and SEED.html (the host at readitinabook.com).
+Status: phase 1 released as read-html 0.16.0 (66be506, tag v0.16.0, not pushed) and vendored; phase 2 committed on SEED.html branch `reader-worker` and checked locally in Chromium under wrangler; phase 3 done (Chromium and Firefox locally, devices on a preview deploy); merged for release; reviewed by Fable 19 December 2026 and revised. Two repos: read-html (the reader) and SEED.html (the host at readitinabook.com).
 
 ## The problem
 
@@ -124,6 +124,32 @@ Author offline: with only SEED.html's worker installed, `/READ.html?book=blob:â€
 Harness note: Playwright's `context.route` stops SEED.html's precache from filling, and `waitForFunction` with an async predicate does not wait; poll with `evaluate` instead.
 
 Not yet: Firefox, WebKit, devices, the kill switch, a deploy-then-claim with a reader tab open.
+
+## Phase 3 local results (Chromium and Firefox, wrangler, 19 December 2026)
+
+Run against the build with the released reader (0.16.0; reader worker version `c9486bd6df67912d`), by a Playwright script in each engine. Both engines agree on every check.
+
+| Check                                       | Result in both                                                                                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Reader only, fresh profile                  | One registration, scope `/READ.html`, controller `READ.sw.js`; cache holds exactly the page, manifest and two icons                    |
+| A book by `?book=`                          | Section loads from `/READ.html/__book/<id>/OEBPS/chapter1.xhtml`                                                                       |
+| Unknown book under the route                | 404 at once (2 ms Chromium, 48 ms Firefox)                                                                                             |
+| Missing file of the open book               | 404 after the grace (408 ms, 418 ms)                                                                                                   |
+| Media `Range` request                       | 206, `bytes 0-99/662072`                                                                                                               |
+| Offline reload of `?book=`                  | Opens; manifest and both icons 200 from cache                                                                                          |
+| Switch-over (`READ.sw.js` absent)           | Reader page under `/sw.js`, chapter as `srcdoc` ("Chapter One"), never the editor                                                      |
+| After the reader's worker arrives           | Two registrations (`/`, `/READ.html`); reader under `READ.sw.js` with the route; SEED.html page under `sw.js`                          |
+| Author who never opened the reader, offline | Reader 0.16.0 opens from SEED.html's precache, in a tab and in an iframe                                                               |
+| SEED.html redeploy with a reader tab open   | New `seed-shell-*` cache; the reader tab stays under `READ.sw.js`, its cache untouched                                                 |
+| Kill switch with a book open                | Worker unregisters and clears its cache; the route then answers the Function's plain 404, not the editor; a reload reads with `srcdoc` |
+
+In Firefox, Playwright's `context.route` does not intercept the worker script fetch, so the switch-over was rerun with `dist/READ.sw.js` hidden on the server.
+
+Still owed: Safari (WebKit has no Playwright build for macOS 13), and the devices (iPhone and iPad home-screen app, Android installed app), which need https, so a preview deploy.
+
+## Device round (preview deploy, 19 December 2026)
+
+Preview at reader-worker.readitinabook.pages.dev (worker version `c9486bd6df67912d`): routes as local, a fresh Chromium profile registers `READ.sw.js` at `/READ.html` and reloads offline. On the author's devices the installed reader was "mostly good". Two READ.html problems surfaced that do not look caused by the worker, logged in process/READ_HTML_ISSUES.md: a first-open `Range.setEnd` error on an imported Gorani book, and a YouTube link leaving the iPad home-screen app on a blank page.
 
 ## Docs and records
 
