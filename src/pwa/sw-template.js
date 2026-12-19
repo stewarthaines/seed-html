@@ -16,110 +16,12 @@ const DEV = CACHE_VERSION.startsWith('dev-');
 
 // --- The served book -------------------------------------------------------
 // `GET /__book/<workspace>/<path>` is answered by asking the app page(s) for
-// the bytes over a message channel (src/lib/book-server/book-server.ts;
-// process/PREVIEW_SERVED_BOOK.md). The worker holds nothing.
+// the bytes (src/lib/book-server/book-server.ts;
+// process/PREVIEW_SERVED_BOOK.md). The relay is shared with the reader's
+// worker (read-sw-template.js) and inlined here by the build.
 const BOOK_ROUTE = '/__book/';
-const BOOK_REPLY_TIMEOUT_MS = 10000;
 
-function parseBookRoute(pathname) {
-  if (!pathname.startsWith(BOOK_ROUTE)) return null;
-  const rest = pathname.slice(BOOK_ROUTE.length);
-  const slash = rest.indexOf('/');
-  if (slash <= 0) return null;
-  const path = rest
-    .slice(slash + 1)
-    .split('/')
-    .map(s => decodeURIComponent(s))
-    .filter(s => s !== '' && s !== '.');
-  if (path.some(s => s === '..')) return null;
-  return { workspaceId: decodeURIComponent(rest.slice(0, slash)), path: path.join('/') };
-}
-
-// Ask every window client. The page holding the workspace answers `ok`, or
-// "not found" when it holds the workspace but not the file; a page holding
-// other books (the reader tab, another editor tab) answers "not mine"; a
-// book's own frames never answer. The first `ok` wins. A "not found" settles
-// a 404 after a short grace for another page to say `ok`, since silent
-// frames would otherwise hold the answer until the timeout; "not mine" from
-// every client settles a 404 at once; silence throughout is a 504.
-const BOOK_NOT_FOUND_GRACE_MS = 400;
-async function askPageForBookFile(workspaceId, path) {
-  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  if (windows.length === 0) return { ok: false, status: 404 };
-  return new Promise(resolve => {
-    let settled = false;
-    let grace = null;
-    let notMine = 0;
-    const settle = reply => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      clearTimeout(grace);
-      resolve(reply);
-    };
-    const timer = setTimeout(() => settle({ ok: false, status: 504 }), BOOK_REPLY_TIMEOUT_MS);
-    for (const client of windows) {
-      const channel = new MessageChannel();
-      channel.port1.onmessage = event => {
-        const reply = event.data;
-        if (reply && reply.ok) settle(reply);
-        else if (reply && reply.reason === 'not-mine') {
-          if (++notMine === windows.length) settle({ ok: false, status: 404 });
-        } else if (grace === null) {
-          grace = setTimeout(() => settle({ ok: false, status: 404 }), BOOK_NOT_FOUND_GRACE_MS);
-        }
-      };
-      try {
-        client.postMessage({ type: 'book-file', workspaceId, path }, [channel.port2]);
-      } catch {
-        // A client that cannot be reached is one that will not answer.
-      }
-    }
-  });
-}
-
-// A Range request (media) gets the slice with a 206; anything else the whole
-// file. WebKit refuses to play media from a server that ignores Range.
-function bookFileResponse(request, reply) {
-  if (!reply.ok)
-    return new Response('', {
-      status: reply.status,
-      statusText: reply.status === 404 ? 'Not Found' : 'Book unavailable',
-    });
-  const bytes = reply.bytes;
-  const total = bytes.byteLength;
-  const headers = {
-    'Content-Type': reply.contentType || 'application/octet-stream',
-    'Accept-Ranges': 'bytes',
-    'Cache-Control': 'no-store',
-  };
-  const range = request.headers.get('Range');
-  const match = range && /^bytes=(\d*)-(\d*)$/.exec(range);
-  if (match && (match[1] !== '' || match[2] !== '')) {
-    let start = match[1] === '' ? Math.max(0, total - Number(match[2])) : Number(match[1]);
-    let end =
-      match[1] === ''
-        ? total - 1
-        : match[2] === ''
-          ? total - 1
-          : Math.min(Number(match[2]), total - 1);
-    if (start > end || start >= total) {
-      return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
-    }
-    return new Response(bytes.slice(start, end + 1), {
-      status: 206,
-      headers: {
-        ...headers,
-        'Content-Range': `bytes ${start}-${end}/${total}`,
-        'Content-Length': String(end - start + 1),
-      },
-    });
-  }
-  return new Response(bytes, {
-    status: 200,
-    headers: { ...headers, 'Content-Length': String(total) },
-  });
-}
+// @include book-relay.js
 
 const PRECACHE_URLS = [
   // The app document. The bare origin '/' redirects here (public/_redirects) and
@@ -159,10 +61,14 @@ const PRECACHE_URLS = [
   '/foliate/text-walker.js',
   '/foliate/paginator.js',
   '/foliate/fixed-layout.js',
-  // The reader template "package as READ" fetches to build an export. This is
-  // the asset; /READ.html is the Pages Function that serves it at its branded
-  // URL and is not ours to cache.
+  // The reader template "package as READ" fetches to build an export (the
+  // asset), and the reader at its branded URL (the Pages Function's response),
+  // so Read from Publish and the reader overlay open offline for an author
+  // who has never opened the reader online. Once the reader's own worker
+  // (READ.sw.js, scope /READ.html) is registered, reader pages are its, not
+  // ours (process/READ_OFFLINE_WORKER.md).
   '/read/READ.html',
+  '/READ.html',
   '/xml-tree-viewer/xml-tree-viewer.js',
   '/xml-tree-viewer/xml-tree-viewer.css',
   // The bridge speaks to a localhost websocket, so losing the network doesn't
@@ -230,7 +136,7 @@ self.addEventListener('fetch', event => {
 
   // The served book, in every mode. The `_` workspace holds the empty frame
   // document the preview starts its iframe on (see book-server.ts).
-  const book = parseBookRoute(url.pathname);
+  const book = parseBookRoute(url.pathname, BOOK_ROUTE);
   if (book && book.workspaceId === '_') {
     event.respondWith(
       new Response('<!DOCTYPE html><html><head></head><body></body></html>', {
@@ -241,7 +147,7 @@ self.addEventListener('fetch', event => {
   }
   if (book) {
     event.respondWith(
-      askPageForBookFile(book.workspaceId, book.path).then(reply =>
+      askPageForBookFile(book.workspaceId, book.path, '/').then(reply =>
         bookFileResponse(request, reply)
       )
     );
@@ -276,6 +182,24 @@ self.addEventListener('fetch', event => {
           return response;
         })
         .catch(() => caches.match('/SEED.html'))
+    );
+    return;
+  }
+
+  // The reader, until its own worker takes its pages: network-first, falling
+  // back to the precached copy for any query string (Read from Publish opens
+  // /READ.html?book=blob:…, which the per-URL asset cache would miss).
+  if (request.mode === 'navigate' && url.pathname === '/READ.html') {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response.ok && !response.redirected) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put('/READ.html', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('/READ.html'))
     );
     return;
   }

@@ -158,6 +158,28 @@ export default [
     },
   },
   {
+    // The service workers: the build pastes src/pwa/book-relay.js into each
+    // template at its include line (src/pwa/worker-build.js), so the relay's
+    // functions are defined there and used here, which lint cannot see.
+    files: ['src/pwa/sw-template.js', 'src/pwa/read-sw-template.js'],
+    languageOptions: {
+      globals: {
+        parseBookRoute: 'readonly',
+        askPageForBookFile: 'readonly',
+        bookFileResponse: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['src/pwa/book-relay.js'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^(parseBookRoute|askPageForBookFile|bookFileResponse)$' },
+      ],
+    },
+  },
+  {
     ignores: [
       'dist/',
       'dist-docs-dev/',
