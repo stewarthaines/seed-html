@@ -778,6 +778,8 @@ msgstr ""
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 #: plugins/publish-to-remote/src/components/ImportDialog.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/App.svelte
 #: src/lib/components/EditSpineItemDialog.svelte
 #: src/lib/components/books/DeleteBookDialog.svelte
 #: src/lib/components/confirm/ConfirmDialog.svelte
@@ -878,6 +880,10 @@ msgstr ""
 
 #: src/lib/components/track-changes/PatchsetReviewDialog.svelte
 msgid "Changed files"
+msgstr ""
+
+#: src/App.svelte
+msgid "Changed since you sent it to {destination}, {time}"
 msgstr ""
 
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
@@ -1227,11 +1233,13 @@ msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/components/books/BooksShelf.svelte
 msgid "Copy link"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/components/books/BooksShelf.svelte
 msgid "Copy reader link"
 msgstr ""
 
@@ -1241,6 +1249,10 @@ msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Could not capture the editor"
+msgstr ""
+
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Could not copy the link"
 msgstr ""
 
 #: src/lib/components/workspace/OPDSImportDialog.svelte
@@ -1260,6 +1272,8 @@ msgid "Could not open the print window. Allow pop-ups for this site to save as P
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/navigation/views/BooksView.svelte
 msgid "Could not read that file"
 msgstr ""
 
@@ -1581,6 +1595,7 @@ msgstr ""
 msgid "Destination"
 msgstr ""
 
+#: src/lib/navigation/views/BooksView.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Destinations"
 msgstr ""
@@ -2560,8 +2575,20 @@ msgstr ""
 msgid "Generators"
 msgstr ""
 
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Get {title}"
+msgstr ""
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Get it"
+msgstr ""
+
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Get the book"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Getting the newer copy…"
 msgstr ""
 
 #: src/lib/components/spine/sr-walk.ts
@@ -3071,6 +3098,10 @@ msgstr ""
 msgid "Link a folder"
 msgstr ""
 
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Link copied"
+msgstr ""
+
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "Link folder…"
 msgstr ""
@@ -3429,6 +3460,14 @@ msgstr ""
 msgid "New here? Import from Catalog to browse sample books."
 msgstr ""
 
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Newer copy on {destination}"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Newer copy on {destination} · sent {when}"
+msgstr ""
+
 #: src/lib/components/shell/ChapterStrip.svelte
 #: src/lib/components/spine/PreviewPane.svelte
 msgid "Next chapter"
@@ -3757,6 +3796,10 @@ msgstr ""
 
 #: src/lib/components/settings/TrackChangesPanel.svelte
 msgid "On — review mode"
+msgstr ""
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "On {destination}"
 msgstr ""
 
 #: src/lib/navigation/views/CoverView.svelte
@@ -4520,8 +4563,20 @@ msgstr ""
 msgid "Rendition Properties"
 msgstr ""
 
+#: src/App.svelte
+msgid "Replace"
+msgstr ""
+
 #: plugins/place-maps/src/App.svelte
 msgid "Replace map"
+msgstr ""
+
+#: src/App.svelte
+msgid "Replace this browser’s copy of “{title}” with the newer one from {destination}? Changes you haven’t sent will be lost."
+msgstr ""
+
+#: src/App.svelte
+msgid "Replace this browser’s copy of “{title}” with the newer one? Changes you haven’t sent will be lost."
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
@@ -4814,6 +4869,10 @@ msgid "Send again"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Send anyway"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Send the book first"
 msgstr ""
 
@@ -4895,6 +4954,10 @@ msgstr ""
 
 #: src/lib/components/spine/EditorPane.svelte
 msgid "Show {name}"
+msgstr ""
+
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Show books on"
 msgstr ""
 
 #: src/lib/LayoutManager.svelte
@@ -5213,6 +5276,10 @@ msgstr ""
 msgid "Text transform"
 msgstr ""
 
+#: src/App.svelte
+msgid "That file is a different book."
+msgstr ""
+
 #: plugins/accessible-pdf/src/host.ts
 msgid "The app did not answer."
 msgstr ""
@@ -5257,6 +5324,10 @@ msgstr ""
 msgid "The contents are made from your chapters until you write your own."
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The copy on {destination} is newer than yours. Sending replaces it."
+msgstr ""
+
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "the end"
 msgstr ""
@@ -5281,10 +5352,6 @@ msgstr ""
 msgid "The new package {name} was not found."
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/SendSurface.svelte
-msgid "The package has errors, so it was not sent."
-msgstr ""
-
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
@@ -5302,6 +5369,7 @@ msgid "The plugin could not be loaded — you may be offline."
 msgstr ""
 
 #: src/lib/components/plugins/PluginFrame.svelte
+#: src/lib/navigation/views/BooksView.svelte
 msgid "The publishing plugin could not be loaded — you may be offline."
 msgstr ""
 
@@ -5529,6 +5597,10 @@ msgstr ""
 msgid "Untitled Project"
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Update"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Update catalog"
 msgstr ""
@@ -5539,6 +5611,10 @@ msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Updated"
+msgstr ""
+
+#: src/App.svelte
+msgid "Updated “{title}”."
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte

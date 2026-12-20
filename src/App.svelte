@@ -45,14 +45,21 @@
   import PublishView, { type PackageOptions } from './lib/navigation/views/PublishView.svelte';
   import PublishedView from './lib/navigation/views/PublishedView.svelte';
   import { settingsSection } from './lib/stores/settings-section.js';
-  import { listWorkspaceIdentifiers } from './lib/import/boot-payload.js';
+  import { mapWorkspaceIdentifiers } from './lib/import/boot-payload.js';
   import SettingsView from './lib/navigation/views/SettingsView.svelte';
   import {
     loadPluginManifest,
     findActivePlugin,
     resolvePluginEntryUrl,
   } from './lib/plugins/plugin-registry';
-  import type { PluginManifestEntry } from './lib/plugins/contract';
+  import type {
+    ImportEpubHandler,
+    ImportOutcome,
+    PluginManifestEntry,
+  } from './lib/plugins/contract';
+  import { replaceWorkspaceContents } from './lib/import/replace-workspace.js';
+  import { changedSinceSent } from './lib/plugins/remote-books';
+  import { remoteShelf } from './lib/plugins/remote-shelf.svelte.js';
   import {
     loadExtensionCatalog,
     type ExtensionCatalogEntry,
@@ -156,13 +163,14 @@
   // The dc:identifiers of every book here, for the publish plugin's shelf
   // ("known on this device" versus importable). Refreshed on mount and whenever
   // the workspace list changes (the `workspace-list-refresh` event).
-  let knownIdentifiers = $state<string[]>([]);
+  let workspaceIdentifiers = $state<Record<string, string>>({});
+  const knownIdentifiers = $derived(Object.values(workspaceIdentifiers));
   async function refreshKnownIdentifiers() {
     try {
       const workspaces = (await appState?.listWorkspaces()) ?? [];
-      knownIdentifiers = await listWorkspaceIdentifiers(fileStorage, workspaces);
+      workspaceIdentifiers = await mapWorkspaceIdentifiers(fileStorage, workspaces);
     } catch {
-      knownIdentifiers = [];
+      workspaceIdentifiers = {};
     }
   }
 
@@ -178,13 +186,62 @@
 
   // The publish plugin fetched an EPUB from a destination: import it as a new
   // book (or reopen the project that already carries its identifier).
-  async function importEpubFromPlugin(filename: string, bytes: ArrayBuffer): Promise<void> {
+  const importEpubFromPlugin: ImportEpubHandler = async (filename, bytes, replace) => {
     try {
-      await importOrReopenEpub(new Uint8Array(bytes), filename);
+      if (replace) return await updateOpenBook(new Uint8Array(bytes), filename, replace);
+      return await importOrReopenEpub(new Uint8Array(bytes), filename);
     } catch (error) {
       console.error('Import from destination failed:', error);
       showToast(error instanceof Error ? error.message : $t('Failed to import EPUB'), 'error');
+      return { outcome: 'failed' };
     }
+  };
+
+  // Update: the publish plugin fetched a newer copy of the open book from a
+  // destination. After the author agrees, the project's contents are replaced
+  // in place (src/lib/import/replace-workspace.ts); its local settings stay.
+  async function updateOpenBook(
+    payload: Uint8Array,
+    filename: string,
+    replace: { identifier: string; source?: string }
+  ): Promise<{ outcome: ImportOutcome; identifier?: string }> {
+    const workspaceId = currentWorkspaceId;
+    const openIdentifier = currentWorkspaceState?.opf?.metadata?.identifier;
+    if (!appState || !workspaceId || openIdentifier !== replace.identifier) {
+      return { outcome: 'failed' };
+    }
+    const identity = await readEpubIdentity(payload);
+    if (identity.identifier !== replace.identifier) {
+      showToast($t('That file is a different book.'), 'error');
+      return { outcome: 'failed' };
+    }
+    const title = currentWorkspaceState?.opf?.metadata?.title || $t('Untitled');
+    const agreed = await confirmDialog({
+      message: replace.source
+        ? $t(
+            'Replace this browser’s copy of “{title}” with the newer one from {destination}? Changes you haven’t sent will be lost.',
+            { title, destination: replace.source }
+          )
+        : $t(
+            'Replace this browser’s copy of “{title}” with the newer one? Changes you haven’t sent will be lost.',
+            { title }
+          ),
+      confirmLabel: $t('Replace'),
+      cancelLabel: $t('Cancel'),
+    });
+    if (!agreed) return { outcome: 'cancelled', identifier: replace.identifier };
+    const file = new File([payload as BlobPart], filename, { type: 'application/epub+zip' });
+    await replaceWorkspaceContents(
+      fileStorage,
+      (epub, id) => epubUnpacker.unpackEPUB(epub, id),
+      workspaceId,
+      file,
+      'workspace-' + randomUUID()
+    );
+    await appState.loadWorkspace(workspaceId);
+    await refreshKnownIdentifiers();
+    showToast($t('Updated “{title}”.', { title }), 'success');
+    return { outcome: 'updated', identifier: replace.identifier };
   }
 
   // Transform engine initialization state
@@ -320,6 +377,46 @@
     if (!filename) throw new Error($t('This book cannot be packaged.'));
     return filename;
   }
+
+  // The Share dot (process/PAVED_REMOTE_WORKFLOW.md): the open book has a
+  // package newer than its last send to a destination. Package times are
+  // read when the book changes and after each package; the sends come from
+  // the publish plugin's cached report (remote-shelf.svelte.ts).
+  let latestPackageAt = $state<number | null>(null);
+  $effect(() => {
+    const identifier = currentWorkspaceState?.opf?.metadata?.identifier;
+    if (epubPackaging || !identifier) {
+      if (!identifier) latestPackageAt = null;
+      return;
+    }
+    let stale = false;
+    publishService
+      .latestPackageTime(identifier)
+      .then(time => {
+        if (!stale) latestPackageAt = time;
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  });
+  const shareNotice = $derived.by(() => {
+    if (!publishPluginUrl) return null;
+    const changed = changedSinceSent(
+      currentWorkspaceState?.opf?.metadata?.identifier,
+      latestPackageAt,
+      remoteShelf.destinations,
+      remoteShelf.exchanges
+    );
+    if (!changed) return null;
+    return $t('Changed since you sent it to {destination}, {time}', {
+      destination: changed.destination.name,
+      time: new Date(changed.at).toLocaleString($currentLocale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    });
+  });
 
   async function runPackage(options?: PackageOptions): Promise<string | undefined> {
     if (!currentWorkspaceState) return undefined;
@@ -1334,10 +1431,11 @@
   };
 
   // Handle EPUB import (unified handler for local files and remote URLs)
-  const handleEpubImport = async (file?: File, sourceUrl?: string) => {
+  // Resolves true when the EPUB became a book here.
+  const handleEpubImport = async (file?: File, sourceUrl?: string): Promise<boolean> => {
     if (!appState) {
       console.error('AppState not initialized');
-      return;
+      return false;
     }
 
     try {
@@ -1362,7 +1460,7 @@
         const picked = await showFilePickerForEpub();
         // Cancelling the dialog is a normal user action, not an error — quietly
         // do nothing.
-        if (!picked) return;
+        if (!picked) return false;
         epubFile = picked;
       }
 
@@ -1396,10 +1494,12 @@
 
       // A new book — refresh the identifiers the publish plugin knows.
       await refreshKnownIdentifiers();
+      return true;
     } catch (error) {
       console.error('Failed to import EPUB:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       alert(`Failed to import EPUB: ${errorMessage}`);
+      return false;
     }
   };
 
@@ -2173,9 +2273,10 @@
     payload: Uint8Array,
     filename: string,
     notice?: string
-  ): Promise<void> => {
-    if (!appState) return;
+  ): Promise<{ outcome: ImportOutcome; identifier?: string }> => {
+    if (!appState) return { outcome: 'failed' };
     const identity = await readEpubIdentity(payload);
+    const identifier = identity.identifier || undefined;
     if (identity.identifier) {
       const existing = await findWorkspaceByIdentifier(
         fileStorage,
@@ -2199,7 +2300,7 @@
           } else {
             navigationStore.navigateTo('metadata');
           }
-          return;
+          return { outcome: 'opened', identifier };
         }
       }
     }
@@ -2207,8 +2308,9 @@
     const file = new File([payload as BlobPart], filename, {
       type: 'application/epub+zip',
     });
-    await handleEpubImport(file);
+    const imported = await handleEpubImport(file);
     if (notice) showToast(notice, 'info', 10000);
+    return { outcome: imported ? 'imported' : 'failed', identifier };
   };
 
   const handleEmbeddedPayloadBoot = async (): Promise<boolean> => {
@@ -2500,6 +2602,7 @@
         onNavigate={view => navigationStore.navigateTo(view)}
         onPackage={packageCurrentBook}
         packaging={epubPackaging}
+        {shareNotice}
         showSections={viewport.phone}
         onDuplicate={() => (duplicateOpen = true)}
         onDelete={openDeleteDialog}
@@ -2566,7 +2669,7 @@
     {/snippet}
 
     {#snippet bottomTabs()}
-      <BottomTabs active={phoneTab} onSelect={selectPhoneTab} />
+      <BottomTabs active={phoneTab} onSelect={selectPhoneTab} {shareNotice} />
     {/snippet}
 
     {#snippet leftContent()}
@@ -2608,9 +2711,15 @@
             appState?.getWorkspaceRowDetails(id) ??
             Promise.resolve({ fileCount: 0, readOnly: false })}
           onLoadCoverImage={id => appState?.getWorkspaceCoverImage(id) ?? Promise.resolve(null)}
-          onEpubImportRequested={handleEpubImport}
+          onEpubImportRequested={async (file, sourceUrl) => {
+            await handleEpubImport(file, sourceUrl);
+          }}
           {currentWorkspaceId}
           onWorkspaceOpened={openBookView}
+          {publishPluginUrl}
+          getPublishDirHandle={() => publishService.getOutputDirectoryHandle()}
+          {workspaceIdentifiers}
+          onImportEpub={importEpubFromPlugin}
         />
       {:else if contentView === 'cover'}
         {#if initialized && currentWorkspaceState && appState}
@@ -2724,6 +2833,7 @@
           projectId={currentWorkspaceId ?? 'publish'}
           activeIdentifier={currentWorkspaceState?.opf?.metadata?.identifier}
           onOpen={openPluginTarget}
+          onImportEpub={isReadOnly ? undefined : importEpubFromPlugin}
           onPackage={packageCurrentBook}
           onPackageForSend={isReadOnly ? undefined : packageForSend}
           packaging={epubPackaging}

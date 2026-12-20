@@ -21,8 +21,11 @@
  *     plugins only; the publish `view` plugin does not use it).
  *   - navigate / read-epub (plugin → main): open a chapter, or an EPUB in the
  *     reader tab.
- *   - import-epub / open (plugin → main): import a fetched EPUB as a new book;
- *     show the Published page or the Destinations settings.
+ *   - import-epub (plugin → main) / imported (main → plugin): import a fetched
+ *     EPUB as a new book; the host replies with what happened (imported,
+ *     opened the copy already here, or failed) and the book's identifier.
+ *   - open (plugin → main): show the Published page or the Destinations
+ *     settings.
  *   - add-media (plugin → main) / media-added (main → plugin): add a media file
  *     the plugin made (a recording) to the open book's manifest; the host
  *     replies with where it landed.
@@ -50,7 +53,7 @@ export type PluginPresentation = 'panel' | 'view';
  * the plugin's default surface (`send`). The accessible-pdf plugin has one,
  * `pdf`, in place of the Share page's Make a PDF card.
  */
-export type PluginSurface = 'send' | 'published' | 'destinations' | 'pdf';
+export type PluginSurface = 'send' | 'published' | 'destinations' | 'pdf' | 'status';
 
 /**
  * One entry in the build-generated `plugins/manifest.json`. Mirrors the schema
@@ -182,13 +185,44 @@ export interface ReadEpubMessage {
 /**
  * plugin → main, hands the host the bytes of an EPUB fetched from a
  * destination so the host imports it as a new book through its normal import
- * path (the plugin has the credentials; the host has the importer).
+ * path (the plugin has the credentials; the host has the importer). With
+ * `replace`, the identifier of the open book, the bytes are a newer copy of
+ * that book instead: the host asks the author, then replaces the book's
+ * contents in place (Update).
  */
 export interface ImportEpubMessage {
   type: 'import-epub';
+  requestId: string;
   filename: string;
   bytes: ArrayBuffer;
+  replace?: string;
+  /** With `replace`: the destination's name, for the host's question. */
+  source?: string;
 }
+
+/**
+ * main → plugin, the answer to `import-epub`: `imported` when the bytes became
+ * a book here (new, or a fresh copy beside one with the same identifier),
+ * `opened` when the author chose to open the copy already here instead,
+ * `updated` when a `replace` request replaced the open book, `cancelled` when
+ * the author declined it, `failed` when nothing was imported. `identifier` is the EPUB's
+ * dc:identifier, when it has one.
+ */
+export interface ImportedMessage {
+  type: 'imported';
+  requestId: string;
+  outcome: ImportOutcome;
+  identifier?: string;
+}
+
+export type ImportOutcome = 'imported' | 'opened' | 'updated' | 'cancelled' | 'failed';
+
+/** The host's side of `import-epub`: what happened, for the `imported` reply. */
+export type ImportEpubHandler = (
+  filename: string,
+  bytes: ArrayBuffer,
+  replace?: { identifier: string; source?: string }
+) => Promise<{ outcome: ImportOutcome; identifier?: string }>;
 
 /**
  * plugin → main, asks the host to show one of its own screens: the Published
@@ -313,14 +347,17 @@ export function isReadEpubMessage(value: unknown): value is ReadEpubMessage {
   );
 }
 
-/** Runtime guard: is this an `import-epub` message carrying a filename and bytes? */
+/** Runtime guard: is this an `import-epub` request carrying a filename and bytes? */
 export function isImportEpubMessage(value: unknown): value is ImportEpubMessage {
   return (
     typeof value === 'object' &&
     value !== null &&
     (value as { type?: unknown }).type === 'import-epub' &&
+    typeof (value as { requestId?: unknown }).requestId === 'string' &&
     typeof (value as { filename?: unknown }).filename === 'string' &&
-    (value as { bytes?: unknown }).bytes instanceof ArrayBuffer
+    (value as { bytes?: unknown }).bytes instanceof ArrayBuffer &&
+    ['string', 'undefined'].includes(typeof (value as { replace?: unknown }).replace) &&
+    ['string', 'undefined'].includes(typeof (value as { source?: unknown }).source)
   );
 }
 
@@ -482,3 +519,112 @@ export function isPackageMessage(value: unknown): value is PackageMessage {
 export type PackagedMessage =
   | { type: 'packaged'; requestId: string; filename: string }
   | { type: 'packaged'; requestId: string; error: string };
+
+// --- Remote status (the publish plugin's `status` surface) -------------------
+//
+// Books mounts the publish plugin hidden, on the `status` surface, so the core
+// can show what is on the author's destinations without a visible plugin
+// frame (process/PAVED_REMOTE_WORKFLOW.md, steps 5 and 6). The plugin keeps
+// the credentials and does the listing; the core caches what it reports.
+
+/** This browser's last exchange of one book with one destination. */
+export interface ExchangeRecord {
+  key: string;
+  direction: 'sent' | 'got';
+  /** When, by this device's clock (ISO). */
+  at: string;
+  /** The destination's own time for the file (ISO), when known. */
+  remoteModified?: string;
+}
+
+/** One book on a destination: its newest file there. */
+export interface RemoteBook {
+  /** The file's key on the destination. */
+  key: string;
+  identifier?: string;
+  title: string;
+  /** The destination's own time for the file (ISO). */
+  sentAt: string;
+  coverUrl?: string;
+  /** A link to the file, for destinations that share links. */
+  link?: string;
+  /** A link that opens the file in a web reader, when one is set up. */
+  readerLink?: string;
+}
+
+export type ShelfReach = 'ok' | 'sign-in' | 'reconnect' | 'unplugged' | 'error';
+
+/**
+ * plugin → main, on the `status` surface: the destinations (names only, no
+ * listing) and this browser's exchange record, keyed by dc:identifier then
+ * destination id. Sent when the surface starts and after any get.
+ */
+export interface RemoteStatusMessage {
+  type: 'remote-status';
+  destinations: { id: string; name: string }[];
+  exchanges: Record<string, Record<string, ExchangeRecord>>;
+}
+
+/** plugin → main: one destination's listing, answering `list-shelves`. */
+export interface RemoteShelfMessage {
+  type: 'remote-shelf';
+  remoteId: string;
+  reach: ShelfReach;
+  books: RemoteBook[];
+}
+
+/** main → plugin: list these destinations; each answers with `remote-shelf`. */
+export interface ListShelvesMessage {
+  type: 'list-shelves';
+  remoteIds: string[];
+}
+
+/**
+ * main → plugin: Get it on Books. The plugin downloads the file and hands it
+ * over with `import-epub`, records the get, then answers `got-book`.
+ */
+export interface GetBookMessage {
+  type: 'get-book';
+  requestId: string;
+  remoteId: string;
+  key: string;
+}
+
+/** plugin → main, the answer to `get-book`. */
+export interface GotBookMessage {
+  type: 'got-book';
+  requestId: string;
+  outcome: ImportOutcome;
+  error?: string;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+export function isRemoteStatusMessage(value: unknown): value is RemoteStatusMessage {
+  return (
+    isObject(value) &&
+    value.type === 'remote-status' &&
+    Array.isArray(value.destinations) &&
+    isObject(value.exchanges)
+  );
+}
+
+export function isRemoteShelfMessage(value: unknown): value is RemoteShelfMessage {
+  return (
+    isObject(value) &&
+    value.type === 'remote-shelf' &&
+    typeof value.remoteId === 'string' &&
+    typeof value.reach === 'string' &&
+    Array.isArray(value.books)
+  );
+}
+
+export function isGotBookMessage(value: unknown): value is GotBookMessage {
+  return (
+    isObject(value) &&
+    value.type === 'got-book' &&
+    typeof value.requestId === 'string' &&
+    typeof value.outcome === 'string'
+  );
+}

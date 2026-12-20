@@ -12,9 +12,12 @@
   let {
     active,
     onSelect,
+    shareNotice = null,
   }: {
     active: PhoneTab | null;
     onSelect: (tab: PhoneTab) => void;
+    /** Said by a dot on Share: the book changed since it was sent. */
+    shareNotice?: string | null;
   } = $props();
 
   const tabs = $derived<{ id: PhoneTab; label: string }[]>([
@@ -53,7 +56,13 @@
           aria-hidden="true"
         />
       {/if}
-      <span class="label">{tab.label}</span>
+      <span class="label">
+        {tab.label}
+        {#if tab.id === 'share' && shareNotice}
+          <span class="notice-dot" aria-hidden="true"></span>
+          <span class="sr-only">{shareNotice}</span>
+        {/if}
+      </span>
     </button>
   {/each}
 </nav>
@@ -68,6 +77,20 @@
     padding-block-end: env(safe-area-inset-bottom, 0px);
     background: var(--color-bg-primary);
     border-block-start: 1px solid var(--color-border-default);
+  }
+
+  /* The Share dot: the book has changed since it was sent. */
+  .notice-dot {
+    inline-size: var(--space-2);
+    block-size: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-interactive-primary);
+  }
+
+  .tab .label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   .tab {

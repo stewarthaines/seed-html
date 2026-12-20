@@ -11,7 +11,7 @@
   import { confirmDialog } from '$lib/components/confirm/confirm.svelte';
   import { saveBlob } from '$lib/zip/index.js';
   import type { PublishService, PublishedEpub } from '$lib/services/publish/publish.service.js';
-  import type { OpenMessage } from '$lib/plugins/contract';
+  import type { ImportEpubHandler, OpenMessage } from '$lib/plugins/contract';
   import PluginFrame from '$lib/components/plugins/PluginFrame.svelte';
   import type { BookDescription } from '$lib/pdf/accessible-pdf';
   import { isHttpContext, openEpubInReader, openEpubUrlInReader } from '$lib/reader/open-in-reader';
@@ -26,6 +26,8 @@
     activeIdentifier?: string;
     /** The plugin asks for the Published page or the Destinations settings. */
     onOpen?: (target: OpenMessage['target']) => void;
+    /** Update: the plugin fetched a newer copy of the open book. */
+    onImportEpub?: ImportEpubHandler;
     /** Package the open book as a SEED EPUB (kept in this browser, listed below). */
     onPackage?: (options: PackageOptions) => void;
     /** The same package for the Send band's "Package and send": resolves to
@@ -59,6 +61,7 @@
     projectId = 'publish',
     activeIdentifier = undefined,
     onOpen,
+    onImportEpub,
     onPackage,
     onPackageForSend,
     packaging = false,
@@ -427,6 +430,7 @@
           onNavigate={handlePluginNavigate}
           onReadEpub={handlePluginRead}
           {onOpen}
+          {onImportEpub}
         />
       </section>
     {/if}

@@ -103,6 +103,50 @@ describe('sendStateFor', () => {
     expect(state.kind).toBe('newer-here');
   });
 
+  const exchange = (remoteModified: number) => ({
+    key: 'book-new.epub',
+    direction: 'sent' as const,
+    at: new Date(remoteModified).toISOString(),
+    remoteModified: new Date(remoteModified).toISOString(),
+  });
+
+  it('is newer-there when the destination copy is later than the last exchange', () => {
+    const state = sendStateFor(
+      s3,
+      [obj('book-new.epub', T0 + 3 * DAY)],
+      packages,
+      [],
+      'urn:x',
+      exchange(T0 + 2 * DAY),
+    );
+    expect(state).toEqual({
+      kind: 'newer-there',
+      key: 'book-new.epub',
+      sentAt: new Date(T0 + 3 * DAY).toISOString(),
+    });
+  });
+
+  it('is current when the destination copy is the one last exchanged', () => {
+    const state = sendStateFor(
+      s3,
+      [obj('book-new.epub', T0 + 2 * DAY)],
+      packages,
+      [],
+      'urn:x',
+      exchange(T0 + 2 * DAY),
+    );
+    expect(state.kind).toBe('current');
+  });
+
+  it('cannot tell newer-there without a destination time in the record', () => {
+    const state = sendStateFor(s3, [obj('book-new.epub', T0 + 3 * DAY)], packages, [], 'urn:x', {
+      key: 'book-new.epub',
+      direction: 'sent',
+      at: new Date(T0).toISOString(),
+    });
+    expect(state.kind).not.toBe('newer-there');
+  });
+
   it('matches through the catalog when the sidecar is not on this device', () => {
     const entries: CatalogEntry[] = [{ href: href('elsewhere.epub'), identifier: 'urn:x' }];
     const state = sendStateFor(s3, [obj('elsewhere.epub', T0)], packages, entries, 'urn:x');

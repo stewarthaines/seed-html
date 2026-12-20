@@ -20,9 +20,18 @@
     listRemote,
     sendStateFor,
     identifiersOnRemote,
+    newerThere,
     type RemoteListing,
     type SendState,
   } from '../remote-status.js';
+  import {
+    exchangesFor,
+    recordExchange,
+    type Exchange,
+  } from '../exchanges.js';
+  import { requestImport } from '../host-import.js';
+  import { reportStatus } from '../status-post.js';
+  import { downloadFile } from '../remote-ops.js';
   import { hasCatalog, loadCatalogs, type CatalogInfo } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
   import { requestPackage } from '../host-package.js';
@@ -102,8 +111,9 @@
   /** Check `pkg`, keep the report where the host reads it, and show it. */
   async function runValidation(
     pkg: LocalPackage,
-    /** Open the report on warnings too (errors always open it). */
-    openOnWarnings = true,
+    /** When to open the report: on warnings or errors, on errors only, or
+     *  never (the band's summary still shows the counts). */
+    openOn: 'warnings' | 'errors' | 'never' = 'warnings',
   ): Promise<ValidationReport> {
     validating = true;
     try {
@@ -111,8 +121,11 @@
       await saveValidationReport(result);
       publishLatestReport(result);
       report = result;
-      if (result.errorCount > 0 || (openOnWarnings && result.warningCount > 0))
-        showReport = true;
+      const opens =
+        openOn === 'warnings'
+          ? result.errorCount + result.warningCount > 0
+          : openOn === 'errors' && result.errorCount > 0;
+      if (opens) showReport = true;
       return result;
     } finally {
       validating = false;
@@ -202,9 +215,13 @@
     sending: number | null;
     /** What a send is doing besides the upload: packaging and checking (for
      *  Package and send) before it, the catalogs after it. */
-    stage: 'packaging' | 'validating' | 'catalog' | null;
+    stage: 'packaging' | 'validating' | 'catalog' | 'getting' | null;
     /** The feed being rewritten, by file. */
     toggling: string | null;
+    /** A send held back because the destination has a newer copy of the
+     *  book than this browser last sent or got: the package waiting for
+     *  the author's answer. */
+    confirmOverwrite: LocalPackage | null;
   }
   const rows: Map<string, RowData> = new SvelteMap();
 
@@ -216,11 +233,25 @@
         sending: null,
         stage: null,
         toggling: null,
+        confirmOverwrite: null,
       }
     );
   }
 
+  // The open book's exchange record, by destination id (exchanges.ts).
+  let exchanges = $state<Record<string, Exchange>>({});
+  async function reloadExchanges(): Promise<void> {
+    const identifier = $activeIdentifier;
+    exchanges = identifier ? await exchangesFor(identifier) : {};
+    void reportStatus();
+  }
+  $effect(() => {
+    void $activeIdentifier;
+    untrack(() => void reloadExchanges());
+  });
+
   async function refreshRow(remote: RemoteConfig) {
+    void reloadExchanges();
     const listing = await listRemote(remote);
     const catalogs =
       hasCatalog(remote) && listing.reach === 'ok'
@@ -268,6 +299,7 @@
       packages,
       entriesOf(row),
       $activeIdentifier,
+      exchanges[remote.id],
     );
   }
 
@@ -294,8 +326,41 @@
   }
 
   // --- Actions ----------------------------------------------------------------
-  async function send(remote: RemoteConfig, pkg: LocalPackage | null = latest) {
+  // Whether the destination holds a newer copy of the book than this browser
+  // last sent or got, read fresh: another browser or person may have sent
+  // since the row was listed.
+  async function newerCopyThere(
+    remote: RemoteConfig,
+    pkg: LocalPackage,
+  ): Promise<{ newer: boolean; listing: RemoteListing }> {
+    const listing = await listRemote(remote);
+    if (listing.reach !== 'ok' || !pkg.identifier) return { newer: false, listing };
+    const exchange = (await exchangesFor(pkg.identifier))[remote.id];
+    const ids = identifiersOnRemote(
+      remote,
+      listing.objects,
+      packages,
+      entriesOf(rowFor(remote.id)),
+    );
+    const mine = listing.objects.filter((o) => ids.get(o.key) === pkg.identifier);
+    return { newer: newerThere(mine, exchange) !== null, listing };
+  }
+
+  async function send(
+    remote: RemoteConfig,
+    pkg: LocalPackage | null = latest,
+    replaceNewer = false,
+  ) {
     if (!pkg) return;
+    rows.set(remote.id, { ...rowFor(remote.id), confirmOverwrite: null });
+    if (!replaceNewer) {
+      const check = await newerCopyThere(remote, pkg);
+      rows.set(remote.id, { ...rowFor(remote.id), listing: check.listing });
+      if (check.newer) {
+        rows.set(remote.id, { ...rowFor(remote.id), confirmOverwrite: pkg });
+        return;
+      }
+    }
     rows.set(remote.id, { ...rowFor(remote.id), stage: null, sending: 0 });
     const result = await sendPackage(
       remote,
@@ -326,6 +391,7 @@
         result.catalogs ?? (await loadCatalogs(remote, result.listing.objects));
       rows.set(remote.id, { ...rowFor(remote.id), catalogs });
     }
+    void reloadExchanges();
     if (result.success) {
       showStatus(
         remote.type === 'device'
@@ -344,8 +410,40 @@
     }
   }
 
+  // Update: get the newer copy from the destination and have the host replace
+  // the open book with it (the host asks first). A got is recorded only when
+  // the host says the book was replaced.
+  async function update(remote: RemoteConfig, key: string, remoteModified: string) {
+    const identifier = $activeIdentifier;
+    if (!identifier) return;
+    rows.set(remote.id, { ...rowFor(remote.id), stage: 'getting' });
+    try {
+      const result = await downloadFile(remote, key);
+      if (result.error || !result.blob) {
+        showStatus(result.error || translate('Could not read that file'), 'error');
+        return;
+      }
+      const answer = await requestImport(key, await result.blob.arrayBuffer(), {
+        identifier,
+        source: remote.name,
+      });
+      if (answer.outcome !== 'updated') return;
+      await recordExchange(identifier, remote.id, {
+        key,
+        direction: 'got',
+        at: new Date().toISOString(),
+        remoteModified,
+      }).catch((error: unknown) => console.warn('Could not record the update:', error));
+      await reloadExchanges();
+    } finally {
+      rows.set(remote.id, { ...rowFor(remote.id), stage: null });
+    }
+  }
+
   // Package and send: the host packages the open book, this band checks the
-  // new file and sends it only when epubcheck finds no errors. One at a time.
+  // new file and sends it. The check advises and never stops the send: the
+  // band's summary shows what it found (process/PAVED_REMOTE_WORKFLOW.md,
+  // Validation). One at a time.
   let packagingForSend = $state(false);
   async function packageAndSend(remote: RemoteConfig) {
     if (packagingForSend) return;
@@ -379,22 +477,10 @@
         return;
       }
       setStage('validating');
-      let result: ValidationReport;
       try {
-        result = await runValidation(pkg, false);
+        await runValidation(pkg, 'never');
       } catch (error) {
-        showStatus(
-          translate('Validation failed: {error}', { error: String(error) }),
-          'error',
-        );
-        return;
-      }
-      if (result.errorCount > 0) {
-        showStatus(
-          translate('The package has errors, so it was not sent.'),
-          'error',
-        );
-        return;
+        console.warn('The check could not run:', error);
       }
       await send(remote, pkg);
     } finally {
@@ -563,11 +649,17 @@
                 {/if}
               {/if}
             </span>
-            <span class="status" class:warn={state?.kind === 'newer-here'}>
+            <span
+              class="status"
+              class:warn={state?.kind === 'newer-here' ||
+                state?.kind === 'newer-there'}
+            >
               {#if row.stage === 'packaging'}
                 {$t('Packaging…')}
               {:else if row.stage === 'validating'}
                 {$t('Checking the package…')}
+              {:else if row.stage === 'getting'}
+                {$t('Getting the newer copy…')}
               {:else if row.sending !== null}
                 {$t('Sending… {percent}%', { percent: row.sending })}
               {:else if row.stage === 'catalog' || row.toggling !== null}
@@ -588,6 +680,11 @@
                 })}
               {:else if state?.kind === 'newer-here'}
                 {$t('Sent {when} · a newer package is here', {
+                  when: relativeTime(state.sentAt),
+                })}
+              {:else if state?.kind === 'newer-there'}
+                {$t('Newer copy on {destination} · sent {when}', {
+                  destination: remote.name,
                   when: relativeTime(state.sentAt),
                 })}
               {:else}
@@ -627,13 +724,53 @@
             >
               {reach === 'sign-in' ? $t('Connect') : $t('Reconnect')}
             </button>
+          {:else if row.confirmOverwrite}
+            {@const waiting = row.confirmOverwrite}
+            <span class="acts confirm" role="group" aria-label={$t('Send')}>
+              <span class="confirm-text">
+                {$t('The copy on {destination} is newer than yours. Sending replaces it.', {
+                  destination: remote.name,
+                })}
+              </span>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                onclick={() => send(remote, waiting, true)}
+              >
+                {$t('Send anyway')}
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                onclick={() =>
+                  rows.set(remote.id, {
+                    ...rowFor(remote.id),
+                    confirmOverwrite: null,
+                  })}
+              >
+                {$t('Cancel')}
+              </button>
+            </span>
           {:else}
             <span class="acts">
+              {#if state?.kind === 'newer-there'}
+                {@const newer = state}
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  disabled={row.sending !== null || row.stage !== null}
+                  onclick={() => update(remote, newer.key, newer.sentAt)}
+                >
+                  {$t('Update')}
+                </button>
+              {/if}
               <button
                 type="button"
                 class="btn btn-sm"
-                class:btn-primary={state?.kind !== 'current'}
-                class:btn-secondary={state?.kind === 'current'}
+                class:btn-primary={state?.kind !== 'current' &&
+                  state?.kind !== 'newer-there'}
+                class:btn-secondary={state?.kind === 'current' ||
+                  state?.kind === 'newer-there'}
                 disabled={!latest ||
                   row.sending !== null ||
                   row.stage !== null ||
@@ -760,6 +897,10 @@
     display: inline-flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .confirm-text {
+    flex: 1 1 100%;
   }
 
   .text {

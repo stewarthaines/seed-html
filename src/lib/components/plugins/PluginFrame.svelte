@@ -7,7 +7,9 @@
   Settings (process/PUBLISH_REWORK.md).
 
   A frame is either content-height (the host watches the plugin document's
-  height, same-origin, like PluginPanel) or fills its container.
+  height, same-origin, like PluginPanel) or fills its container, or hidden
+  (the `status` surface on Books, which only reports; it shows nothing when it
+  fails). `post` sends the plugin a message once it is ready.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
@@ -24,15 +26,26 @@
     isDescribeBookMessage,
     isValidatedMessage,
     isPackageMessage,
+    isRemoteStatusMessage,
+    isRemoteShelfMessage,
+    isGotBookMessage,
     workspaceOpfsPath,
+    type RemoteStatusMessage,
+    type RemoteShelfMessage,
+    type GotBookMessage,
+    type ListShelvesMessage,
+    type GetBookMessage,
     type BookDescribedMessage,
     type PackagedMessage,
+    type ImportedMessage,
+    type ImportEpubHandler,
     type ValidateMessage,
     type PluginSurface,
     type OpenMessage,
   } from '$lib/plugins/contract';
   import { PUBLISH_WORKSPACE_ID } from '$lib/workspace/types';
   import { setPackageValidator } from '$lib/plugins/package-validator';
+  import { applyRemoteStatus } from '$lib/plugins/remote-shelf.svelte.js';
   import type { ValidationReport } from '$lib/plugins/validation-report';
   import type { BookDescription } from '$lib/pdf/accessible-pdf';
 
@@ -53,11 +66,17 @@
     title: string;
     /** Content-height (default) or fill the container. */
     fill?: boolean;
+    /** No visible frame: a surface that only reports (`status`). */
+    hidden?: boolean;
+    onRemoteStatus?: (message: RemoteStatusMessage) => void;
+    onRemoteShelf?: (message: RemoteShelfMessage) => void;
+    onGotBook?: (message: GotBookMessage) => void;
     /** Re-send `init` whenever this changes (a new package was made). */
     refreshKey?: number;
     onNavigate?: (path: string) => void;
     onReadEpub?: (source: { filename?: string; url?: string }) => void;
-    onImportEpub?: (filename: string, bytes: ArrayBuffer) => void;
+    /** Import an EPUB the plugin fetched; resolves to what happened, for the reply. */
+    onImportEpub?: ImportEpubHandler;
     onOpen?: (target: OpenMessage['target']) => void;
     /** Lay out and measure the open book for the accessible-pdf plugin. */
     onDescribeBook?: () => Promise<BookDescription>;
@@ -79,6 +98,10 @@
     knownIdentifiers,
     title,
     fill = false,
+    hidden = false,
+    onRemoteStatus,
+    onRemoteShelf,
+    onGotBook,
     refreshKey = 0,
     onNavigate,
     onReadEpub,
@@ -130,18 +153,40 @@
       } else if (isReadEpubMessage(data)) {
         onReadEpub?.({ filename: data.filename, url: data.url });
       } else if (isImportEpubMessage(data)) {
-        onImportEpub?.(data.filename, data.bytes);
+        void replyWithImport(
+          data.requestId,
+          data.filename,
+          data.bytes,
+          data.replace ? { identifier: data.replace, source: data.source } : undefined
+        );
       } else if (isOpenMessage(data)) {
         onOpen?.(data.target);
       } else if (isDescribeBookMessage(data) && onDescribeBook) {
         void replyWithBook(data.requestId);
       } else if (isPackageMessage(data)) {
         void replyWithPackage(data.requestId);
+      } else if (isRemoteStatusMessage(data)) {
+        // Any surface may report it (Send, Published, Books' status frame);
+        // the cache is shared, for Books and the Share dot.
+        applyRemoteStatus(data);
+        onRemoteStatus?.(data);
+      } else if (isRemoteShelfMessage(data)) {
+        onRemoteShelf?.(data);
+      } else if (isGotBookMessage(data)) {
+        onGotBook?.(data);
       }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
   });
+
+  /** Send the plugin a request (Books' `status` surface). False before it is ready. */
+  export function post(message: ListShelvesMessage | GetBookMessage): boolean {
+    const frameWindow = pluginFrame?.contentWindow;
+    if (!pluginReady || !frameWindow) return false;
+    frameWindow.postMessage(message, new URL(pluginUrl, window.location.href).origin);
+    return true;
+  }
 
   async function sendPluginInit(): Promise<void> {
     const frameWindow = pluginFrame?.contentWindow;
@@ -177,6 +222,26 @@
         requestId,
         error: error instanceof Error ? error.message : String(error),
       };
+    }
+    const frameWindow = pluginFrame?.contentWindow;
+    if (!frameWindow) return;
+    frameWindow.postMessage(reply, new URL(pluginUrl, window.location.href).origin);
+  }
+
+  async function replyWithImport(
+    requestId: string,
+    filename: string,
+    bytes: ArrayBuffer,
+    replace: Parameters<ImportEpubHandler>[2]
+  ): Promise<void> {
+    let reply: ImportedMessage;
+    try {
+      const result = onImportEpub
+        ? await onImportEpub(filename, bytes, replace)
+        : { outcome: 'failed' as const };
+      reply = { type: 'imported', requestId, ...result };
+    } catch {
+      reply = { type: 'imported', requestId, outcome: 'failed' };
     }
     const frameWindow = pluginFrame?.contentWindow;
     if (!frameWindow) return;
@@ -304,7 +369,9 @@
   }
 </script>
 
-{#if pluginFailed}
+{#if pluginFailed && hidden}
+  <!-- A reporting surface fails quietly: Books shows what it cached. -->
+{:else if pluginFailed}
   <div class="plugin-fallback" role="status">
     <p class="plugin-fallback-text">
       {failureText ?? $t('The publishing plugin could not be loaded — you may be offline.')}
@@ -320,6 +387,8 @@
       bind:this={pluginFrame}
       class="plugin-frame"
       class:fill
+      class:hidden
+      aria-hidden={hidden ? 'true' : undefined}
       style:height={!fill && contentHeight ? `${contentHeight}px` : undefined}
       src={pluginUrl}
       {title}
@@ -336,6 +405,10 @@
     background: transparent;
     /* Until the first measurement, room for a short list. */
     block-size: 160px;
+  }
+
+  .plugin-frame.hidden {
+    display: none;
   }
 
   .plugin-frame.fill {

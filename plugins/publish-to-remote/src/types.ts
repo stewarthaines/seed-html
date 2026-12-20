@@ -13,7 +13,7 @@ export type InitMessage = {
   surface?: PluginSurface;
 };
 
-export type PluginSurface = 'send' | 'published' | 'destinations';
+export type PluginSurface = 'send' | 'published' | 'destinations' | 'status';
 
 // main → plugin: ambient host environment the plugin inherits and applies to its
 // own document root (theme, locale, direction). Sent on handshake and re-sent on
@@ -55,8 +55,23 @@ export type ReadEpubMessage = {
 // destination; the host imports it as a new book through its normal path.
 export type ImportEpubMessage = {
   type: 'import-epub';
+  requestId: string;
   filename: string;
   bytes: ArrayBuffer;
+  /** Update: the open book's identifier; the bytes replace its contents. */
+  replace?: string;
+  /** With `replace`: the destination's name, for the host's question. */
+  source?: string;
+};
+
+// main → plugin: the answer to `import-epub`. Mirrors `ImportedMessage` in the
+// host's src/lib/plugins/contract.ts: imported (a book here now), opened (the
+// author opened the copy already here instead) or failed.
+export type ImportedMessage = {
+  type: 'imported';
+  requestId: string;
+  outcome: 'imported' | 'opened' | 'updated' | 'cancelled' | 'failed';
+  identifier?: string;
 };
 
 // plugin → main: ask the host to show the Published page, or Settings opened
@@ -86,11 +101,66 @@ export type PackagedMessage =
   | { type: 'packaged'; requestId: string; filename: string }
   | { type: 'packaged'; requestId: string; error: string };
 
+// The `status` surface (Books, hidden): mirrors the remote-status messages in
+// the host's src/lib/plugins/contract.ts.
+export interface RemoteBook {
+  key: string;
+  identifier?: string;
+  title: string;
+  sentAt: string;
+  coverUrl?: string;
+  link?: string;
+  readerLink?: string;
+}
+
+export type RemoteStatusMessage = {
+  type: 'remote-status';
+  destinations: { id: string; name: string }[];
+  exchanges: Record<
+    string,
+    Record<
+      string,
+      {
+        key: string;
+        direction: 'sent' | 'got';
+        at: string;
+        remoteModified?: string;
+      }
+    >
+  >;
+};
+
+export type RemoteShelfMessage = {
+  type: 'remote-shelf';
+  remoteId: string;
+  reach: 'ok' | 'sign-in' | 'reconnect' | 'unplugged' | 'error';
+  books: RemoteBook[];
+};
+
+export type ListShelvesMessage = { type: 'list-shelves'; remoteIds: string[] };
+
+export type GetBookMessage = {
+  type: 'get-book';
+  requestId: string;
+  remoteId: string;
+  key: string;
+};
+
+export type GotBookMessage = {
+  type: 'got-book';
+  requestId: string;
+  outcome: ImportedMessage['outcome'];
+  error?: string;
+};
+
 export type MainToPlugin =
   | InitMessage
   | ContextMessage
   | ValidateMessage
-  | PackagedMessage;
+  | PackagedMessage
+  | ImportedMessage
+  | ListShelvesMessage
+  | GetBookMessage;
 export type PluginToMain =
   | NavigateMessage
   | ReadEpubMessage

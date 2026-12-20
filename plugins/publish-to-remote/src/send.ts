@@ -5,7 +5,7 @@
  * package replacing the old, and touches no other; a first send goes into
  * the destination's first feed, or creates its own feed with every EPUB
  * present when it has none. Both the Send band and the Published shelf go
- * through here.
+ * through here, and a send is written to the exchange record.
  */
 import { uploadFile } from './remote-ops.js';
 import {
@@ -22,6 +22,7 @@ import {
 } from './remote-status.js';
 import { announceContentChanged } from './remotes.js';
 import { sidecarMap, type LocalPackage } from './local-packages.js';
+import { recordExchange, type Exchange } from './exchanges.js';
 import type { RemoteConfig } from './types.js';
 
 export interface SendResult {
@@ -83,6 +84,46 @@ export function catalogWritesForSend(
 
 const isEpub = (key: string) => key.toLowerCase().endsWith('.epub');
 
+/**
+ * The exchange record's entry for a package just sent: the destination's time
+ * for the file comes from the listing taken after the upload, when it has it.
+ */
+export function exchangeForSend(
+  pkg: LocalPackage,
+  listing: RemoteListing,
+  at: Date,
+): Exchange {
+  const object =
+    listing.reach === 'ok'
+      ? listing.objects.find((o) => o.key === pkg.name)
+      : undefined;
+  return {
+    key: pkg.name,
+    direction: 'sent',
+    at: at.toISOString(),
+    remoteModified: object?.lastModified,
+    packageModified: pkg.lastModified,
+  };
+}
+
+/** Write a send to the exchange record; a failure there never fails the send. */
+async function recordSend(
+  remote: RemoteConfig,
+  pkg: LocalPackage,
+  listing: RemoteListing,
+): Promise<void> {
+  if (!pkg.identifier) return;
+  try {
+    await recordExchange(
+      pkg.identifier,
+      remote.id,
+      exchangeForSend(pkg, listing, new Date()),
+    );
+  } catch (error) {
+    console.warn('Could not record the send:', error);
+  }
+}
+
 export async function sendPackage(
   remote: RemoteConfig,
   pkg: LocalPackage,
@@ -112,6 +153,7 @@ export async function sendPackage(
   if (catalogCapable) onCatalog?.();
 
   const listing = await listRemote(remote);
+  await recordSend(remote, pkg, listing);
   if (!catalogCapable || listing.reach !== 'ok') {
     announceContentChanged(remote.id);
     return { success: true, listing };

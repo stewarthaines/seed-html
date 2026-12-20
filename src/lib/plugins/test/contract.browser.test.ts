@@ -98,12 +98,17 @@ describe('contract message shapes', () => {
     expect(isContextMessage(known)).toBe(true);
   });
 
-  it('isImportEpubMessage requires a filename and an ArrayBuffer', () => {
+  it('isImportEpubMessage requires a request id, a filename and an ArrayBuffer', () => {
     const bytes = new ArrayBuffer(4);
-    expect(isImportEpubMessage({ type: 'import-epub', filename: 'b.epub', bytes })).toBe(true);
-    expect(isImportEpubMessage({ type: 'import-epub', filename: 'b.epub' })).toBe(false);
-    expect(isImportEpubMessage({ type: 'import-epub', bytes })).toBe(false);
-    expect(isImportEpubMessage({ type: 'import-epub', filename: 'b.epub', bytes: 'x' })).toBe(
+    expect(
+      isImportEpubMessage({ type: 'import-epub', requestId: 'r1', filename: 'b.epub', bytes })
+    ).toBe(true);
+    expect(isImportEpubMessage({ type: 'import-epub', filename: 'b.epub', bytes })).toBe(false);
+    expect(isImportEpubMessage({ type: 'import-epub', requestId: 'r1', filename: 'b.epub' })).toBe(
+      false
+    );
+    expect(isImportEpubMessage({ type: 'import-epub', requestId: 'r1', bytes })).toBe(false);
+    expect(isImportEpubMessage({ type: 'import-epub', requestId: 'r1', filename: 'b.epub', bytes: 'x' })).toBe(
       false
     );
   });

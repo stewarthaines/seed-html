@@ -13,6 +13,7 @@ import { SOLID_AUTH_REQUIRED } from './solid-auth.js';
 import { acquisitionUrl } from './opds.js';
 import { latestPackageFor, latestPerBook, type LocalPackage } from './local-packages.js';
 import type { CatalogEntry, RemoteConfig, S3Object } from './types.js';
+import type { Exchange } from './exchanges.js';
 
 /** Why a destination could not be listed, or `ok`. */
 export type Reach = 'ok' | 'sign-in' | 'reconnect' | 'unplugged' | 'error';
@@ -78,7 +79,29 @@ export function identifiersOnRemote(
 export type SendState =
   | { kind: 'not-sent' }
   | { kind: 'current'; key: string; sentAt: string }
-  | { kind: 'newer-here'; key: string; sentAt: string };
+  | { kind: 'newer-here'; key: string; sentAt: string }
+  | { kind: 'newer-there'; key: string; sentAt: string };
+
+const timeOf = (iso: string) => new Date(iso).getTime();
+
+/**
+ * The book's newest file on the destination when it is later than the one
+ * this browser last sent there or got from there, by the destination's own
+ * times; null when it is not, or when the exchange record cannot tell (no
+ * record, or no destination time in it).
+ */
+export function newerThere(
+  mine: S3Object[],
+  exchange: Exchange | undefined,
+): S3Object | null {
+  if (!exchange?.remoteModified || mine.length === 0) return null;
+  const newest = [...mine].sort(
+    (a, b) => timeOf(b.lastModified) - timeOf(a.lastModified),
+  )[0];
+  return timeOf(newest.lastModified) > timeOf(exchange.remoteModified)
+    ? newest
+    : null;
+}
 
 export function sendStateFor(
   remote: RemoteConfig,
@@ -86,12 +109,18 @@ export function sendStateFor(
   packages: LocalPackage[],
   entries: CatalogEntry[],
   identifier: string | undefined,
+  /** This browser's last exchange of the book with this destination. */
+  exchange?: Exchange,
 ): SendState {
   if (!identifier) return { kind: 'not-sent' };
   const latest = latestPackageFor(packages, identifier);
   const ids = identifiersOnRemote(remote, objects, packages, entries);
   const mine = objects.filter((o) => ids.get(o.key) === identifier);
   if (mine.length === 0) return { kind: 'not-sent' };
+  const newer = newerThere(mine, exchange);
+  if (newer) {
+    return { kind: 'newer-there', key: newer.key, sentAt: newer.lastModified };
+  }
   const sent = latest ? mine.find((o) => o.key === latest.name) : undefined;
   if (
     latest &&

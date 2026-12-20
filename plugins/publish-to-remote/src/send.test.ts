@@ -9,13 +9,16 @@ vi.mock('./remote-status.js', () => ({
   identifiersOnRemote: vi.fn(() => new Map()),
 }));
 vi.mock('./remotes.js', () => ({ announceContentChanged: vi.fn() }));
+vi.mock('./exchanges.js', () => ({ recordExchange: vi.fn() }));
 vi.mock('./catalog.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./catalog.js')>()),
   loadCatalogs: vi.fn(),
   writeCatalog: vi.fn(),
 }));
 
-const { catalogWritesForSend, sendPackage } = await import('./send.js');
+const { catalogWritesForSend, exchangeForSend, sendPackage } =
+  await import('./send.js');
+const { recordExchange } = await import('./exchanges.js');
 const { uploadFile } = await import('./remote-ops.js');
 const { listRemote, identifiersOnRemote } = await import('./remote-status.js');
 const { loadCatalogs, writeCatalog } = await import('./catalog.js');
@@ -275,5 +278,69 @@ describe('sendPackage', () => {
     const onCatalog = vi.fn();
     await sendPackage(remote, pkg, [pkg], undefined, null, onCatalog);
     expect(onCatalog).not.toHaveBeenCalled();
+  });
+});
+
+describe('the exchange record on Send', () => {
+  const pkg: LocalPackage = {
+    file: new File(['x'], 'book-2.epub'),
+    name: 'book-2.epub',
+    size: 1,
+    lastModified: 1766192400000,
+    identifier: 'urn:book',
+  };
+  const at = new Date('2026-12-20T01:00:00.000Z');
+
+  it('takes the destination time for the file from the listing after the upload', () => {
+    const listing = {
+      reach: 'ok' as const,
+      objects: [
+        {
+          key: 'book-2.epub',
+          size: 1,
+          lastModified: '2026-12-20T01:00:02.000Z',
+        },
+      ],
+    };
+    expect(exchangeForSend(pkg, listing, at)).toEqual({
+      key: 'book-2.epub',
+      direction: 'sent',
+      at: '2026-12-20T01:00:00.000Z',
+      remoteModified: '2026-12-20T01:00:02.000Z',
+      packageModified: 1766192400000,
+    });
+  });
+
+  it('records the send without a destination time when the listing failed', () => {
+    const exchange = exchangeForSend(
+      pkg,
+      { reach: 'error', objects: [], error: 'x' },
+      at,
+    );
+    expect(exchange.remoteModified).toBeUndefined();
+    expect(exchange.key).toBe('book-2.epub');
+  });
+
+  it('is written by sendPackage for a book with an identifier, and not without one', async () => {
+    vi.mocked(uploadFile).mockResolvedValue({ success: true });
+    vi.mocked(listRemote).mockResolvedValue({ reach: 'ok', objects: [] });
+    vi.mocked(recordExchange).mockReset();
+    const device = {
+      id: 'kobo',
+      name: 'Kobo',
+      type: 'device',
+      deviceKind: 'kobo',
+      volumeLabel: 'K',
+      targetFolder: '',
+    } as const;
+    await sendPackage(device, pkg, [pkg]);
+    expect(recordExchange).toHaveBeenCalledWith(
+      'urn:book',
+      'kobo',
+      expect.objectContaining({ key: 'book-2.epub', direction: 'sent' }),
+    );
+    vi.mocked(recordExchange).mockReset();
+    await sendPackage(device, { ...pkg, identifier: undefined }, [pkg]);
+    expect(recordExchange).not.toHaveBeenCalled();
   });
 });

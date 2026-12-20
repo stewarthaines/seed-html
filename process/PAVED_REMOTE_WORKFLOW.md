@@ -52,7 +52,9 @@ Several pieces below rest on one small record, kept per book in this browser: fo
 
 From it: newer there (the destination's package is later than the record); changed since you sent it (the working copy has changed since the recorded send); the overwrite warning (the destination's package is later than the record at the moment of sending); and where a book counts as sent (a destination with a record for it).
 
-Today none of this is recorded; where a book has been sent is only visible by listing each destination. The record is the first thing to build.
+Built (step 2, branch `exchange-record`): the plugin keeps it as `exchanges.json` in its own OPFS, beside remotes.json, keyed by dc:identifier then destination id. Each entry: the file's key, sent or got, when (this device's clock), the destination's own time for the file from its listing (`remoteModified`), and for a send the local package's write time. Later comparisons use `remoteModified` against the same destination's listing, so two clocks are never compared.
+
+Send writes it after the upload, from the listing that follows; a book without an identifier is not recorded, and a failure to record never fails the send. Import on Published writes a `got` only when the host answers that the bytes became a book here: `import-epub` now carries a request id and the host replies `imported` with the outcome and the identifier. Choosing "Open it" (the copy already here) records nothing. Removing a destination forgets its entries. Two frames writing at once can lose one update; the next send or get repairs it.
 
 ## What exists
 
@@ -85,6 +87,12 @@ Decided: when this copy has changes it has not sent, the update is not silent. A
 ### 3. Overwrite warning on Send
 
 Decided, see Collaboration. Needs the exchange record.
+
+Built (step 3a, branch `exchange-record`): the Send row has a fourth state, newer there, when the book's newest file on the destination is later than the exchange record's `remoteModified` (both the destination's own times); it reads "Newer copy on {destination} · sent {when}". Before every Send from the Share band (and Package and send), the plugin lists the destination afresh and checks the same thing; when the copy there is newer, the row holds the send and says "The copy on {destination} is newer than yours. Sending replaces it.", with Send anyway and Cancel.
+
+Without a record (books sent before the record existed, or a book this browser has never exchanged with that destination), newer there cannot be told and the row keeps its old states; the first send or get writes the record. Published's Send for packages not on the destination does not check yet.
+
+Built (step 3b): a newer-there row offers Update, which downloads the newer copy and sends `import-epub` with `replace` (the open book's identifier) and `source` (the destination's name). The host checks the copy has the same identifier, always asks ("Replace this browser's copy of “{title}” with the newer one from {destination}? Changes you haven't sent will be lost."), and replaces the project's contents in place: the copy is unpacked into a staging project first, so a bad download changes nothing, then swapped in, keeping `.workspace-metadata.json` (linked folder, draft number). The project keeps its id. The prompt is unconditional because this browser cannot tell reliably whether the book changed since it was last sent or got (the workspace's times move on preview renders). A `got` is recorded when the host answers `updated`.
 
 ### 4. Changed since you sent it
 
@@ -128,6 +136,12 @@ Proposal: extend the plugin contract with a status message the core caches, so a
 
 If this proves awkward in practice, that is the point to reconsider moving code into the core, not before.
 
+Built (step 5, Books part): Books mounts the plugin hidden on a `status` surface. It reports the destinations and the whole exchange record (`remote-status`); Books asks it to list the destinations it shows (`list-shelves` → `remote-shelf`, the newest file of each book with its cover and links), and for Get it sends `get-book`, which goes through `import-epub` and records a got. The core caches all of it in localStorage (`src/lib/plugins/remote-shelf.svelte.ts`), so the last known shelves show at once and an unreachable destination keeps its books; the merge is `src/lib/plugins/remote-books.ts`.
+
+On the cards: a book here that a listed destination holds says "On {destination}", or carries the tag "Newer copy on {destination}"; a book only there gets a card with "On {destination}" and Get it (its cover and the button both get it). Copy link and Copy reader link join the card menus. With several destinations a "Show books on" row of checkboxes sits above the shelf, nothing ticked until the author chooses; with one, Books lists it. Not yet: Update from the Books card (the newer tag points at it; Update is on the Share tab).
+
+Built (step 5, the Share dot): decided 2026-12-20, the dot follows packages, not edits. It shows when the open book has a package here newer than its last send to a destination: the package file's write time against the exchange record's `at`, both this device's clock, a second's grace (`changedSinceSent` in remote-books.ts). Only sends count; a book never sent, or only got, has no dot. Its words, as the tab's title and for screen readers: "Changed since you sent it to {destination}, {time}". Edits not yet packaged do not light it: telling real edits from preview writes would need new tracking, declined for now. Package times are read when the book changes and after each package from the top bar or Share; the sends come from the cached `remote-status`, which the Send band and Published now report too.
+
 ### 7. The credentials are now the precious thing
 
 Destination keys live in the plugin's own OPFS, which is the same evictable storage. If it goes, the books are safe but the way back to them is gone until the keys are re-entered. The plugin README already says to keep a copy; the workflow's documentation should say it plainly.
@@ -141,6 +155,8 @@ The default package filename template is `<title>-<author>-<date>`, where the da
 Package and send requires epubcheck to pass today. Under this workflow sending is how the definitive copy is made, so a validation failure would block it.
 
 Decided: Send is not gated on epubcheck. Sending always succeeds; the report advises, as it does on the Share tab now.
+
+Built (step 4): Package and send runs the check without opening the report and sends whatever it finds; the band's head shows the counts and the Report link. A check that cannot run does not stop the send either.
 
 ## Plugin toggles
 

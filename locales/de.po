@@ -797,6 +797,8 @@ msgstr "Von"
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 #: plugins/publish-to-remote/src/components/ImportDialog.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/App.svelte
 #: src/lib/components/EditSpineItemDialog.svelte
 #: src/lib/components/books/DeleteBookDialog.svelte
 #: src/lib/components/confirm/ConfirmDialog.svelte
@@ -898,6 +900,10 @@ msgstr "Unter „Cover“ ändern"
 #: src/lib/components/track-changes/PatchsetReviewDialog.svelte
 msgid "Changed files"
 msgstr "Geänderte Dateien"
+
+#: src/App.svelte
+msgid "Changed since you sent it to {destination}, {time}"
+msgstr ""
 
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
 #: src/lib/components/spine/EditorPane.svelte
@@ -1246,11 +1252,13 @@ msgstr "Feed-Link kopieren"
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/components/books/BooksShelf.svelte
 msgid "Copy link"
 msgstr "Link kopieren"
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/components/books/BooksShelf.svelte
 msgid "Copy reader link"
 msgstr "Leselink kopieren"
 
@@ -1261,6 +1269,10 @@ msgstr ""
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Could not capture the editor"
 msgstr "Editor konnte nicht erfasst werden"
+
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Could not copy the link"
+msgstr ""
 
 #: src/lib/components/workspace/OPDSImportDialog.svelte
 msgid "Could not load the feed: {error}. The server may not allow cross-origin requests."
@@ -1279,6 +1291,8 @@ msgid "Could not open the print window. Allow pop-ups for this site to save as P
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/navigation/views/BooksView.svelte
 msgid "Could not read that file"
 msgstr "Die Datei konnte nicht gelesen werden"
 
@@ -1600,6 +1614,7 @@ msgstr "Beschreibung"
 msgid "Destination"
 msgstr "Ziel"
 
+#: src/lib/navigation/views/BooksView.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Destinations"
 msgstr "Ziele"
@@ -2579,9 +2594,21 @@ msgstr "Wird erzeugt…"
 msgid "Generators"
 msgstr "Generatoren"
 
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Get {title}"
+msgstr ""
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Get it"
+msgstr ""
+
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Get the book"
 msgstr "Das Buch erhalten"
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Getting the newer copy…"
+msgstr ""
 
 #: src/lib/components/spine/sr-walk.ts
 msgid "glossary"
@@ -3090,6 +3117,10 @@ msgstr "Link"
 msgid "Link a folder"
 msgstr "Ordner verknüpfen"
 
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Link copied"
+msgstr ""
+
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "Link folder…"
 msgstr "Ordner verknüpfen…"
@@ -3448,6 +3479,14 @@ msgstr ""
 msgid "New here? Import from Catalog to browse sample books."
 msgstr "Neu hier? Öffnen Sie „Aus Katalog importieren“, um Beispielbücher zu durchsuchen."
 
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Newer copy on {destination}"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Newer copy on {destination} · sent {when}"
+msgstr ""
+
 #: src/lib/components/shell/ChapterStrip.svelte
 #: src/lib/components/spine/PreviewPane.svelte
 msgid "Next chapter"
@@ -3777,6 +3816,10 @@ msgstr "Ein"
 #: src/lib/components/settings/TrackChangesPanel.svelte
 msgid "On — review mode"
 msgstr "An – Überprüfungsmodus"
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "On {destination}"
+msgstr ""
 
 #: src/lib/navigation/views/CoverView.svelte
 msgid "On the shelf"
@@ -4539,8 +4582,20 @@ msgstr "{name} entfernt"
 msgid "Rendition Properties"
 msgstr "Rendition-Eigenschaften"
 
+#: src/App.svelte
+msgid "Replace"
+msgstr ""
+
 #: plugins/place-maps/src/App.svelte
 msgid "Replace map"
+msgstr ""
+
+#: src/App.svelte
+msgid "Replace this browser’s copy of “{title}” with the newer one from {destination}? Changes you haven’t sent will be lost."
+msgstr ""
+
+#: src/App.svelte
+msgid "Replace this browser’s copy of “{title}” with the newer one? Changes you haven’t sent will be lost."
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
@@ -4833,6 +4888,10 @@ msgid "Send again"
 msgstr "Erneut senden"
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Send anyway"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Send the book first"
 msgstr "Sende das Buch zuerst"
 
@@ -4914,6 +4973,10 @@ msgstr "Kurz"
 
 #: src/lib/components/spine/EditorPane.svelte
 msgid "Show {name}"
+msgstr ""
+
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Show books on"
 msgstr ""
 
 #: src/lib/LayoutManager.svelte
@@ -5232,6 +5295,10 @@ msgstr "Schriftgröße"
 msgid "Text transform"
 msgstr "Texttransformation"
 
+#: src/App.svelte
+msgid "That file is a different book."
+msgstr ""
+
 #: plugins/accessible-pdf/src/host.ts
 msgid "The app did not answer."
 msgstr ""
@@ -5276,6 +5343,10 @@ msgstr "Der Kapiteltitel oben auf jeder Seite."
 msgid "The contents are made from your chapters until you write your own."
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The copy on {destination} is newer than yours. Sending replaces it."
+msgstr ""
+
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "the end"
 msgstr "das Ende"
@@ -5300,10 +5371,6 @@ msgstr "Der verknüpfte Ordner ist nicht verfügbar — Laufwerk anschließen od
 msgid "The new package {name} was not found."
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/SendSurface.svelte
-msgid "The package has errors, so it was not sent."
-msgstr ""
-
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
@@ -5321,6 +5388,7 @@ msgid "The plugin could not be loaded — you may be offline."
 msgstr ""
 
 #: src/lib/components/plugins/PluginFrame.svelte
+#: src/lib/navigation/views/BooksView.svelte
 msgid "The publishing plugin could not be loaded — you may be offline."
 msgstr "Das Veröffentlichungs-Plugin konnte nicht geladen werden — vielleicht bist du offline."
 
@@ -5548,6 +5616,10 @@ msgstr "Ohne Titel"
 msgid "Untitled Project"
 msgstr "Unbenanntes Projekt"
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Update"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Update catalog"
 msgstr "Katalog aktualisieren"
@@ -5559,6 +5631,10 @@ msgstr "Cover aktualisieren"
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Updated"
 msgstr "Aktualisiert"
+
+#: src/App.svelte
+msgid "Updated “{title}”."
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte

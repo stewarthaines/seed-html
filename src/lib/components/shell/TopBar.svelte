@@ -32,6 +32,7 @@
     onPackage,
     packaging = false,
     showSections = false,
+    shareNotice = null,
     onDuplicate,
     onDelete,
   }: {
@@ -48,6 +49,8 @@
     agentDetail?: string | null;
     onToggleAgent?: () => void;
     onNavigate: (view: ViewType) => void;
+    /** Said by a dot on the Share tab: the book changed since it was sent. */
+    shareNotice?: string | null;
     onPackage: () => void;
     /** A package is being made; the button waits for it. */
     packaging?: boolean;
@@ -128,8 +131,13 @@
           aria-current={activeTab === tab.id ? 'page' : undefined}
           onclick={() => onNavigate(tab.view)}
           data-testid={tab.id === 'share' ? 'nav-publish' : `nav-${tab.id}`}
+          title={tab.id === 'share' && shareNotice ? shareNotice : undefined}
         >
           {tab.label}
+          {#if tab.id === 'share' && shareNotice}
+            <span class="notice-dot" aria-hidden="true"></span>
+            <span class="sr-only">{shareNotice}</span>
+          {/if}
           {#if tab.id === 'book' && reviewMode}
             <span class="lock" title={$t('Locked while track changes is on')}>
               <Lock size={12} weight="fill" aria-hidden="true" />
@@ -265,6 +273,14 @@
     display: flex;
     align-self: stretch;
     gap: var(--space-1);
+  }
+
+  /* The Share dot: the book has changed since it was sent. */
+  .notice-dot {
+    inline-size: var(--space-2);
+    block-size: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-interactive-primary);
   }
 
   .tab {

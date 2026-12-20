@@ -8,6 +8,7 @@
  */
 import { writable, get } from 'svelte/store';
 import { readRemotes, writeRemotes } from './opfs.js';
+import { forgetDestination } from './exchanges.js';
 import type { RemoteConfig, RemotesStore } from './types.js';
 
 const CHANNEL_NAME = 'seedhtml-publish-to-remote';
@@ -83,6 +84,11 @@ export async function updateRemote(remote: RemoteConfig): Promise<void> {
 }
 
 export async function removeRemote(id: string): Promise<void> {
+  try {
+    await forgetDestination(id);
+  } catch (error) {
+    console.warn("Could not forget the destination's exchanges:", error);
+  }
   const current = get(remotesStore);
   const remotes = current.remotes.filter((r) => r.id !== id);
   await persist({

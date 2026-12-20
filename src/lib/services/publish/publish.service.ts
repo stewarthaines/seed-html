@@ -78,6 +78,30 @@ export class PublishService {
   }
 
   /**
+   * The write time of the newest package of one book (by the sidecar's
+   * dc:identifier), or null when it has none. For the Share dot; reads only
+   * the sidecars, not the thumbnails.
+   */
+  async latestPackageTime(identifier: string): Promise<number | null> {
+    let latest: number | null = null;
+    const filenames = await this.fileStorage.listFiles(PUBLISH_WORKSPACE_ID);
+    for (const filename of filenames) {
+      if (!filename.toLowerCase().endsWith('.epub')) continue;
+      const base = filename.replace(/\.epub$/i, '');
+      try {
+        const json = await this.fileStorage.readTextFile(PUBLISH_WORKSPACE_ID, `${base}.json`);
+        if ((JSON.parse(json) as PublishSidecar).identifier !== identifier) continue;
+        const info = await this.fileStorage.getFileInfo(PUBLISH_WORKSPACE_ID, filename);
+        const time = info.lastModified.getTime();
+        if (latest === null || time > latest) latest = time;
+      } catch {
+        // No sidecar: not matched to a book.
+      }
+    }
+    return latest;
+  }
+
+  /**
    * Read a published epub from the output directory as a Blob, ready to download.
    */
   async getPublishedEpubBlob(filename: string): Promise<Blob> {
