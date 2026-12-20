@@ -1,5 +1,9 @@
 import { writable } from 'svelte/store';
-import type { PluginSurface } from './types.js';
+import type {
+  GetBookMessage,
+  ListShelvesMessage,
+  PluginSurface,
+} from './types.js';
 
 export const dirHandle = writable<FileSystemDirectoryHandle | null>(null);
 
@@ -20,3 +24,8 @@ export const knownIdentifiers = writable<Set<string>>(new Set());
  * surface itself would miss it.
  */
 export const validateRequests = writable<string[]>([]);
+
+/** Requests for the `status` surface (Books), queued the same way. */
+export const statusRequests = writable<(ListShelvesMessage | GetBookMessage)[]>(
+  [],
+);

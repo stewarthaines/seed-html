@@ -9,6 +9,7 @@ The host mounts this one build three times, naming a **surface** in the `init` m
 - `send` — the "Publish to the web" band on the host's Share page: one row per destination saying what the open book's latest package is doing there, with Send, Package and send (the host packages via `package`/`packaged`, the band validates, then sends whatever the check finds) and an "In the catalog" switch. Content-height (the host measures the body).
 - `published` — the host's Published page: a destination picker, the catalog's identity and state, the shelf of EPUBs on the destination (Import… for books not on this device), and the books here not sent there. Fills the frame.
 - `destinations` — Settings › You › Destinations: the list with Edit / Reconnect / Remove and the add form. Content-height.
+- `status` — hidden on the host's Books view: reports the destinations and the exchange record (`remote-status`), lists the destinations Books asks for (`list-shelves` → `remote-shelf`), and gets a book for Get it (`get-book` → `import-epub` → `got-book`). `src/components/StatusSurface.svelte`; the per-destination report is `src/status-report.ts` (tested).
 
 **Separation of concerns:**
 - `src/index.ts` — message handling: records the surface, the directory handle, the open book's identifier and the identifiers of every book on the device

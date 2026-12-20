@@ -16,6 +16,7 @@
   import SendSurface from './components/SendSurface.svelte';
   import PublishedSurface from './components/PublishedSurface.svelte';
   import DestinationsSurface from './components/DestinationsSurface.svelte';
+  import StatusSurface from './components/StatusSurface.svelte';
   import Toast from './components/Toast.svelte';
 
   let ready = $state(false);
@@ -60,6 +61,8 @@
       <PublishedSurface />
     {:else if $surface === 'destinations'}
       <DestinationsSurface />
+    {:else if $surface === 'status'}
+      <StatusSurface />
     {:else}
       <SendSurface />
     {/if}

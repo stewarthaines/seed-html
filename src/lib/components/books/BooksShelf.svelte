@@ -12,6 +12,12 @@
     coverUrl: string | null;
     readOnly?: boolean;
     hasError?: boolean;
+    /** The listed destinations that hold this book, by name. */
+    on?: { destination: string; newer: boolean }[];
+    /** Only on a destination: the card offers Get it instead of Open. */
+    thereOnly?: boolean;
+    link?: string;
+    readerLink?: string;
   }
 
   let {
@@ -21,6 +27,8 @@
     onOpen,
     onDuplicate,
     onDelete,
+    onGet,
+    onCopy,
   }: {
     books: Book[];
     currentBookId: string | null;
@@ -28,6 +36,9 @@
     onOpen: (id: string) => void;
     onDuplicate: (id: string) => void;
     onDelete: (id: string) => void;
+    /** Get a book that is only on a destination. */
+    onGet?: (id: string) => void;
+    onCopy?: (text: string) => void;
   } = $props();
 
   // Copied verbatim from WorkspaceItem.svelte's getRelativeTime so no new
@@ -58,10 +69,16 @@
       .join(' · ');
   }
 
-  function menuItems(): { id: string; label: string; danger?: boolean }[] {
+  function menuItems(book: Book): { id: string; label: string; danger?: boolean }[] {
+    const links = [
+      ...(book.link ? [{ id: 'copy-link', label: $t('Copy link') }] : []),
+      ...(book.readerLink ? [{ id: 'copy-reader-link', label: $t('Copy reader link') }] : []),
+    ];
+    if (book.thereOnly) return [{ id: 'get', label: $t('Get it') }, ...links];
     return [
       { id: 'open', label: $t('Open') },
       { id: 'duplicate', label: $t('Duplicate') },
+      ...links,
       { id: 'delete', label: $t('Delete…'), danger: true },
     ];
   }
@@ -77,10 +94,13 @@
     }
   }
 
-  function handleMenuSelect(bookId: string, actionId: string) {
-    if (actionId === 'open') onOpen(bookId);
-    else if (actionId === 'duplicate') onDuplicate(bookId);
-    else if (actionId === 'delete') onDelete(bookId);
+  function handleMenuSelect(book: Book, actionId: string) {
+    if (actionId === 'open') onOpen(book.id);
+    else if (actionId === 'get') onGet?.(book.id);
+    else if (actionId === 'duplicate') onDuplicate(book.id);
+    else if (actionId === 'delete') onDelete(book.id);
+    else if (actionId === 'copy-link' && book.link) onCopy?.(book.link);
+    else if (actionId === 'copy-reader-link' && book.readerLink) onCopy?.(book.readerLink);
   }
 </script>
 
@@ -117,8 +137,10 @@
           type="button"
           class="book-open"
           class:current={book.id === currentBookId}
-          onclick={() => onOpen(book.id)}
-          aria-label={$t('Open {title}', { title: book.title })}
+          onclick={() => (book.thereOnly ? onGet?.(book.id) : onOpen(book.id))}
+          aria-label={book.thereOnly
+            ? $t('Get {title}', { title: book.title })
+            : $t('Open {title}', { title: book.title })}
         >
           <BookCover title={book.title} coverUrl={book.coverUrl} />
         </button>
@@ -127,8 +149,8 @@
           <p class="book-title">{book.title}</p>
           <BookMenu
             label={$t('More actions for {title}', { title: book.title })}
-            items={menuItems()}
-            onSelect={actionId => handleMenuSelect(book.id, actionId)}
+            items={menuItems(book)}
+            onSelect={actionId => handleMenuSelect(book, actionId)}
             visible={book.id === currentBookId}
           />
         </div>
@@ -141,7 +163,25 @@
           {#if book.hasError}
             <span class="book-error">{$t('Error')}</span>
           {/if}
+          {#each book.on ?? [] as place (place.destination)}
+            {#if place.newer}
+              <span class="book-tag newer"
+                >{$t('Newer copy on {destination}', { destination: place.destination })}</span
+              >
+            {:else}
+              <span>{$t('On {destination}', { destination: place.destination })}</span>
+            {/if}
+          {/each}
         </p>
+        {#if book.thereOnly}
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm get"
+            onclick={() => onGet?.(book.id)}
+          >
+            {$t('Get it')}
+          </button>
+        {/if}
       </article>
     {/each}
   </div>
@@ -283,6 +323,15 @@
 
   .book-error {
     color: var(--color-error-text);
+  }
+
+  .book-tag.newer {
+    border-color: var(--color-warning-text);
+    color: var(--color-warning-text);
+  }
+
+  .get {
+    align-self: flex-start;
   }
 
   /* Reveal a book's menu trigger when its card is hovered or has focus within,

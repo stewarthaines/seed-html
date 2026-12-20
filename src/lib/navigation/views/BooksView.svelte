@@ -17,6 +17,18 @@
   import { BooksShelf, DeleteBookDialog } from '../../components/books';
   import OPDSImportDialog from '../../components/workspace/OPDSImportDialog.svelte';
   import DuplicateProjectDialog from '../../components/workspace/DuplicateProjectDialog.svelte';
+  import PluginFrame from '../../components/plugins/PluginFrame.svelte';
+  import type { ImportEpubHandler } from '../../plugins/contract';
+  import { listedDestinations, mergeShelves } from '../../plugins/remote-books';
+  import {
+    remoteShelf,
+    applyRemoteStatus,
+    applyRemoteShelf,
+    applyGotBook,
+    awaitGotBook,
+  } from '../../plugins/remote-shelf.svelte.js';
+  import { showToast } from '../../stores/toast.svelte.js';
+  import { randomUUID } from '../../utils/uuid.js';
 
   let {
     onListWorkspaces,
@@ -30,6 +42,10 @@
     onWorkspaceOpened,
     onWorkspaceChanged,
     currentWorkspaceId = null,
+    publishPluginUrl = null,
+    getPublishDirHandle,
+    workspaceIdentifiers = {},
+    onImportEpub,
   }: {
     onListWorkspaces: () => Promise<WorkspaceInfo[]>;
     onCreateNewRequested: () => void;
@@ -44,6 +60,13 @@
     onWorkspaceOpened?: (workspaceId: string) => void;
     onWorkspaceChanged?: (workspaceId: string | null) => void;
     currentWorkspaceId?: string | null;
+    /** The publish plugin, mounted hidden to list the author's destinations. */
+    publishPluginUrl?: string | null;
+    getPublishDirHandle?: () => Promise<FileSystemDirectoryHandle | null>;
+    /** dc:identifier of each book here, by workspace id. */
+    workspaceIdentifiers?: Record<string, string>;
+    /** Get it: the plugin hands over the book it fetched. */
+    onImportEpub?: ImportEpubHandler;
   } = $props();
 
   let workspaces = $state<WorkspaceInfo[]>([]);
@@ -63,19 +86,89 @@
   // Persisted current workspace id (removed from storage when set to null).
   const currentWorkspace = persisted<string | null>('currentWorkspace', null, asString);
 
-  const books = $derived(
-    [...workspaces]
-      .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime())
-      .map(w => ({
-        id: w.id,
-        title: w.title || $t('Untitled Project'),
-        author: w.author,
-        lastModified: w.lastModified,
-        coverUrl: covers[w.id] ?? null,
-        readOnly: details[w.id]?.readOnly,
-        hasError: w.hasError,
-      }))
+  // --- The author's destinations (process/PAVED_REMOTE_WORKFLOW.md, step 5) --
+  let statusFrame = $state<{ post: PluginFrame['post'] } | null>(null);
+  const listed = $derived(
+    publishPluginUrl ? listedDestinations(remoteShelf.destinations, remoteShelf.chosen) : []
   );
+  const merged = $derived(
+    mergeShelves(
+      listed,
+      remoteShelf.shelves,
+      new Set(Object.values(workspaceIdentifiers)),
+      remoteShelf.exchanges
+    )
+  );
+
+  // Each load of Books lists the listed destinations afresh; the cached
+  // shelves show until the listings come back.
+  function listShelves(ids: string[]) {
+    if (ids.length > 0) statusFrame?.post({ type: 'list-shelves', remoteIds: ids });
+  }
+
+  function toggleListed(id: string, on: boolean) {
+    const current = listed.map(d => d.id);
+    const next = on ? [...current, id] : current.filter(other => other !== id);
+    remoteShelf.chosen = next;
+    if (on) listShelves([id]);
+  }
+
+  const THERE = 'there:';
+  async function handleGet(cardId: string) {
+    const [remoteId, ...rest] = cardId.slice(THERE.length).split(':');
+    const key = rest.join(':');
+    const requestId = randomUUID();
+    if (!statusFrame?.post({ type: 'get-book', requestId, remoteId, key })) {
+      showToast($t('The publishing plugin could not be loaded — you may be offline.'), 'error');
+      return;
+    }
+    const answer = await awaitGotBook(requestId);
+    if (answer.outcome === 'failed') {
+      showToast(answer.error || $t('Could not read that file'), 'error');
+    }
+    await loadWorkspaces();
+  }
+
+  async function handleCopy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast($t('Link copied'), 'success');
+    } catch {
+      showToast($t('Could not copy the link'), 'error');
+    }
+  }
+
+  const books = $derived([
+    ...[...workspaces]
+      .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime())
+      .map(w => {
+        const identifier = workspaceIdentifiers[w.id];
+        const places = identifier ? (merged.presence[identifier] ?? []) : [];
+        const linked = places.find(p => p.book.link);
+        return {
+          id: w.id,
+          title: w.title || $t('Untitled Project'),
+          author: w.author,
+          lastModified: w.lastModified,
+          coverUrl: covers[w.id] ?? null,
+          readOnly: details[w.id]?.readOnly,
+          hasError: w.hasError,
+          on: places.map(p => ({ destination: p.destination.name, newer: p.newer })),
+          link: linked?.book.link,
+          readerLink: linked?.book.readerLink,
+        };
+      }),
+    ...merged.thereOnly.map(({ destination, book }) => ({
+      id: `${THERE}${destination.id}:${book.key}`,
+      title: book.title,
+      lastModified: new Date(book.sentAt),
+      coverUrl: book.coverUrl ?? null,
+      on: [{ destination: destination.name, newer: false }],
+      thereOnly: true,
+      link: book.link,
+      readerLink: book.readerLink,
+    })),
+  ]);
 
   const loadWorkspaces = async () => {
     try {
@@ -292,8 +385,25 @@
       {/if}
     </div>
 
+    {#if publishPluginUrl && remoteShelf.destinations.length > 1}
+      <fieldset class="destinations">
+        <legend class="label">{$t('Show books on')}</legend>
+        {#each remoteShelf.destinations as destination (destination.id)}
+          <label class="destination">
+            <input
+              type="checkbox"
+              checked={listed.some(d => d.id === destination.id)}
+              onchange={event => toggleListed(destination.id, event.currentTarget.checked)}
+            />
+            {destination.name}
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
     <BooksShelf
       {books}
+      onGet={handleGet}
+      onCopy={handleCopy}
       currentBookId={currentWorkspaceId}
       isLoading={loading && workspaces.length === 0}
       onOpen={handleOpen}
@@ -302,6 +412,24 @@
     />
   </div>
 
+  {#if publishPluginUrl && getPublishDirHandle}
+    <PluginFrame
+      bind:this={statusFrame}
+      pluginUrl={publishPluginUrl}
+      surface="status"
+      getDirHandle={getPublishDirHandle}
+      knownIdentifiers={Object.values(workspaceIdentifiers)}
+      title={$t('Destinations')}
+      hidden
+      onRemoteStatus={message => {
+        applyRemoteStatus(message);
+        listShelves(listed.map(d => d.id));
+      }}
+      onRemoteShelf={applyRemoteShelf}
+      onGotBook={applyGotBook}
+      {onImportEpub}
+    />
+  {/if}
   {#if showOpdsDialog}
     <OPDSImportDialog onImport={handleOpdsImport} onClose={() => (showOpdsDialog = false)} />
   {/if}
@@ -353,6 +481,29 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-text-secondary);
+  }
+
+  .destinations {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    border: none;
+  }
+
+  .destinations .label {
+    margin: 0;
+    padding: 0;
+  }
+
+  .destination {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
   }
 
   .start-row {

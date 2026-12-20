@@ -15,6 +15,7 @@ import {
   knownIdentifiers,
   surface,
   validateRequests,
+  statusRequests,
 } from './store.js';
 import { setPluginMessages } from './i18n.js';
 import type { ContextMessage, InitMessage, MainToPlugin } from './types.js';
@@ -37,6 +38,8 @@ function handleMessage(event: MessageEvent) {
   ) {
     const { requestId } = message;
     validateRequests.update((queue) => [...queue, requestId]);
+  } else if (message.type === 'list-shelves' || message.type === 'get-book') {
+    statusRequests.update((queue) => [...queue, message]);
   }
 }
 

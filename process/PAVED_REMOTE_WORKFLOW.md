@@ -136,6 +136,10 @@ Proposal: extend the plugin contract with a status message the core caches, so a
 
 If this proves awkward in practice, that is the point to reconsider moving code into the core, not before.
 
+Built (step 5, Books part): Books mounts the plugin hidden on a `status` surface. It reports the destinations and the whole exchange record (`remote-status`); Books asks it to list the destinations it shows (`list-shelves` → `remote-shelf`, the newest file of each book with its cover and links), and for Get it sends `get-book`, which goes through `import-epub` and records a got. The core caches all of it in localStorage (`src/lib/plugins/remote-shelf.svelte.ts`), so the last known shelves show at once and an unreachable destination keeps its books; the merge is `src/lib/plugins/remote-books.ts`.
+
+On the cards: a book here that a listed destination holds says "On {destination}", or carries the tag "Newer copy on {destination}"; a book only there gets a card with "On {destination}" and Get it (its cover and the button both get it). Copy link and Copy reader link join the card menus. With several destinations a "Show books on" row of checkboxes sits above the shelf, nothing ticked until the author chooses; with one, Books lists it. Not yet: Update from the Books card (the newer tag points at it; Update is on the Share tab), and the Share dot.
+
 ### 7. The credentials are now the precious thing
 
 Destination keys live in the plugin's own OPFS, which is the same evictable storage. If it goes, the books are safe but the way back to them is gone until the keys are re-entered. The plugin README already says to keep a copy; the workflow's documentation should say it plainly.

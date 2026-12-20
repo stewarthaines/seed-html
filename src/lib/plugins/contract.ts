@@ -53,7 +53,7 @@ export type PluginPresentation = 'panel' | 'view';
  * the plugin's default surface (`send`). The accessible-pdf plugin has one,
  * `pdf`, in place of the Share page's Make a PDF card.
  */
-export type PluginSurface = 'send' | 'published' | 'destinations' | 'pdf';
+export type PluginSurface = 'send' | 'published' | 'destinations' | 'pdf' | 'status';
 
 /**
  * One entry in the build-generated `plugins/manifest.json`. Mirrors the schema
@@ -519,3 +519,112 @@ export function isPackageMessage(value: unknown): value is PackageMessage {
 export type PackagedMessage =
   | { type: 'packaged'; requestId: string; filename: string }
   | { type: 'packaged'; requestId: string; error: string };
+
+// --- Remote status (the publish plugin's `status` surface) -------------------
+//
+// Books mounts the publish plugin hidden, on the `status` surface, so the core
+// can show what is on the author's destinations without a visible plugin
+// frame (process/PAVED_REMOTE_WORKFLOW.md, steps 5 and 6). The plugin keeps
+// the credentials and does the listing; the core caches what it reports.
+
+/** This browser's last exchange of one book with one destination. */
+export interface ExchangeRecord {
+  key: string;
+  direction: 'sent' | 'got';
+  /** When, by this device's clock (ISO). */
+  at: string;
+  /** The destination's own time for the file (ISO), when known. */
+  remoteModified?: string;
+}
+
+/** One book on a destination: its newest file there. */
+export interface RemoteBook {
+  /** The file's key on the destination. */
+  key: string;
+  identifier?: string;
+  title: string;
+  /** The destination's own time for the file (ISO). */
+  sentAt: string;
+  coverUrl?: string;
+  /** A link to the file, for destinations that share links. */
+  link?: string;
+  /** A link that opens the file in a web reader, when one is set up. */
+  readerLink?: string;
+}
+
+export type ShelfReach = 'ok' | 'sign-in' | 'reconnect' | 'unplugged' | 'error';
+
+/**
+ * plugin → main, on the `status` surface: the destinations (names only, no
+ * listing) and this browser's exchange record, keyed by dc:identifier then
+ * destination id. Sent when the surface starts and after any get.
+ */
+export interface RemoteStatusMessage {
+  type: 'remote-status';
+  destinations: { id: string; name: string }[];
+  exchanges: Record<string, Record<string, ExchangeRecord>>;
+}
+
+/** plugin → main: one destination's listing, answering `list-shelves`. */
+export interface RemoteShelfMessage {
+  type: 'remote-shelf';
+  remoteId: string;
+  reach: ShelfReach;
+  books: RemoteBook[];
+}
+
+/** main → plugin: list these destinations; each answers with `remote-shelf`. */
+export interface ListShelvesMessage {
+  type: 'list-shelves';
+  remoteIds: string[];
+}
+
+/**
+ * main → plugin: Get it on Books. The plugin downloads the file and hands it
+ * over with `import-epub`, records the get, then answers `got-book`.
+ */
+export interface GetBookMessage {
+  type: 'get-book';
+  requestId: string;
+  remoteId: string;
+  key: string;
+}
+
+/** plugin → main, the answer to `get-book`. */
+export interface GotBookMessage {
+  type: 'got-book';
+  requestId: string;
+  outcome: ImportOutcome;
+  error?: string;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+export function isRemoteStatusMessage(value: unknown): value is RemoteStatusMessage {
+  return (
+    isObject(value) &&
+    value.type === 'remote-status' &&
+    Array.isArray(value.destinations) &&
+    isObject(value.exchanges)
+  );
+}
+
+export function isRemoteShelfMessage(value: unknown): value is RemoteShelfMessage {
+  return (
+    isObject(value) &&
+    value.type === 'remote-shelf' &&
+    typeof value.remoteId === 'string' &&
+    typeof value.reach === 'string' &&
+    Array.isArray(value.books)
+  );
+}
+
+export function isGotBookMessage(value: unknown): value is GotBookMessage {
+  return (
+    isObject(value) &&
+    value.type === 'got-book' &&
+    typeof value.requestId === 'string' &&
+    typeof value.outcome === 'string'
+  );
+}

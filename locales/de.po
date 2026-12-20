@@ -1244,11 +1244,13 @@ msgstr "Feed-Link kopieren"
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/components/books/BooksShelf.svelte
 msgid "Copy link"
 msgstr "Link kopieren"
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/components/books/BooksShelf.svelte
 msgid "Copy reader link"
 msgstr "Leselink kopieren"
 
@@ -1259,6 +1261,10 @@ msgstr ""
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Could not capture the editor"
 msgstr "Editor konnte nicht erfasst werden"
+
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Could not copy the link"
+msgstr ""
 
 #: src/lib/components/workspace/OPDSImportDialog.svelte
 msgid "Could not load the feed: {error}. The server may not allow cross-origin requests."
@@ -1278,6 +1284,7 @@ msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/lib/navigation/views/BooksView.svelte
 msgid "Could not read that file"
 msgstr "Die Datei konnte nicht gelesen werden"
 
@@ -1599,6 +1606,7 @@ msgstr "Beschreibung"
 msgid "Destination"
 msgstr "Ziel"
 
+#: src/lib/navigation/views/BooksView.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Destinations"
 msgstr "Ziele"
@@ -2578,6 +2586,14 @@ msgstr "Wird erzeugt…"
 msgid "Generators"
 msgstr "Generatoren"
 
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Get {title}"
+msgstr ""
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Get it"
+msgstr ""
+
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Get the book"
 msgstr "Das Buch erhalten"
@@ -3093,6 +3109,10 @@ msgstr "Link"
 msgid "Link a folder"
 msgstr "Ordner verknüpfen"
 
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Link copied"
+msgstr ""
+
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "Link folder…"
 msgstr "Ordner verknüpfen…"
@@ -3451,6 +3471,10 @@ msgstr ""
 msgid "New here? Import from Catalog to browse sample books."
 msgstr "Neu hier? Öffnen Sie „Aus Katalog importieren“, um Beispielbücher zu durchsuchen."
 
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Newer copy on {destination}"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Newer copy on {destination} · sent {when}"
 msgstr ""
@@ -3788,6 +3812,10 @@ msgstr "Ein"
 #: src/lib/components/settings/TrackChangesPanel.svelte
 msgid "On — review mode"
 msgstr "An – Überprüfungsmodus"
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "On {destination}"
+msgstr ""
 
 #: src/lib/navigation/views/CoverView.svelte
 msgid "On the shelf"
@@ -4947,6 +4975,10 @@ msgstr "Kurz"
 msgid "Show {name}"
 msgstr ""
 
+#: src/lib/navigation/views/BooksView.svelte
+msgid "Show books on"
+msgstr ""
+
 #: src/lib/LayoutManager.svelte
 msgid "Show preview"
 msgstr "Vorschau einblenden"
@@ -5352,6 +5384,7 @@ msgid "The plugin could not be loaded — you may be offline."
 msgstr ""
 
 #: src/lib/components/plugins/PluginFrame.svelte
+#: src/lib/navigation/views/BooksView.svelte
 msgid "The publishing plugin could not be loaded — you may be offline."
 msgstr "Das Veröffentlichungs-Plugin konnte nicht geladen werden — vielleicht bist du offline."
 

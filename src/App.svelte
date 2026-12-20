@@ -45,7 +45,7 @@
   import PublishView, { type PackageOptions } from './lib/navigation/views/PublishView.svelte';
   import PublishedView from './lib/navigation/views/PublishedView.svelte';
   import { settingsSection } from './lib/stores/settings-section.js';
-  import { listWorkspaceIdentifiers } from './lib/import/boot-payload.js';
+  import { mapWorkspaceIdentifiers } from './lib/import/boot-payload.js';
   import SettingsView from './lib/navigation/views/SettingsView.svelte';
   import {
     loadPluginManifest,
@@ -162,13 +162,14 @@
   // The dc:identifiers of every book here, for the publish plugin's shelf
   // ("known on this device" versus importable). Refreshed on mount and whenever
   // the workspace list changes (the `workspace-list-refresh` event).
-  let knownIdentifiers = $state<string[]>([]);
+  let workspaceIdentifiers = $state<Record<string, string>>({});
+  const knownIdentifiers = $derived(Object.values(workspaceIdentifiers));
   async function refreshKnownIdentifiers() {
     try {
       const workspaces = (await appState?.listWorkspaces()) ?? [];
-      knownIdentifiers = await listWorkspaceIdentifiers(fileStorage, workspaces);
+      workspaceIdentifiers = await mapWorkspaceIdentifiers(fileStorage, workspaces);
     } catch {
-      knownIdentifiers = [];
+      workspaceIdentifiers = {};
     }
   }
 
@@ -2690,6 +2691,10 @@
           }}
           {currentWorkspaceId}
           onWorkspaceOpened={openBookView}
+          {publishPluginUrl}
+          getPublishDirHandle={() => publishService.getOutputDirectoryHandle()}
+          {workspaceIdentifiers}
+          onImportEpub={importEpubFromPlugin}
         />
       {:else if contentView === 'cover'}
         {#if initialized && currentWorkspaceState && appState}

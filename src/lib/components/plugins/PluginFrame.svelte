@@ -7,7 +7,9 @@
   Settings (process/PUBLISH_REWORK.md).
 
   A frame is either content-height (the host watches the plugin document's
-  height, same-origin, like PluginPanel) or fills its container.
+  height, same-origin, like PluginPanel) or fills its container, or hidden
+  (the `status` surface on Books, which only reports; it shows nothing when it
+  fails). `post` sends the plugin a message once it is ready.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
@@ -24,7 +26,15 @@
     isDescribeBookMessage,
     isValidatedMessage,
     isPackageMessage,
+    isRemoteStatusMessage,
+    isRemoteShelfMessage,
+    isGotBookMessage,
     workspaceOpfsPath,
+    type RemoteStatusMessage,
+    type RemoteShelfMessage,
+    type GotBookMessage,
+    type ListShelvesMessage,
+    type GetBookMessage,
     type BookDescribedMessage,
     type PackagedMessage,
     type ImportedMessage,
@@ -55,6 +65,11 @@
     title: string;
     /** Content-height (default) or fill the container. */
     fill?: boolean;
+    /** No visible frame: a surface that only reports (`status`). */
+    hidden?: boolean;
+    onRemoteStatus?: (message: RemoteStatusMessage) => void;
+    onRemoteShelf?: (message: RemoteShelfMessage) => void;
+    onGotBook?: (message: GotBookMessage) => void;
     /** Re-send `init` whenever this changes (a new package was made). */
     refreshKey?: number;
     onNavigate?: (path: string) => void;
@@ -82,6 +97,10 @@
     knownIdentifiers,
     title,
     fill = false,
+    hidden = false,
+    onRemoteStatus,
+    onRemoteShelf,
+    onGotBook,
     refreshKey = 0,
     onNavigate,
     onReadEpub,
@@ -145,11 +164,25 @@
         void replyWithBook(data.requestId);
       } else if (isPackageMessage(data)) {
         void replyWithPackage(data.requestId);
+      } else if (isRemoteStatusMessage(data)) {
+        onRemoteStatus?.(data);
+      } else if (isRemoteShelfMessage(data)) {
+        onRemoteShelf?.(data);
+      } else if (isGotBookMessage(data)) {
+        onGotBook?.(data);
       }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
   });
+
+  /** Send the plugin a request (Books' `status` surface). False before it is ready. */
+  export function post(message: ListShelvesMessage | GetBookMessage): boolean {
+    const frameWindow = pluginFrame?.contentWindow;
+    if (!pluginReady || !frameWindow) return false;
+    frameWindow.postMessage(message, new URL(pluginUrl, window.location.href).origin);
+    return true;
+  }
 
   async function sendPluginInit(): Promise<void> {
     const frameWindow = pluginFrame?.contentWindow;
@@ -332,7 +365,9 @@
   }
 </script>
 
-{#if pluginFailed}
+{#if pluginFailed && hidden}
+  <!-- A reporting surface fails quietly: Books shows what it cached. -->
+{:else if pluginFailed}
   <div class="plugin-fallback" role="status">
     <p class="plugin-fallback-text">
       {failureText ?? $t('The publishing plugin could not be loaded — you may be offline.')}
@@ -348,6 +383,8 @@
       bind:this={pluginFrame}
       class="plugin-frame"
       class:fill
+      class:hidden
+      aria-hidden={hidden ? 'true' : undefined}
       style:height={!fill && contentHeight ? `${contentHeight}px` : undefined}
       src={pluginUrl}
       {title}
@@ -364,6 +401,10 @@
     background: transparent;
     /* Until the first measurement, room for a short list. */
     block-size: 160px;
+  }
+
+  .plugin-frame.hidden {
+    display: none;
   }
 
   .plugin-frame.fill {

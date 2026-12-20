@@ -79,14 +79,22 @@ export async function listWorkspaceIdentifiers(
   fileStorage: TextFileReader,
   workspaces: Pick<WorkspaceInfo, 'id'>[]
 ): Promise<string[]> {
-  const identifiers: string[] = [];
+  return Object.values(await mapWorkspaceIdentifiers(fileStorage, workspaces));
+}
+
+/** The dc:identifier of each workspace that has one, by workspace id. */
+export async function mapWorkspaceIdentifiers(
+  fileStorage: TextFileReader,
+  workspaces: Pick<WorkspaceInfo, 'id'>[]
+): Promise<Record<string, string>> {
+  const identifiers: Record<string, string> = {};
   for (const { id } of workspaces) {
     try {
       const containerXml = await fileStorage.readTextFile(id, 'META-INF/container.xml');
       const rootfilePath = OPFUtils.parseRootfilePath(containerXml);
       const opfContent = await fileStorage.readTextFile(id, rootfilePath);
       const metadata = OPFUtils.parseOPFMetadataFromString(opfContent);
-      if (metadata.identifier) identifiers.push(metadata.identifier);
+      if (metadata.identifier) identifiers[id] = metadata.identifier;
     } catch {
       continue;
     }
