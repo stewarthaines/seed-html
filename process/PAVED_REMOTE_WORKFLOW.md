@@ -150,7 +150,7 @@ Destination keys live in the plugin's own OPFS, which is the same evictable stor
 
 ### 8. History
 
-The default package filename template is `<title>-<author>-<date>`, where the date is dc:date, falling back to the packaging date. Repeated packages of one book usually share a name, so each send overwrites the last on the destination and there is no history. That fits "no checkpoints", and bucket versioning is available to an owner who wants history. To confirm before anything depends on it.
+The default package filename template is `<title>-<author>-<date>`, where the date is dc:date, falling back to the packaging date. Repeated packages of one book usually share a name, so each send overwrites the last on the destination and there is no history. That fits "no checkpoints", and bucket versioning is available to an owner who wants history. Decided 2026-12-21: overwrite is as designed; SEED.html keeps no history on a destination.
 
 ## Validation
 
