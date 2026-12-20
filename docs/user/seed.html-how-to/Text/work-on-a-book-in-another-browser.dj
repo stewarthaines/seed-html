@@ -1,0 +1,14 @@
+# Work on a book in another browser
+
+A book you have sent to a destination can be worked on from another browser or computer, by you or by someone you share the destination with. Each browser has its own copy; sending and getting moves the book between them.
+
+1. In the other browser, open SEED.html and set up the same destination, with the same details.
+2. Open the [Books]{.ui} screen. The books on the destination appear first, each marked with the destination's name.
+3. Click [Get it]{.ui} under a book you do not have here. It opens ready to edit.
+4. When you have finished, send the book again (see Send a book to a destination).
+
+When a newer copy of a book you have is on the destination, its card says so, for example [Newer copy on Gorani]{.ui}. Click [Update from Gorani]{.ui}, under the card or in its menu. SEED.html asks first, because the newer copy replaces this browser's copy, and changes you have not sent are lost. The [Share]{.ui} tab has the same [Update]{.ui} for the book you have open.
+
+Work in one place at a time, and send before you stop. If two people work on a book at once, the one who sends second is asked before replacing the other's copy; talk to each other before you go on.
+
+With more than one destination, choose which ones the [Books]{.ui} screen shows under [Show books on]{.ui}.

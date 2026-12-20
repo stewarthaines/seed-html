@@ -74,6 +74,18 @@ Groups (the docs site lists chapters flat, in this order): Start, Write, Describ
 
 `package-without-the-source` — Share › Package EPUB without source; it opens read-only.
 
+## Set up a destination
+
+`set-up-a-destination` — Settings › Destinations › Add a destination, the kind, the provider's details, Save & Connect; keep a copy of the details outside the browser.
+
+## Send a book to a destination
+
+`send-a-book-to-a-destination` — Share › Publish to the web › Package and send (or Send); the check advises; the dot after a new package; the warning before replacing someone else's newer copy.
+
+## Work on a book in another browser
+
+`work-on-a-book-in-another-browser` — the same destination elsewhere, Books › Get it, send when done; Newer copy on / Update from; one place at a time; Show books on.
+
 ## Move a book to another browser or computer
 
 `move-a-book-to-another-browser-or-computer` — Package EPUB, Download, Open an EPUB… elsewhere; also a backup.

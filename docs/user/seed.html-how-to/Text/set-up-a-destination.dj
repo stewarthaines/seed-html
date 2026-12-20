@@ -1,0 +1,13 @@
+# Set up a destination
+
+A destination is storage of your own that SEED.html can send books to: a bucket, a WebDAV folder, a Solid pod or a USB e-reader. Set one up when you want your books somewhere that outlasts this browser, or to work on them from more than one computer.
+
+1. Click [Settings]{.ui}, then [Destinations]{.ui}.
+2. Click [Add a destination]{.ui} and choose the kind of storage: [S3-Compatible]{.ui}, [WebDAV]{.ui}, [Solid pod]{.ui} or [USB e-reader]{.ui}.
+3. Fill in the details your storage provider gave you, such as the address, a username and a password or keys, and click [Save & Connect]{.ui}. For a Solid pod, click [Sign in with Solid]{.ui} instead.
+
+The destination now appears on the [Share]{.ui} tab of every book, and the books on it appear on the [Books]{.ui} screen.
+
+Keep a copy of the details from step 3 somewhere safe, outside the browser, for example in a password manager. SEED.html keeps them in the browser, and a browser can clear what it keeps. Your books stay on the destination, but you need the details to reach them again, and to add the same destination on another computer.
+
+A USB e-reader works in Chrome or Edge. It is a place to read books, not to work on them from elsewhere.

@@ -186,7 +186,7 @@ Background or automatic sync. Locks, merging, presence or ownership of a book. C
 4. Send no longer gated on epubcheck.
 5. The status contract, then Books showing the destination and the Share dot.
 6. Published as the catalog page: books as a list, the per-book parts handed to Books.
-7. Documentation: the how-to for the workflow, including keeping a copy of the destination's keys.
+7. Documentation: the how-to for the workflow, including keeping a copy of the destination's keys. Built: three how-to guides (Set up a destination, Send a book to a destination, Work on a book in another browser), and a pointer from Move a book to another browser or computer.
 
 ## Open questions
 
