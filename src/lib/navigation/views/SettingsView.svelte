@@ -46,8 +46,6 @@
     storeSeedHtml,
     removeSeedHtml,
   } from '../../epub/seed-html.js';
-  import type { PluginManifestEntry } from '../../plugins/contract';
-  import { pluginSupported } from '../../plugins/plugin-registry';
   import PluginFrame from '../../components/plugins/PluginFrame.svelte';
   import { settingsSection } from '../../stores/settings-section.js';
   import type { ExtensionCatalogEntry } from '../../extensions/extension-catalog';
@@ -59,13 +57,8 @@
     workspaceId: string | null;
     /** Current workspace (for the Track Changes patchset generator). */
     workspace?: WorkspaceState | null;
-    /** Plugins discovered in plugins/manifest.json (empty unless served over HTTP). */
-    availablePlugins?: PluginManifestEntry[];
-    /** Ids the user has enabled (global). */
-    enabledPluginIds?: string[];
     /** Extensions catalog from extensions/manifest.json (empty unless served over HTTP). */
     availableExtensions?: ExtensionCatalogEntry[];
-    onTogglePlugin?: (id: string, enabled: boolean) => void;
     /** The publish plugin's frame URL when it is on: adds the Destinations section. */
     publishPluginUrl?: string | null;
     /** The shared output directory for the publish plugin's frame. */
@@ -98,10 +91,7 @@
     transformEngine,
     workspaceId,
     workspace = null,
-    availablePlugins = [],
-    enabledPluginIds = [],
     availableExtensions = [],
-    onTogglePlugin,
     publishPluginUrl = null,
     getPublishDirHandle,
     onExtensionAssets,
@@ -935,7 +925,6 @@
   // condition its controls had in the old accordion.
   type SectionId =
     | 'general'
-    | 'plugins'
     | 'destinations'
     | 'format'
     | 'transforms'
@@ -970,17 +959,6 @@
         summary: `${themeSummaryLabel} · ${LOCALE_CONFIGS[$currentLocale]?.name ?? $currentLocale}`,
       },
     ];
-    if (availablePlugins.length > 0) {
-      items.push({
-        id: 'plugins',
-        label: $t('Plugins'),
-        summary: $t('{n} on', {
-          n: availablePlugins.filter(
-            plugin => enabledPluginIds.includes(plugin.id) && pluginSupported(plugin.id)
-          ).length,
-        }),
-      });
-    }
     if (publishPluginUrl && getPublishDirHandle) {
       items.push({ id: 'destinations', label: $t('Destinations') });
     }
@@ -1397,28 +1375,6 @@
               </label>
             </div>
           {/if}
-        {:else if activeSection === 'plugins'}
-          {#each availablePlugins as plugin (plugin.id)}
-            {@const supported = pluginSupported(plugin.id)}
-            <div class="setting-group">
-              <label class="setting-label" class:setting-label-disabled={!supported}>
-                <input
-                  type="checkbox"
-                  checked={supported && enabledPluginIds.includes(plugin.id)}
-                  disabled={!supported}
-                  aria-describedby={supported ? undefined : `plugin-unsupported-${plugin.id}`}
-                  onchange={event =>
-                    onTogglePlugin?.(plugin.id, (event.target as HTMLInputElement).checked)}
-                />
-                <span class="setting-text">{plugin.name}</span>
-              </label>
-              {#if !supported}
-                <p id="plugin-unsupported-{plugin.id}" class="setting-description">
-                  {$t('Not available in this browser.')}
-                </p>
-              {/if}
-            </div>
-          {/each}
         {:else if activeSection === 'destinations'}
           <p class="setting-description setting-description-flush">
             {$t('Where Send puts a book. Yours, not the book’s.')}
@@ -2340,11 +2296,6 @@
     align-items: flex-start;
     gap: 0.5rem;
     cursor: pointer;
-  }
-
-  .setting-label-disabled {
-    cursor: default;
-    color: var(--color-text-tertiary);
   }
 
   .setting-label input[type='checkbox'] {

@@ -210,10 +210,9 @@ describe('registry: HTTP-only + availability × enablement', () => {
     ).toEqual([]);
   });
 
-  it('findActivePlugin requires both available and enabled', () => {
-    expect(findActivePlugin([PUBLISH], ['publish-to-remote'], 'publish-to-remote')).toEqual(PUBLISH);
-    expect(findActivePlugin([PUBLISH], [], 'publish-to-remote')).toBeNull();
-    expect(findActivePlugin([], ['publish-to-remote'], 'publish-to-remote')).toBeNull();
+  it('findActivePlugin needs the plugin available', () => {
+    expect(findActivePlugin([PUBLISH], 'publish-to-remote')).toEqual(PUBLISH);
+    expect(findActivePlugin([], 'publish-to-remote')).toBeNull();
   });
 
   it('resolvePluginEntryUrl resolves plugins/<entry> against the base', () => {

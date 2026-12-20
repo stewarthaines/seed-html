@@ -16,9 +16,7 @@ New books are written in Djot, which this needs.
    - [Photo Regions]{.ui}, under [Chapter content generation]{.ui}.
    - [Family History]{.ui}, also under [Chapter content generation]{.ui}.
 
-2. Click [Plugins]{.ui} and tick [Photo Regions]{.ui}. This adds a panel for marking the faces in a photograph. Close the settings.
-
-3. Check the book's language in [Book]{.ui} › [Details]{.ui}. Dates are written in the book's language: `en-AU` and `en-GB` give "12 March 1828", and `en-US` gives "March 12, 1828".
+2. Check the book's language in [Book]{.ui} › [Details]{.ui}. Dates are written in the book's language: `en-AU` and `en-GB` give "12 March 1828", and `en-US` gives "March 12, 1828".
 
 Each extension you add puts a script in the list under [Page transforms]{.ui}, at the top of the [Content transforms]{.ui} page. The scripts run from top to bottom, so check that the three are in this order, and use the arrows to move one that is not:
 

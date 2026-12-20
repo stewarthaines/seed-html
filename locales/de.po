@@ -724,6 +724,10 @@ msgstr ""
 msgid "banner"
 msgstr "Banner"
 
+#: src/lib/components/spine/EditorPane.svelte
+msgid "Basic"
+msgstr ""
+
 #: src/lib/components/spine/sr-walk.ts
 msgid "bibliography"
 msgstr "Literaturverzeichnis"
@@ -3660,10 +3664,6 @@ msgstr "In diesem Browser nicht verfügbar — zum Verbinden eines USB-Geräts w
 msgid "Not available in this browser — linking a folder needs the File System Access API (Chrome, Edge)"
 msgstr "In diesem Browser nicht verfügbar — zum Verknüpfen eines Ordners wird die File System Access API benötigt (Chrome, Edge)"
 
-#: src/lib/navigation/views/SettingsView.svelte
-msgid "Not available in this browser."
-msgstr ""
-
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Not checked"
 msgstr "Nicht geprüft"
@@ -4175,10 +4175,6 @@ msgstr "Bitte wählen Sie einen Remote-Typ aus"
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 msgid "Plug the reader in, then choose its volume."
 msgstr "Schließe den Reader an und wähle dann sein Laufwerk."
-
-#: src/lib/navigation/views/SettingsView.svelte
-msgid "Plugins"
-msgstr "Plugins"
 
 #: src/lib/components/spine/PreviewPane.svelte
 #. Device size for extra large mobile phones
@@ -4923,6 +4919,10 @@ msgstr ""
 #: src/lib/LayoutManager.svelte
 msgid "Show preview"
 msgstr "Vorschau einblenden"
+
+#: src/lib/components/spine/EditorPane.svelte
+msgid "Show the basic version"
+msgstr ""
 
 #: src/lib/components/shell/AboutDialog.svelte
 msgid "Show the full license text"

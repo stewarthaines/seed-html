@@ -728,6 +728,10 @@
     })()
   );
 
+  // The audio clip editor plugin's panel can switch to the built-in editor.
+  let audioBasic = $state(false);
+  const audioBasicAvailable = $derived(!!audioPluginUrl && hasAudioFiles && !!audioClipService);
+
   // Media browser: thumbnails of the manifest's images, click to insert.
   let hasImageFiles = $derived(
     !!workspace?.opf?.manifest?.some(item => item.mediaType?.startsWith('image/'))
@@ -746,7 +750,7 @@
     if (textPaneActive && hasImageFiles && workspace && workspaceService) {
       list.push({ id: 'images', label: $t('Images') });
     }
-    // Only with the plugin enabled: unlike the others there is no built-in
+    // Only with the plugin available: unlike the others there is no built-in
     // fallback for it.
     if (textPaneActive && hasImageFiles && workspace && photoPluginUrl) {
       list.push({ id: 'regions', label: $t('Photo Regions') });
@@ -1104,18 +1108,32 @@
 <!-- The chapter title belongs to the chapter, not a pane, so it stays in the
      header row in both single and dual mode. -->
 
-<!-- The X in each insert panel's top-right corner — same style as the checks
-     panels in the preview header (btn-icon + Phosphor X). -->
-{#snippet insertPanelClose(name: string)}
-  <button
-    type="button"
-    class="btn btn-icon insert-panel-close"
-    onclick={() => (activeInsertPanel = null)}
-    aria-label={$t('Close {name}', { name })}
-    title={$t('Close')}
-  >
-    <X size={16} aria-hidden="true" />
-  </button>
+<!-- Each insert panel's corner controls: an optional Basic switch to the
+     panel's built-in version, then the X, styled like the checks panels' close
+     in the preview header (btn-icon + Phosphor X). -->
+{#snippet insertPanelClose(name: string, basic?: { on: boolean; toggle: () => void })}
+  <div class="insert-panel-corner">
+    {#if basic}
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        aria-pressed={basic.on}
+        onclick={basic.toggle}
+        title={$t('Show the basic version')}
+      >
+        {$t('Basic')}
+      </button>
+    {/if}
+    <button
+      type="button"
+      class="btn btn-icon"
+      onclick={() => (activeInsertPanel = null)}
+      aria-label={$t('Close {name}', { name })}
+      title={$t('Close')}
+    >
+      <X size={16} aria-hidden="true" />
+    </button>
+  </div>
 {/snippet}
 
 {#snippet builtinAudioEditor()}
@@ -1132,14 +1150,19 @@
   {/if}
 {/snippet}
 
-<!-- The audio panel for a text pane: the audio-clip-editor plugin when enabled
-     (built-in editor as its load-failure fallback), the built-in editor
-     otherwise. -->
+<!-- The audio panel for a text pane: the audio-clip-editor plugin when available
+     (built-in editor as its load-failure fallback, and on the panel's Basic
+     switch), the built-in editor otherwise. -->
 {#snippet audioPanel(paneSelectedFile: string)}
   {#if paneSelectedFile === 'text' && audioEditorVisible && (hasAudioFiles || audioPluginUrl) && workspace}
     <div class="audio-editor-panel">
-      {@render insertPanelClose($t('Audio Clip Editor'))}
-      {#if audioPluginUrl}
+      {@render insertPanelClose(
+        $t('Audio Clip Editor'),
+        audioBasicAvailable
+          ? { on: audioBasic, toggle: () => (audioBasic = !audioBasic) }
+          : undefined
+      )}
+      {#if audioPluginUrl && !(audioBasic && audioBasicAvailable)}
         <PluginPanel
           pluginUrl={audioPluginUrl}
           projectId={workspace.id}
@@ -1726,12 +1749,15 @@
     position: relative;
   }
 
-  /* The panel-corner close button; the panel containers are position:relative. */
-  .insert-panel-close {
+  /* The panel-corner controls; the panel containers are position:relative. */
+  .insert-panel-corner {
     position: absolute;
-    top: var(--space-1);
-    right: var(--space-1);
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
     z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   /* The Generators toggle shares the toolbar button look; the panel itself

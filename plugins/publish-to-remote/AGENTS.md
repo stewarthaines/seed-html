@@ -102,7 +102,7 @@ Run `npm run lint` to check for errors. Run `npm run lint:fix` to auto-fix. Conf
 
 ## Testing
 
-**Manual testing workflow** (in the host app, served over http, with the plugin enabled in Settings › Plugins):
+**Manual testing workflow** (in the host app, served over http, with the plugin built):
 1. Open Settings › Destinations; add a destination
 2. Select remote type (S3-compatible, WebDAV, Solid pod or USB e-reader)
 3. **For S3:**

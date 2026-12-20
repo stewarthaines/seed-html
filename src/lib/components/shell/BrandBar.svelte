@@ -24,7 +24,7 @@
     settingsOpen?: boolean;
     /** The About dialog is open over this view. */
     aboutOpen?: boolean;
-    /** The publish plugin is on: show the Published page's link. */
+    /** The publish plugin is available: show the Published page's link. */
     publishedAvailable?: boolean;
     onNavigate: (view: ViewType) => void;
   } = $props();

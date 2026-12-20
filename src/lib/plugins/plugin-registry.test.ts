@@ -21,8 +21,8 @@ describe('plugins that need a browser feature', () => {
     expect(pluginSupported('place-maps', withoutMidi)).toBe(true);
   });
 
-  it('is never active where the feature is missing, even when enabled', () => {
-    expect(findActivePlugin([midi], ['midi-note-entry'], 'midi-note-entry', withMidi)).toBe(midi);
-    expect(findActivePlugin([midi], ['midi-note-entry'], 'midi-note-entry', withoutMidi)).toBeNull();
+  it('is never active where the feature is missing', () => {
+    expect(findActivePlugin([midi], 'midi-note-entry', withMidi)).toBe(midi);
+    expect(findActivePlugin([midi], 'midi-note-entry', withoutMidi)).toBeNull();
   });
 });

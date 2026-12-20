@@ -20,11 +20,11 @@ The plugin layer exists to provide a richer feature set that is only relevant wh
 core app (self-contained .html)
 │
 ├── loads plugins/manifest.json (HTTP only)
-├── resolves each plugin's enabled state from settings
+├── checks each plugin is supported by this browser
 └── for each surface:
     │
     ├── panel  → mounts plugin iframe above the editor textarea
-    └── view   → if plugin enabled + available: mounts plugin iframe full-frame
+    └── view   → if plugin available: mounts plugin iframe full-frame
                  else: renders the core's own full-frame feature
         │
         ├── postMessage API (minimal: init ↓, insert ↑)
@@ -42,12 +42,7 @@ Plugins are discovered via a build-generated manifest file at `plugins/manifest.
 
 The main app fetches the manifest on load when running over HTTP. If the fetch fails or the app is running from a `file:` URL, no plugins are loaded (the core features stand on their own).
 
-**Availability vs. enablement** are distinct:
-
-- **Available** — the plugin is listed in `plugins/manifest.json` (its file is present, served over HTTP).
-- **Enabled** — the user has switched it on. Enablement is resolved at runtime from settings (see [Enablement](#enablement)), not baked into the build manifest.
-
-A plugin is used only when it is both available and enabled; otherwise the relevant core feature is shown.
+A plugin is used when it is **available** (listed in `plugins/manifest.json`, its file present and served over HTTP) and **supported** by this browser (`pluginSupported` in `plugin-registry.ts`, e.g. Web MIDI for MIDI Note Entry); otherwise the relevant core feature is shown. There is no per-user switch: the served app's manifest decides which plugins exist (see [No enablement](#no-enablement)).
 
 ### Manifest Schema
 
@@ -95,7 +90,7 @@ A content-sized region above the editor textarea, toggled by a button in the edi
 
 A dedicated sidebar surface (alongside the existing sidebar sections). Its content area is filled **entirely by the plugin iframe**, which draws its own internal layout.
 
-Crucially, a `view` surface is backed by a **complete full-frame core feature** that runs when the plugin is unavailable or disabled. This is not a placeholder or an upsell — it is a working feature in its own right. The plugin is purely additive: when enabled it takes over the whole frame and layers richer capability on top.
+Crucially, a `view` surface is backed by a **complete full-frame core feature** that runs when the plugin is unavailable. This is not a placeholder or an upsell — it is a working feature in its own right. The plugin is purely additive: when present it takes over the whole frame and layers richer capability on top.
 
 **Example:** the **Publish** view. The core feature is a full-frame local-epub manager (an elaborated "package-then-download"). The publish plugin replaces the whole frame with a richer UI that adds remote storage (see [The Publish View](#the-publish-view)).
 
@@ -202,7 +197,7 @@ Credentials stored in OPFS are volatile: not backed up, not synced, and lost if 
 ### `view` plugins
 
 1. User opens the view's sidebar action.
-2. Main app checks the surface's plugin: if **available and enabled**, it mounts the plugin iframe full-frame and sends `init` (with the output-dir handle); the plugin draws its own layout.
+2. Main app checks the surface's plugin: if **available and supported**, it mounts the plugin iframe full-frame and sends `init` (with the output-dir handle); the plugin draws its own layout.
 3. Otherwise the main app renders the **core full-frame feature** for that surface.
 4. The plugin accesses the handed-over output dir and its own private OPFS storage directly. There is no further message traffic in the current design.
 
@@ -232,11 +227,11 @@ The three frames may be alive at once (the Settings sheet opens over Share). The
 
 ---
 
-## Enablement
+## No enablement
 
-Plugin enablement is user-controlled in **Settings › Plugins**, which lists the available plugins, each with an **enable/disable checkbox**. A plugin's surface uses the plugin only when it is available _and_ enabled; otherwise the core feature is shown.
+Plugins have no on/off switch (removed 2026-12-20, `process/PAVED_REMOTE_WORKFLOW.md`). Every plugin in the manifest is active wherever the browser supports it; the single-file build has none.
 
-Enabled state is persisted via the settings service.
+A `panel` plugin that takes the place of a built-in panel offers a **Basic** switch beside the panel's close button, which shows the built-in instead. Today that is the Audio Clip Editor. The `view` plugins keep their core features beside them: Save as PDF beside the accessible PDF, the Share page's own packaging and download beside the publish band.
 
 ---
 
@@ -260,7 +255,6 @@ Not committed — recorded only as candidates should the need arise: OPDS Import
 
 These do not need to be resolved before implementation begins.
 
-- **Enabled-state scope** — per-project vs global. The enablement UI lives under Project Settings, but the persisted scope is undecided.
 - **Shared output directory name/path** — referred to here as the "output dir"; exact name (e.g. `/publish`) to be fixed during implementation.
 - **Generalized `view` extension points** — the publish plugin's three surfaces and the accessible-pdf plugin's one (`pdf`, in the Make a PDF card's place on Share, with Save as PDF as its fallback) are hardcoded; a registry is still deferred.
 

@@ -3,7 +3,7 @@
   and whether it is in the destination's catalog. The page is the publish
   plugin's `published` surface filling the frame; the host adds the heading
   and routes the plugin's requests (import a book, open Settings › Destinations).
-  Reachable only while the plugin is on (process/PUBLISH_REWORK.md).
+  Reachable only while the plugin is available (process/PUBLISH_REWORK.md).
 -->
 <script lang="ts">
   import { t } from '$lib/i18n';
