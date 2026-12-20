@@ -144,6 +144,8 @@ export type GetBookMessage = {
   requestId: string;
   remoteId: string;
   key: string;
+  /** Update from a Books card: the identifier of the book here to replace. */
+  replace?: string;
 };
 
 export type GotBookMessage = {

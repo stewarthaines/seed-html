@@ -188,7 +188,7 @@
   // book (or reopen the project that already carries its identifier).
   const importEpubFromPlugin: ImportEpubHandler = async (filename, bytes, replace) => {
     try {
-      if (replace) return await updateOpenBook(new Uint8Array(bytes), filename, replace);
+      if (replace) return await updateBook(new Uint8Array(bytes), filename, replace);
       return await importOrReopenEpub(new Uint8Array(bytes), filename);
     } catch (error) {
       console.error('Import from destination failed:', error);
@@ -197,25 +197,29 @@
     }
   };
 
-  // Update: the publish plugin fetched a newer copy of the open book from a
-  // destination. After the author agrees, the project's contents are replaced
-  // in place (src/lib/import/replace-workspace.ts); its local settings stay.
-  async function updateOpenBook(
+  // Update: the publish plugin fetched a newer copy of a book here from a
+  // destination (from the Share band for the open book, or a Books card).
+  // After the author agrees, the project's contents are replaced in place
+  // (src/lib/import/replace-workspace.ts); its local settings stay. The open
+  // book is preferred when several projects share the identifier.
+  async function updateBook(
     payload: Uint8Array,
     filename: string,
     replace: { identifier: string; source?: string }
   ): Promise<{ outcome: ImportOutcome; identifier?: string }> {
-    const workspaceId = currentWorkspaceId;
-    const openIdentifier = currentWorkspaceState?.opf?.metadata?.identifier;
-    if (!appState || !workspaceId || openIdentifier !== replace.identifier) {
-      return { outcome: 'failed' };
-    }
+    if (!appState) return { outcome: 'failed' };
+    const workspaces = await workspaceService.listWorkspaces();
+    const workspaceId =
+      currentWorkspaceId && currentWorkspaceState?.opf?.metadata?.identifier === replace.identifier
+        ? currentWorkspaceId
+        : await findWorkspaceByIdentifier(fileStorage, workspaces, replace.identifier);
+    if (!workspaceId) return { outcome: 'failed' };
     const identity = await readEpubIdentity(payload);
     if (identity.identifier !== replace.identifier) {
       showToast($t('That file is a different book.'), 'error');
       return { outcome: 'failed' };
     }
-    const title = currentWorkspaceState?.opf?.metadata?.title || $t('Untitled');
+    const title = workspaces.find(w => w.id === workspaceId)?.title || $t('Untitled');
     const agreed = await confirmDialog({
       message: replace.source
         ? $t(
@@ -238,7 +242,7 @@
       file,
       'workspace-' + randomUUID()
     );
-    await appState.loadWorkspace(workspaceId);
+    if (workspaceId === currentWorkspaceId) await appState.loadWorkspace(workspaceId);
     await refreshKnownIdentifiers();
     showToast($t('Updated “{title}”.', { title }), 'success');
     return { outcome: 'updated', identifier: replace.identifier };
@@ -2855,7 +2859,6 @@
           pluginUrl={publishPluginUrl}
           getDirHandle={() => publishService.getOutputDirectoryHandle()}
           {knownIdentifiers}
-          onImportEpub={importEpubFromPlugin}
           onOpen={openPluginTarget}
         />
       {:else}

@@ -213,10 +213,6 @@ msgstr ""
 msgid "{sel}/{total}"
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "{size} from {destination}"
-msgstr ""
-
 #: src/lib/components/spine/sr-walk.ts
 msgid "{x} of {y}"
 msgstr ""
@@ -777,7 +773,6 @@ msgstr ""
 #: plugins/audio-clip-editor/src/Recorder.svelte
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/App.svelte
 #: src/lib/components/EditSpineItemDialog.svelte
@@ -1271,7 +1266,6 @@ msgstr ""
 msgid "Could not open the print window. Allow pop-ups for this site to save as PDF."
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/navigation/views/BooksView.svelte
 msgid "Could not read that file"
@@ -1684,10 +1678,6 @@ msgstr ""
 
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Download the EPUB"
-msgstr ""
-
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "Downloading…"
 msgstr ""
 
 #: plugins/audio-clip-editor/src/App.svelte
@@ -2690,13 +2680,8 @@ msgstr ""
 msgid "Images"
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
 #: src/lib/components/import/ImportReviewDialog.svelte
 msgid "Import"
-msgstr ""
-
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "Import {title}?"
 msgstr ""
 
 #: src/App.svelte
@@ -2725,10 +2710,6 @@ msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Import JavaScript Extension"
-msgstr ""
-
-#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
-msgid "Import…"
 msgstr ""
 
 #: src/lib/components/import/ImportReviewDialog.svelte
@@ -2902,10 +2883,6 @@ msgstr ""
 
 #: src/stories/preview/ContentPreviewDemo.svelte
 msgid "iPhone SE (375×667)"
-msgstr ""
-
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "It becomes a new book on this device. The copy on the destination stays as it is."
 msgstr ""
 
 #: src/lib/components/books/DeleteBookDialog.svelte
@@ -3534,10 +3511,6 @@ msgstr ""
 
 #: src/lib/components/metadata/OPFPreview.svelte
 msgid "No content available"
-msgstr ""
-
-#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
-msgid "No cover · not packaged here"
 msgstr ""
 
 #: src/lib/components/metadata/CustomMetaSection.svelte
@@ -5607,6 +5580,10 @@ msgstr ""
 
 #: src/lib/navigation/views/CoverView.svelte
 msgid "Update cover"
+msgstr ""
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Update from {destination}"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte

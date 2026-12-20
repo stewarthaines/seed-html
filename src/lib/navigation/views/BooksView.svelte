@@ -115,9 +115,23 @@
   const THERE = 'there:';
   async function handleGet(cardId: string) {
     const [remoteId, ...rest] = cardId.slice(THERE.length).split(':');
-    const key = rest.join(':');
+    await getFromDestination(remoteId, rest.join(':'));
+  }
+
+  // Update from a Books card: the newer copy replaces the book here (the
+  // host asks first).
+  async function handleUpdate(workspaceId: string, destinationName: string) {
+    const identifier = workspaceIdentifiers[workspaceId];
+    const place = identifier
+      ? merged.presence[identifier]?.find(p => p.destination.name === destinationName)
+      : undefined;
+    if (identifier && place)
+      await getFromDestination(place.destination.id, place.book.key, identifier);
+  }
+
+  async function getFromDestination(remoteId: string, key: string, replace?: string) {
     const requestId = randomUUID();
-    if (!statusFrame?.post({ type: 'get-book', requestId, remoteId, key })) {
+    if (!statusFrame?.post({ type: 'get-book', requestId, remoteId, key, replace })) {
       showToast($t('The publishing plugin could not be loaded — you may be offline.'), 'error');
       return;
     }
@@ -137,10 +151,18 @@
     }
   }
 
-  const books = $derived([
-    ...[...workspaces]
-      .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime())
-      .map(w => {
+  // The books on the destinations Books shows come first, newest first, then
+  // the books only in this browser.
+  const onFirst = <T extends { lastModified: Date; on?: unknown[] }>(list: T[]): T[] =>
+    [...list].sort(
+      (a, b) =>
+        Number((b.on?.length ?? 0) > 0) - Number((a.on?.length ?? 0) > 0) ||
+        b.lastModified.getTime() - a.lastModified.getTime()
+    );
+
+  const books = $derived.by(() =>
+    onFirst([
+      ...[...workspaces].map(w => {
         const identifier = workspaceIdentifiers[w.id];
         const places = identifier ? (merged.presence[identifier] ?? []) : [];
         const linked = places.find(p => p.book.link);
@@ -157,17 +179,18 @@
           readerLink: linked?.book.readerLink,
         };
       }),
-    ...merged.thereOnly.map(({ destination, book }) => ({
-      id: `${THERE}${destination.id}:${book.key}`,
-      title: book.title,
-      lastModified: new Date(book.sentAt),
-      coverUrl: book.coverUrl ?? null,
-      on: [{ destination: destination.name, newer: false }],
-      thereOnly: true,
-      link: book.link,
-      readerLink: book.readerLink,
-    })),
-  ]);
+      ...merged.thereOnly.map(({ destination, book }) => ({
+        id: `${THERE}${destination.id}:${book.key}`,
+        title: book.title,
+        lastModified: new Date(book.sentAt),
+        coverUrl: book.coverUrl ?? null,
+        on: [{ destination: destination.name, newer: false }],
+        thereOnly: true,
+        link: book.link,
+        readerLink: book.readerLink,
+      })),
+    ])
+  );
 
   const loadWorkspaces = async () => {
     try {
@@ -402,6 +425,7 @@
     <BooksShelf
       {books}
       onGet={handleGet}
+      onUpdate={handleUpdate}
       onCopy={handleCopy}
       currentBookId={currentWorkspaceId}
       isLoading={loading && workspaces.length === 0}

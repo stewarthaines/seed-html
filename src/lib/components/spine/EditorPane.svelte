@@ -1112,7 +1112,7 @@
      panel's built-in version, then the X, styled like the checks panels' close
      in the preview header (btn-icon + Phosphor X). -->
 {#snippet insertPanelClose(name: string, basic?: { on: boolean; toggle: () => void })}
-  <div class="insert-panel-corner">
+  <div class="insert-panel-corner" class:in-flow={!!basic}>
     {#if basic}
       <button
         type="button"
@@ -1758,6 +1758,14 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
+  }
+
+  /* With a Basic button the corner is too wide to float over the panel's own
+     controls, so it takes a row of its own above them. */
+  .insert-panel-corner.in-flow {
+    position: static;
+    justify-content: flex-end;
+    padding: var(--space-1) var(--space-1) 0;
   }
 
   /* The Generators toggle shares the toolbar button look; the panel itself

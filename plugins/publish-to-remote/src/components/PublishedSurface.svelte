@@ -1,8 +1,9 @@
 <!--
-  The Published page: a destination picker, the destination's catalog with
-  its identity and state (a catalog picker when it carries several), and its shelf — every EPUB on it as a card, with
-  Import… for books not on this device, and the books on this device that
-  have not been sent here (process/PUBLISH_REWORK.md).
+  The Published page, the place for catalogs: a destination picker, the
+  destination's catalog with its identity and state (a catalog picker when it
+  carries several), every EPUB on it as a row with a switch per feed, and the
+  books on this device not sent here. A list, not covers: getting a book and
+  where each book is belong to Books (process/PAVED_REMOTE_WORKFLOW.md, step 6).
 -->
 <script lang="ts">
   import { t, translate } from '../i18n.js';
@@ -37,11 +38,8 @@
     type CatalogInfo,
   } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
-  import { requestImport } from '../host-import.js';
-  import { recordExchange } from '../exchanges.js';
-  import { reportStatus } from '../status-post.js';
   import { reconnectSolid, reconnectDevice } from '../reconnect.js';
-  import { deleteFile, downloadFile } from '../remote-ops.js';
+  import { deleteFile } from '../remote-ops.js';
   import { showStatus } from '../status.js';
   import {
     canShareLinks,
@@ -53,7 +51,6 @@
   import type { CatalogIdentity } from '../opds.js';
   import type { OpenMessage, RemoteConfig } from '../types.js';
   import CatalogIdentityForm from './CatalogIdentityForm.svelte';
-  import ImportDialog from './ImportDialog.svelte';
   import Switch from './Switch.svelte';
 
   // --- Packages on this device ------------------------------------------------
@@ -290,11 +287,10 @@
     busyKeys = next;
   }
 
-  async function toggle(book: ShelfBook, include: boolean) {
-    if (!selected || !listing || !catalog) return;
+  async function toggle(book: ShelfBook, target: CatalogInfo, include: boolean) {
+    if (!selected || !listing) return;
     setBusy(book.key, true);
     try {
-      const target = catalog;
       const result = await setInCatalog(
         selected,
         listing,
@@ -387,45 +383,6 @@
       sendingName = null;
       sendingPercent = null;
       sendingCatalog = false;
-    }
-  }
-
-  // --- Import ----------------------------------------------------------------------------
-  let importing = $state<ShelfBook | null>(null);
-  let downloading = $state(false);
-
-  async function importBook() {
-    if (!selected || !importing) return;
-    const remote = selected;
-    const book = importing;
-    downloading = true;
-    try {
-      const result = await downloadFile(remote, book.key);
-      if (result.error || !result.blob) {
-        showStatus(
-          result.error || translate('Could not read that file'),
-          'error',
-        );
-        return;
-      }
-      const bytes = await result.blob.arrayBuffer();
-      importing = null;
-      const answer = await requestImport(book.key, bytes);
-      // Only a book that came here from the destination counts as got:
-      // opening the copy already here leaves the exchange record as it was.
-      if (answer.outcome === 'imported' && answer.identifier) {
-        await recordExchange(answer.identifier, remote.id, {
-          key: book.key,
-          direction: 'got',
-          at: new Date().toISOString(),
-          remoteModified: book.sentAt,
-        }).catch((error: unknown) =>
-          console.warn('Could not record the import:', error),
-        );
-        void reportStatus();
-      }
-    } finally {
-      downloading = false;
     }
   }
 
@@ -726,16 +683,11 @@
                         'none')}
                   />
                 {:else}
-                  <div class="cover file">
-                    <span
-                      >{book.known
-                        ? ''
-                        : $t('No cover · not packaged here')}</span
-                    >
-                    <code>{book.key}</code>
-                  </div>
+                  <div class="cover"></div>
                 {/if}
+                <div class="book-text">
                 <b class="title">{book.title}</b>
+                <span class="key">{book.key}</span>
                 <span class="status">
                   {#if book.known}
                     {book.latest
@@ -751,19 +703,19 @@
                     })}
                   {/if}
                 </span>
+                </div>
                 <div class="acts">
-                  {#if catalog}
+                  {#each catalogs as feed (feed.file)}
                     <Switch
-                      checked={book.inCatalog}
+                      checked={feed.keys.has(book.key)}
                       label={catalogs.length > 1
-                        ? $t('In {catalog}', {
-                            catalog: catalog.identity.title,
-                          })
+                        ? $t('In {catalog}', { catalog: feed.identity.title })
                         : $t('In catalog')}
+                      disabled={!!feed.error}
                       busy={busyKeys.has(book.key)}
-                      onChange={(next) => toggle(book, next)}
+                      onChange={(next) => toggle(book, feed, next)}
                     />
-                  {/if}
+                  {/each}
                   {#if canShareLinks(selected)}
                     <button
                       type="button"
@@ -782,16 +734,6 @@
                         {$t('Copy reader link')}
                       </button>
                     {/if}
-                  {/if}
-                  {#if !book.known}
-                    <button
-                      type="button"
-                      class="btn btn-secondary btn-sm"
-                      onclick={() => (importing = book)}
-                      disabled={busyKeys.has(book.key)}
-                    >
-                      {$t('Import…')}
-                    </button>
                   {/if}
                   {#if confirmRemove === book.key}
                     <span class="confirm">
@@ -835,14 +777,17 @@
                 {#if pkg.thumbnailUrl}
                   <img src={pkg.thumbnailUrl} alt="" class="cover" />
                 {:else}
-                  <div class="cover file"><code>{pkg.name}</code></div>
+                  <div class="cover"></div>
                 {/if}
+                <div class="book-text">
                 <b class="title">{pkg.title || pkg.name}</b>
+                <span class="key">{pkg.name}</span>
                 <span class="status">
                   {$t('Packaged {when}', {
                     when: relativeTime(pkg.lastModified),
                   })}
                 </span>
+                </div>
                 <div class="acts">
                   <button
                     type="button"
@@ -867,15 +812,6 @@
     {/if}
   {/if}
 
-  {#if importing && selected}
-    <ImportDialog
-      book={importing}
-      destinationName={selected.name}
-      busy={downloading}
-      onCancel={() => (importing = null)}
-      onImport={importBook}
-    />
-  {/if}
 </div>
 
 <style>
@@ -1026,19 +962,23 @@
     color: var(--color-text-secondary);
   }
 
+  /* A list of rows, not covers: Books is where covers are (step 6). */
   .shelf {
     list-style: none;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 24px 20px;
+    display: flex;
+    flex-direction: column;
     margin: 0 0 32px;
     padding: 0;
+    border-block-start: 1px solid var(--color-border-default);
   }
 
   .book {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--color-border-default);
     min-inline-size: 0;
   }
 
@@ -1054,30 +994,26 @@
   .cover {
     display: block;
     box-sizing: border-box;
-    inline-size: 100%;
+    inline-size: 32px;
     aspect-ratio: 2 / 3;
     object-fit: cover;
     border: 1px solid var(--color-border-default);
     border-radius: 2px;
-    margin-block-end: 6px;
     background: var(--color-surface-secondary);
   }
 
-  .cover.file {
+  .book-text {
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
-    gap: 4px;
-    padding: 10px;
-    font-size: 11px;
-    color: var(--color-text-secondary);
+    gap: 2px;
+    min-inline-size: 0;
   }
 
-  .cover.file code {
+  .key {
     font-family: ui-monospace, Menlo, monospace;
     font-size: 11px;
     overflow-wrap: anywhere;
-    color: var(--color-text-primary);
+    color: var(--color-text-secondary);
   }
 
   .title {
@@ -1090,7 +1026,19 @@
   }
 
   .book .acts {
-    margin-block-start: 4px;
+    justify-content: flex-end;
+  }
+
+  /* Narrow: the actions take their own line under the title. */
+  @media (max-width: 640px) {
+    .book {
+      grid-template-columns: 32px minmax(0, 1fr);
+    }
+
+    .book .acts {
+      grid-column: 2;
+      justify-content: flex-start;
+    }
   }
 
   .book .btn-link {

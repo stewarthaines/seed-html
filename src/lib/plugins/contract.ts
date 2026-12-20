@@ -186,9 +186,9 @@ export interface ReadEpubMessage {
  * plugin → main, hands the host the bytes of an EPUB fetched from a
  * destination so the host imports it as a new book through its normal import
  * path (the plugin has the credentials; the host has the importer). With
- * `replace`, the identifier of the open book, the bytes are a newer copy of
- * that book instead: the host asks the author, then replaces the book's
- * contents in place (Update).
+ * `replace`, the identifier of a book here (the open one, or one on Books),
+ * the bytes are a newer copy of that book instead: the host asks the author,
+ * then replaces the book's contents in place (Update).
  */
 export interface ImportEpubMessage {
   type: 'import-epub';
@@ -580,14 +580,17 @@ export interface ListShelvesMessage {
 }
 
 /**
- * main → plugin: Get it on Books. The plugin downloads the file and hands it
- * over with `import-epub`, records the get, then answers `got-book`.
+ * main → plugin: Get it on Books (or Update, with `replace`). The plugin
+ * downloads the file and hands it over with `import-epub`, records the get,
+ * then answers `got-book`.
  */
 export interface GetBookMessage {
   type: 'get-book';
   requestId: string;
   remoteId: string;
   key: string;
+  /** Update from a Books card: the identifier of the book here to replace. */
+  replace?: string;
 }
 
 /** plugin → main, the answer to `get-book`. */
