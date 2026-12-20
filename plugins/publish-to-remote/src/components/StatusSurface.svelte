@@ -88,9 +88,15 @@
     const imported = await requestImport(
       request.key,
       await result.blob.arrayBuffer(),
+      request.replace
+        ? { identifier: request.replace, source: remote.name }
+        : undefined,
     );
-    if (imported.outcome === 'imported' && imported.identifier) {
-      await recordExchange(imported.identifier, remote.id, {
+    const identifier = imported.identifier ?? request.replace;
+    const got =
+      imported.outcome === 'imported' || imported.outcome === 'updated';
+    if (got && identifier) {
+      await recordExchange(identifier, remote.id, {
         key: request.key,
         direction: 'got',
         at: new Date().toISOString(),

@@ -28,6 +28,7 @@
     onDuplicate,
     onDelete,
     onGet,
+    onUpdate,
     onCopy,
   }: {
     books: Book[];
@@ -38,6 +39,8 @@
     onDelete: (id: string) => void;
     /** Get a book that is only on a destination. */
     onGet?: (id: string) => void;
+    /** Update a book here from the destination holding a newer copy. */
+    onUpdate?: (id: string, destination: string) => void;
     onCopy?: (text: string) => void;
   } = $props();
 
@@ -75,8 +78,15 @@
       ...(book.readerLink ? [{ id: 'copy-reader-link', label: $t('Copy reader link') }] : []),
     ];
     if (book.thereOnly) return [{ id: 'get', label: $t('Get it') }, ...links];
+    const updates = (book.on ?? [])
+      .filter(place => place.newer)
+      .map(place => ({
+        id: `update:${place.destination}`,
+        label: $t('Update from {destination}', { destination: place.destination }),
+      }));
     return [
       { id: 'open', label: $t('Open') },
+      ...updates,
       { id: 'duplicate', label: $t('Duplicate') },
       ...links,
       { id: 'delete', label: $t('Delete…'), danger: true },
@@ -97,6 +107,7 @@
   function handleMenuSelect(book: Book, actionId: string) {
     if (actionId === 'open') onOpen(book.id);
     else if (actionId === 'get') onGet?.(book.id);
+    else if (actionId.startsWith('update:')) onUpdate?.(book.id, actionId.slice(7));
     else if (actionId === 'duplicate') onDuplicate(book.id);
     else if (actionId === 'delete') onDelete(book.id);
     else if (actionId === 'copy-link' && book.link) onCopy?.(book.link);
@@ -181,6 +192,16 @@
           >
             {$t('Get it')}
           </button>
+        {:else}
+          {#each (book.on ?? []).filter(place => place.newer) as place (place.destination)}
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm get"
+              onclick={() => onUpdate?.(book.id, place.destination)}
+            >
+              {$t('Update from {destination}', { destination: place.destination })}
+            </button>
+          {/each}
         {/if}
       </article>
     {/each}

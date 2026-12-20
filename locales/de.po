@@ -213,10 +213,6 @@ msgstr ""
 msgid "{sel}/{total}"
 msgstr "{sel}/{total}"
 
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "{size} from {destination}"
-msgstr "{size} von {destination}"
-
 #: src/lib/components/spine/sr-walk.ts
 msgid "{x} of {y}"
 msgstr "{x} von {y}"
@@ -796,7 +792,6 @@ msgstr "Von"
 #: plugins/audio-clip-editor/src/Recorder.svelte
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/App.svelte
 #: src/lib/components/EditSpineItemDialog.svelte
@@ -1290,7 +1285,6 @@ msgstr "Die Screenreader-Vorschau konnte nicht geladen werden."
 msgid "Could not open the print window. Allow pop-ups for this site to save as PDF."
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/navigation/views/BooksView.svelte
 msgid "Could not read that file"
@@ -1704,10 +1698,6 @@ msgstr "SEED.html herunterladen"
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Download the EPUB"
 msgstr "EPUB herunterladen"
-
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "Downloading…"
-msgstr "Wird heruntergeladen…"
 
 #: plugins/audio-clip-editor/src/App.svelte
 msgid "Drag on the waveform to define a clip."
@@ -2709,14 +2699,9 @@ msgstr ""
 msgid "Images"
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
 #: src/lib/components/import/ImportReviewDialog.svelte
 msgid "Import"
 msgstr "Importieren"
-
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "Import {title}?"
-msgstr "{title} importieren?"
 
 #: src/App.svelte
 msgid "Import a fresh copy"
@@ -2745,10 +2730,6 @@ msgstr "Aus Dateien importieren"
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Import JavaScript Extension"
 msgstr "JavaScript-Erweiterung importieren"
-
-#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
-msgid "Import…"
-msgstr "Importieren…"
 
 #: src/lib/components/import/ImportReviewDialog.svelte
 #: src/lib/components/workspace/OPDSImportDialog.svelte
@@ -2922,10 +2903,6 @@ msgstr "iPhone 15 Pro Max (430×932)"
 #: src/stories/preview/ContentPreviewDemo.svelte
 msgid "iPhone SE (375×667)"
 msgstr "iPhone SE (375×667)"
-
-#: plugins/publish-to-remote/src/components/ImportDialog.svelte
-msgid "It becomes a new book on this device. The copy on the destination stays as it is."
-msgstr "Es wird ein neues Buch auf diesem Gerät. Die Kopie auf dem Ziel bleibt, wie sie ist."
 
 #: src/lib/components/books/DeleteBookDialog.svelte
 msgid "It is removed from this browser. Packaged EPUBs you downloaded are unaffected."
@@ -3554,10 +3531,6 @@ msgstr "Kein Inhalt"
 #: src/lib/components/metadata/OPFPreview.svelte
 msgid "No content available"
 msgstr "Kein Inhalt verfügbar"
-
-#: plugins/publish-to-remote/src/components/PublishedSurface.svelte
-msgid "No cover · not packaged here"
-msgstr "Kein Cover · nicht hier gepackt"
 
 #: src/lib/components/metadata/CustomMetaSection.svelte
 msgid "No custom metadata found in this book"
@@ -5627,6 +5600,10 @@ msgstr "Katalog aktualisieren"
 #: src/lib/navigation/views/CoverView.svelte
 msgid "Update cover"
 msgstr "Cover aktualisieren"
+
+#: src/lib/components/books/BooksShelf.svelte
+msgid "Update from {destination}"
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Updated"
