@@ -15,12 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A MIDI keyboard can write notes into a score as you play, spelled for the key, in Chrome and Firefox: turn on the MIDI Note Entry plugin in Settings.
+- A MIDI keyboard can write notes into a score as you play, spelled for the key, in Chrome and Firefox.
 - READ.html installed as an app from readitinabook.com opens without a network, and interactive books play their media there without SEED.html ever having been opened.
 - Read from Publish opens the book offline too.
 
 ### Changed
 
+- Plugins no longer need switching on in Settings: each one is ready wherever your browser supports it.
+- The Audio Clip Editor panel has a Basic button that shows the simpler built-in editor.
 - A book's plain-text source travels as a SOURCE folder anyone can see by unzipping the book, and books open in KOReader. Books made earlier still open as before.
 - Files whose names have accents or other non-English letters keep their names when a book is opened.
 - The Files list groups a book's source by folder, like the rest of its files.

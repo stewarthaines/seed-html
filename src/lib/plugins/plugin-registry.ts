@@ -97,8 +97,7 @@ export function resolvePluginEntryUrl(
 
 /**
  * Browser features a plugin cannot work without, by plugin id. A plugin whose
- * feature is missing cannot be turned on (its Settings toggle is disabled) and
- * is never active, whatever the saved settings say.
+ * feature is missing is never active in that browser.
  */
 const REQUIRED_FEATURES: Record<string, (nav: Navigator) => boolean> = {
   // Web MIDI: Chrome and Firefox; not Safari.
@@ -116,17 +115,15 @@ export function pluginSupported(
 }
 
 /**
- * A plugin is used only when it is available (in the manifest), enabled by the
- * user and supported by this browser. Pure helper so callers can combine
- * manifest + settings state.
+ * A plugin is used when it is available (in the manifest) and supported by
+ * this browser. There is no per-user switch: the served app's manifest
+ * decides which plugins exist.
  */
 export function findActivePlugin(
   available: PluginManifestEntry[],
-  enabledIds: Iterable<string>,
   id: string,
   nav?: Navigator
 ): PluginManifestEntry | null {
-  const enabled = new Set(enabledIds);
-  if (!enabled.has(id) || !pluginSupported(id, nav)) return null;
+  if (!pluginSupported(id, nav)) return null;
   return available.find(entry => entry.id === id) ?? null;
 }

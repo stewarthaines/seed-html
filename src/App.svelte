@@ -51,7 +51,6 @@
     loadPluginManifest,
     findActivePlugin,
     resolvePluginEntryUrl,
-    isPluginHostingAvailable,
   } from './lib/plugins/plugin-registry';
   import type { PluginManifestEntry } from './lib/plugins/contract';
   import {
@@ -196,15 +195,15 @@
   // AppState created in proper Svelte context, initialized later
   let appState = $state<EnhancedAppState | null>(null);
 
-  // HTTP-only plugin layer: available plugins (from plugins/manifest.json) and the
-  // user's enabled set (global setting). The publish `view` surface uses its plugin
-  // only when both available and enabled; otherwise the core Publish feature shows.
+  // HTTP-only plugin layer: the plugins in plugins/manifest.json. Each is used
+  // wherever it is available and this browser supports it; there is no per-user
+  // switch. Without the publish plugin, the core Publish feature shows.
   const PUBLISH_PLUGIN_ID = 'publish-to-remote';
   // The audio clip `panel` plugin: supersedes the built-in audio clip editor in
-  // the spine item editor when available + enabled (built-in stays as fallback).
+  // the spine item editor when available; its panel can switch to the built-in.
   const AUDIO_PLUGIN_ID = 'audio-clip-editor';
   // The photo-regions `panel` plugin: adds a face-tagging panel to the spine
-  // item editor when available + enabled. No built-in equivalent, so the panel
+  // item editor when available. No built-in equivalent, so the panel
   // is simply absent otherwise.
   const PHOTO_PLUGIN_ID = 'photo-regions';
   // The place-maps `panel` plugin: locates the places a chapter names and adds
@@ -216,36 +215,35 @@
   // findActivePlugin leaves it off in browsers without Web MIDI.
   const MIDI_PLUGIN_ID = 'midi-note-entry';
   // The accessible-pdf `view` plugin: takes the Make a PDF card's place on Share
-  // when available + enabled; Save as PDF stays as the fallback.
+  // when available; Save as PDF stays as the fallback.
   const PDF_PLUGIN_ID = 'accessible-pdf';
   let availablePlugins = $state<PluginManifestEntry[]>([]);
-  let enabledPluginIds = $state<string[]>([]);
   // HTTP-delivered extensions catalog (extensions/manifest.json), importable per project.
   let availableExtensions = $state<ExtensionCatalogEntry[]>([]);
   let publishPluginUrl = $derived.by(() => {
-    const entry = findActivePlugin(availablePlugins, enabledPluginIds, PUBLISH_PLUGIN_ID);
+    const entry = findActivePlugin(availablePlugins, PUBLISH_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
   let audioPluginUrl = $derived.by(() => {
-    const entry = findActivePlugin(availablePlugins, enabledPluginIds, AUDIO_PLUGIN_ID);
+    const entry = findActivePlugin(availablePlugins, AUDIO_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
   let photoPluginUrl = $derived.by(() => {
-    const entry = findActivePlugin(availablePlugins, enabledPluginIds, PHOTO_PLUGIN_ID);
+    const entry = findActivePlugin(availablePlugins, PHOTO_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
   let placeMapsPluginUrl = $derived.by(() => {
-    const entry = findActivePlugin(availablePlugins, enabledPluginIds, PLACE_MAPS_PLUGIN_ID);
+    const entry = findActivePlugin(availablePlugins, PLACE_MAPS_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
   let midiPluginUrl = $derived.by(() => {
-    const entry = findActivePlugin(availablePlugins, enabledPluginIds, MIDI_PLUGIN_ID);
+    const entry = findActivePlugin(availablePlugins, MIDI_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
   let pdfPluginUrl = $derived.by(() => {
     // Paged.js is fetched from the app origin, as for Save as PDF.
     if (!isHttpContext()) return null;
-    const entry = findActivePlugin(availablePlugins, enabledPluginIds, PDF_PLUGIN_ID);
+    const entry = findActivePlugin(availablePlugins, PDF_PLUGIN_ID);
     return entry ? resolvePluginEntryUrl(entry) : null;
   });
 
@@ -2305,24 +2303,8 @@
         await appState.initialize();
 
         // Discover plugins (HTTP only; no-op on file:// or when no manifest is
-        // served) and read the user's enabled set.
+        // served).
         availablePlugins = await loadPluginManifest();
-        enabledPluginIds = appState.getSettingsService().getEnabledPlugins();
-        // Reconcile the saved enabled set against what's actually available. A plugin
-        // left enabled but missing from the manifest yields an inconsistent UI — the
-        // Publish view falls back to the core feature while Settings still shows the
-        // plugin on. Force-disable any such plugin so persisted state matches reality.
-        // Skipped on file:// (the offline single-file build), where plugin hosting is
-        // structurally unavailable, so opening it never wipes the user's choice.
-        if (isPluginHostingAvailable()) {
-          const settings = appState.getSettingsService();
-          const availableIds = new Set(availablePlugins.map(p => p.id));
-          const orphaned = enabledPluginIds.filter(id => !availableIds.has(id));
-          if (orphaned.length > 0) {
-            for (const id of orphaned) settings.setPluginEnabled(id, false);
-            enabledPluginIds = settings.getEnabledPlugins();
-          }
-        }
         availableExtensions = await loadExtensionCatalog();
 
         // Seed the identifiers the publish plugin knows.
@@ -2883,18 +2865,12 @@
       workspace={currentWorkspaceState}
       onApplyPatchset={handleApplyPatchset}
       onTranslationAction={handleTranslationAction}
-      {availablePlugins}
-      {enabledPluginIds}
       {availableExtensions}
       {publishPluginUrl}
       getPublishDirHandle={() => publishService.getOutputDirectoryHandle()}
       readOnly={isReadOnly}
       onExtensionAssets={handleExtensionAssets}
       onWorkspaceFilesChanged={id => appState?.invalidateWorkspaceCache(id)}
-      onTogglePlugin={(id, enabled) => {
-        appState?.getSettingsService().setPluginEnabled(id, enabled);
-        enabledPluginIds = appState?.getSettingsService().getEnabledPlugins() ?? [];
-      }}
       onSettingsChanged={() => {
         // Reload workspace + EPUB settings in AppState after they're changed in
         // SettingsView, so the print preview and PDF export see new print settings.

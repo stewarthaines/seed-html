@@ -38,10 +38,9 @@
   });
 
   /**
-   * Seed the family with `demo` as the chapter to open. `plugins` lists the
-   * plugin ids to switch on; every other story runs with none.
+   * Seed the family with `demo` as the chapter to open.
    */
-  function seedWith(id, title, sourceText, { plugins = [] } = {}) {
+  function seedWith(id, title, sourceText) {
     return async () => {
       // Start from the default preview: a device or setting chosen in an
       // earlier story persists in this browser.
@@ -55,11 +54,6 @@
       // record lines don't wrap: the shots run at a 1300px viewport.
       localStorage.setItem('seedhtml_preview_device', 'iphone');
       localStorage.setItem('paneforge:seedhtml-content-panes', PANE_LAYOUT);
-      const global = JSON.parse(localStorage.getItem('seedhtml_global_settings') ?? '{}');
-      localStorage.setItem(
-        'seedhtml_global_settings',
-        JSON.stringify({ ...global, enabled_plugins: plugins })
-      );
       const seeded = await seedProject(
         familyHistoryBook(id ? { id, title, sourceText } : undefined)
       );
@@ -281,7 +275,7 @@ married: 1890-04-09
 
 <Story
   name="Photo Regions Panel"
-  loaders={[seedWith(undefined, undefined, undefined, { plugins: ['photo-regions'] })]}
+  loaders={[seedWith()]}
   parameters={{
     docs: {
       description: {

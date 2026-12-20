@@ -107,12 +107,11 @@ describe('SettingsService Contract Tests', () => {
 
       const result = service.loadGlobalSettings();
 
-      // CONTRACT: MUST return stored settings (enabled_plugins defaults in when absent)
+      // CONTRACT: MUST return stored settings
       expect(result).toEqual({
         theme: 'dark',
         locale: 'fr',
         editor_font_size: 16,
-        enabled_plugins: [],
       });
     });
 
@@ -126,7 +125,6 @@ describe('SettingsService Contract Tests', () => {
         theme: 'system',
         locale: 'en',
         editor_font_size: 14,
-        enabled_plugins: [],
       });
     });
 
@@ -135,7 +133,6 @@ describe('SettingsService Contract Tests', () => {
         theme: 'light' as const,
         locale: 'de',
         editor_font_size: 18,
-        enabled_plugins: [],
       };
 
       service.saveGlobalSettings(settings);
@@ -150,7 +147,6 @@ describe('SettingsService Contract Tests', () => {
         theme: 'dark',
         locale: 'en',
         editor_font_size: 14,
-        enabled_plugins: [],
       });
 
       // CONTRACT: MUST update theme store
@@ -162,7 +158,6 @@ describe('SettingsService Contract Tests', () => {
         theme: 'system',
         locale: 'fr',
         editor_font_size: 14,
-        enabled_plugins: [],
       });
 
       // CONTRACT: MUST update i18n store
