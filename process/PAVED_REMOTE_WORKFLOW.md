@@ -150,6 +150,8 @@ Package and send requires epubcheck to pass today. Under this workflow sending i
 
 Decided: Send is not gated on epubcheck. Sending always succeeds; the report advises, as it does on the Share tab now.
 
+Built (step 4): Package and send runs the check without opening the report and sends whatever it finds; the band's head shows the counts and the Report link. A check that cannot run does not stop the send either.
+
 ## Plugin toggles
 
 All plugins start switched off (`enabled_plugins: []`), so today the recommended workflow sits behind Settings › Plugins.

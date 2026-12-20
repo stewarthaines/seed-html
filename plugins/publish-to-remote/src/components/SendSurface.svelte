@@ -110,8 +110,9 @@
   /** Check `pkg`, keep the report where the host reads it, and show it. */
   async function runValidation(
     pkg: LocalPackage,
-    /** Open the report on warnings too (errors always open it). */
-    openOnWarnings = true,
+    /** When to open the report: on warnings or errors, on errors only, or
+     *  never (the band's summary still shows the counts). */
+    openOn: 'warnings' | 'errors' | 'never' = 'warnings',
   ): Promise<ValidationReport> {
     validating = true;
     try {
@@ -119,8 +120,11 @@
       await saveValidationReport(result);
       publishLatestReport(result);
       report = result;
-      if (result.errorCount > 0 || (openOnWarnings && result.warningCount > 0))
-        showReport = true;
+      const opens =
+        openOn === 'warnings'
+          ? result.errorCount + result.warningCount > 0
+          : openOn === 'errors' && result.errorCount > 0;
+      if (opens) showReport = true;
       return result;
     } finally {
       validating = false;
@@ -435,7 +439,9 @@
   }
 
   // Package and send: the host packages the open book, this band checks the
-  // new file and sends it only when epubcheck finds no errors. One at a time.
+  // new file and sends it. The check advises and never stops the send: the
+  // band's summary shows what it found (process/PAVED_REMOTE_WORKFLOW.md,
+  // Validation). One at a time.
   let packagingForSend = $state(false);
   async function packageAndSend(remote: RemoteConfig) {
     if (packagingForSend) return;
@@ -469,22 +475,10 @@
         return;
       }
       setStage('validating');
-      let result: ValidationReport;
       try {
-        result = await runValidation(pkg, false);
+        await runValidation(pkg, 'never');
       } catch (error) {
-        showStatus(
-          translate('Validation failed: {error}', { error: String(error) }),
-          'error',
-        );
-        return;
-      }
-      if (result.errorCount > 0) {
-        showStatus(
-          translate('The package has errors, so it was not sent.'),
-          'error',
-        );
-        return;
+        console.warn('The check could not run:', error);
       }
       await send(remote, pkg);
     } finally {

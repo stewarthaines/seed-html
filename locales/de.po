@@ -5335,10 +5335,6 @@ msgstr "Der verknüpfte Ordner ist nicht verfügbar — Laufwerk anschließen od
 msgid "The new package {name} was not found."
 msgstr ""
 
-#: plugins/publish-to-remote/src/components/SendSurface.svelte
-msgid "The package has errors, so it was not sent."
-msgstr ""
-
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""

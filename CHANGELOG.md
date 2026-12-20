@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read from Publish opens the book offline too.
 - When someone sends a newer copy of a book to a destination you share, the Share tab says so, and Update brings it into this browser.
 - Send warns you before it replaces a newer copy that someone else sent.
+- Package and send sends the book even when the check finds problems; the Share tab still shows what it found.
 
 ### Changed
 
