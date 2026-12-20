@@ -37,6 +37,8 @@
     type CatalogInfo,
   } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
+  import { requestImport } from '../host-import.js';
+  import { recordExchange } from '../exchanges.js';
   import { reconnectSolid, reconnectDevice } from '../reconnect.js';
   import { deleteFile, downloadFile } from '../remote-ops.js';
   import { showStatus } from '../status.js';
@@ -48,11 +50,7 @@
   } from '../share-links.js';
   import { formatFileSize, relativeTime } from '../format.js';
   import type { CatalogIdentity } from '../opds.js';
-  import type {
-    ImportEpubMessage,
-    OpenMessage,
-    RemoteConfig,
-  } from '../types.js';
+  import type { OpenMessage, RemoteConfig } from '../types.js';
   import CatalogIdentityForm from './CatalogIdentityForm.svelte';
   import ImportDialog from './ImportDialog.svelte';
   import Switch from './Switch.svelte';
@@ -397,10 +395,11 @@
 
   async function importBook() {
     if (!selected || !importing) return;
+    const remote = selected;
     const book = importing;
     downloading = true;
     try {
-      const result = await downloadFile(selected, book.key);
+      const result = await downloadFile(remote, book.key);
       if (result.error || !result.blob) {
         showStatus(
           result.error || translate('Could not read that file'),
@@ -409,13 +408,20 @@
         return;
       }
       const bytes = await result.blob.arrayBuffer();
-      const message: ImportEpubMessage = {
-        type: 'import-epub',
-        filename: book.key,
-        bytes,
-      };
-      window.parent.postMessage(message, window.origin, [bytes]);
       importing = null;
+      const answer = await requestImport(book.key, bytes);
+      // Only a book that came here from the destination counts as got:
+      // opening the copy already here leaves the exchange record as it was.
+      if (answer.outcome === 'imported' && answer.identifier) {
+        await recordExchange(answer.identifier, remote.id, {
+          key: book.key,
+          direction: 'got',
+          at: new Date().toISOString(),
+          remoteModified: book.sentAt,
+        }).catch((error: unknown) =>
+          console.warn('Could not record the import:', error),
+        );
+      }
     } finally {
       downloading = false;
     }
@@ -760,12 +766,7 @@
                     <button
                       type="button"
                       class="btn btn-link"
-                      onclick={() =>
-                        copyShareLink(
-                          selected,
-                          book.key,
-                          'file',
-                        )}
+                      onclick={() => copyShareLink(selected, book.key, 'file')}
                     >
                       {$t('Copy link')}
                     </button>
@@ -774,11 +775,7 @@
                         type="button"
                         class="btn btn-link"
                         onclick={() =>
-                          copyShareLink(
-                            selected,
-                            book.key,
-                            'reader',
-                          )}
+                          copyShareLink(selected, book.key, 'reader')}
                       >
                         {$t('Copy reader link')}
                       </button>

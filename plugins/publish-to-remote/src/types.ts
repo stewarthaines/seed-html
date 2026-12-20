@@ -55,8 +55,19 @@ export type ReadEpubMessage = {
 // destination; the host imports it as a new book through its normal path.
 export type ImportEpubMessage = {
   type: 'import-epub';
+  requestId: string;
   filename: string;
   bytes: ArrayBuffer;
+};
+
+// main → plugin: the answer to `import-epub`. Mirrors `ImportedMessage` in the
+// host's src/lib/plugins/contract.ts: imported (a book here now), opened (the
+// author opened the copy already here instead) or failed.
+export type ImportedMessage = {
+  type: 'imported';
+  requestId: string;
+  outcome: 'imported' | 'opened' | 'failed';
+  identifier?: string;
 };
 
 // plugin → main: ask the host to show the Published page, or Settings opened
@@ -90,7 +101,8 @@ export type MainToPlugin =
   | InitMessage
   | ContextMessage
   | ValidateMessage
-  | PackagedMessage;
+  | PackagedMessage
+  | ImportedMessage;
 export type PluginToMain =
   | NavigateMessage
   | ReadEpubMessage

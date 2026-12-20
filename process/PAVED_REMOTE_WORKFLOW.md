@@ -52,7 +52,9 @@ Several pieces below rest on one small record, kept per book in this browser: fo
 
 From it: newer there (the destination's package is later than the record); changed since you sent it (the working copy has changed since the recorded send); the overwrite warning (the destination's package is later than the record at the moment of sending); and where a book counts as sent (a destination with a record for it).
 
-Today none of this is recorded; where a book has been sent is only visible by listing each destination. The record is the first thing to build.
+Built (step 2, branch `exchange-record`): the plugin keeps it as `exchanges.json` in its own OPFS, beside remotes.json, keyed by dc:identifier then destination id. Each entry: the file's key, sent or got, when (this device's clock), the destination's own time for the file from its listing (`remoteModified`), and for a send the local package's write time. Later comparisons use `remoteModified` against the same destination's listing, so two clocks are never compared.
+
+Send writes it after the upload, from the listing that follows; a book without an identifier is not recorded, and a failure to record never fails the send. Import on Published writes a `got` only when the host answers that the bytes became a book here: `import-epub` now carries a request id and the host replies `imported` with the outcome and the identifier. Choosing "Open it" (the copy already here) records nothing. Removing a destination forgets its entries. Two frames writing at once can lose one update; the next send or get repairs it.
 
 ## What exists
 

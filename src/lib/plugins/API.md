@@ -227,7 +227,7 @@ The three frames may be alive at once (the Settings sheet opens over Share). The
 - `context.knownIdentifiers` (main → plugin): the dc:identifiers of every book on this device, so the shelf can tell "known here" from "importable".
 - `navigate` (plugin → main): open the chapter for a content-document path flagged by epubcheck.
 - `read-epub` (plugin → main): open a packaged or remote EPUB in the reader tab.
-- `import-epub` (plugin → main): `{ filename, bytes: ArrayBuffer }` — the host imports the bytes as a new book through its normal import path (its "already a project here" prompt included).
+- `import-epub` (plugin → main): `{ requestId, filename, bytes: ArrayBuffer }` — the host imports the bytes as a new book through its normal import path (its "already a project here" prompt included), and answers `imported` (main → plugin): `{ requestId, outcome: 'imported' | 'opened' | 'failed', identifier? }`. `opened` means the author chose to open the copy already here; `identifier` is the EPUB's dc:identifier. The plugin writes a `got` exchange only for `imported`.
 - `open` (plugin → main): `{ target: 'published' | 'destinations' }` — the host shows that screen.
 
 ---

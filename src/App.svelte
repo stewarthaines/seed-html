@@ -53,7 +53,7 @@
     resolvePluginEntryUrl,
     isPluginHostingAvailable,
   } from './lib/plugins/plugin-registry';
-  import type { PluginManifestEntry } from './lib/plugins/contract';
+  import type { ImportOutcome, PluginManifestEntry } from './lib/plugins/contract';
   import {
     loadExtensionCatalog,
     type ExtensionCatalogEntry,
@@ -179,12 +179,16 @@
 
   // The publish plugin fetched an EPUB from a destination: import it as a new
   // book (or reopen the project that already carries its identifier).
-  async function importEpubFromPlugin(filename: string, bytes: ArrayBuffer): Promise<void> {
+  async function importEpubFromPlugin(
+    filename: string,
+    bytes: ArrayBuffer
+  ): Promise<{ outcome: ImportOutcome; identifier?: string }> {
     try {
-      await importOrReopenEpub(new Uint8Array(bytes), filename);
+      return await importOrReopenEpub(new Uint8Array(bytes), filename);
     } catch (error) {
       console.error('Import from destination failed:', error);
       showToast(error instanceof Error ? error.message : $t('Failed to import EPUB'), 'error');
+      return { outcome: 'failed' };
     }
   }
 
@@ -1336,10 +1340,11 @@
   };
 
   // Handle EPUB import (unified handler for local files and remote URLs)
-  const handleEpubImport = async (file?: File, sourceUrl?: string) => {
+  // Resolves true when the EPUB became a book here.
+  const handleEpubImport = async (file?: File, sourceUrl?: string): Promise<boolean> => {
     if (!appState) {
       console.error('AppState not initialized');
-      return;
+      return false;
     }
 
     try {
@@ -1364,7 +1369,7 @@
         const picked = await showFilePickerForEpub();
         // Cancelling the dialog is a normal user action, not an error — quietly
         // do nothing.
-        if (!picked) return;
+        if (!picked) return false;
         epubFile = picked;
       }
 
@@ -1398,10 +1403,12 @@
 
       // A new book — refresh the identifiers the publish plugin knows.
       await refreshKnownIdentifiers();
+      return true;
     } catch (error) {
       console.error('Failed to import EPUB:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       alert(`Failed to import EPUB: ${errorMessage}`);
+      return false;
     }
   };
 
@@ -2175,9 +2182,10 @@
     payload: Uint8Array,
     filename: string,
     notice?: string
-  ): Promise<void> => {
-    if (!appState) return;
+  ): Promise<{ outcome: ImportOutcome; identifier?: string }> => {
+    if (!appState) return { outcome: 'failed' };
     const identity = await readEpubIdentity(payload);
+    const identifier = identity.identifier || undefined;
     if (identity.identifier) {
       const existing = await findWorkspaceByIdentifier(
         fileStorage,
@@ -2201,7 +2209,7 @@
           } else {
             navigationStore.navigateTo('metadata');
           }
-          return;
+          return { outcome: 'opened', identifier };
         }
       }
     }
@@ -2209,8 +2217,9 @@
     const file = new File([payload as BlobPart], filename, {
       type: 'application/epub+zip',
     });
-    await handleEpubImport(file);
+    const imported = await handleEpubImport(file);
     if (notice) showToast(notice, 'info', 10000);
+    return { outcome: imported ? 'imported' : 'failed', identifier };
   };
 
   const handleEmbeddedPayloadBoot = async (): Promise<boolean> => {
@@ -2626,7 +2635,9 @@
             appState?.getWorkspaceRowDetails(id) ??
             Promise.resolve({ fileCount: 0, readOnly: false })}
           onLoadCoverImage={id => appState?.getWorkspaceCoverImage(id) ?? Promise.resolve(null)}
-          onEpubImportRequested={handleEpubImport}
+          onEpubImportRequested={async (file, sourceUrl) => {
+            await handleEpubImport(file, sourceUrl);
+          }}
           {currentWorkspaceId}
           onWorkspaceOpened={openBookView}
         />

@@ -21,8 +21,11 @@
  *     plugins only; the publish `view` plugin does not use it).
  *   - navigate / read-epub (plugin → main): open a chapter, or an EPUB in the
  *     reader tab.
- *   - import-epub / open (plugin → main): import a fetched EPUB as a new book;
- *     show the Published page or the Destinations settings.
+ *   - import-epub (plugin → main) / imported (main → plugin): import a fetched
+ *     EPUB as a new book; the host replies with what happened (imported,
+ *     opened the copy already here, or failed) and the book's identifier.
+ *   - open (plugin → main): show the Published page or the Destinations
+ *     settings.
  *   - add-media (plugin → main) / media-added (main → plugin): add a media file
  *     the plugin made (a recording) to the open book's manifest; the host
  *     replies with where it landed.
@@ -186,9 +189,26 @@ export interface ReadEpubMessage {
  */
 export interface ImportEpubMessage {
   type: 'import-epub';
+  requestId: string;
   filename: string;
   bytes: ArrayBuffer;
 }
+
+/**
+ * main → plugin, the answer to `import-epub`: `imported` when the bytes became
+ * a book here (new, or a fresh copy beside one with the same identifier),
+ * `opened` when the author chose to open the copy already here instead,
+ * `failed` when nothing was imported. `identifier` is the EPUB's
+ * dc:identifier, when it has one.
+ */
+export interface ImportedMessage {
+  type: 'imported';
+  requestId: string;
+  outcome: ImportOutcome;
+  identifier?: string;
+}
+
+export type ImportOutcome = 'imported' | 'opened' | 'failed';
 
 /**
  * plugin → main, asks the host to show one of its own screens: the Published
@@ -313,12 +333,13 @@ export function isReadEpubMessage(value: unknown): value is ReadEpubMessage {
   );
 }
 
-/** Runtime guard: is this an `import-epub` message carrying a filename and bytes? */
+/** Runtime guard: is this an `import-epub` request carrying a filename and bytes? */
 export function isImportEpubMessage(value: unknown): value is ImportEpubMessage {
   return (
     typeof value === 'object' &&
     value !== null &&
     (value as { type?: unknown }).type === 'import-epub' &&
+    typeof (value as { requestId?: unknown }).requestId === 'string' &&
     typeof (value as { filename?: unknown }).filename === 'string' &&
     (value as { bytes?: unknown }).bytes instanceof ArrayBuffer
   );

@@ -27,6 +27,8 @@
     workspaceOpfsPath,
     type BookDescribedMessage,
     type PackagedMessage,
+    type ImportedMessage,
+    type ImportOutcome,
     type ValidateMessage,
     type PluginSurface,
     type OpenMessage,
@@ -57,7 +59,11 @@
     refreshKey?: number;
     onNavigate?: (path: string) => void;
     onReadEpub?: (source: { filename?: string; url?: string }) => void;
-    onImportEpub?: (filename: string, bytes: ArrayBuffer) => void;
+    /** Import an EPUB the plugin fetched; resolves to what happened, for the reply. */
+    onImportEpub?: (
+      filename: string,
+      bytes: ArrayBuffer
+    ) => Promise<{ outcome: ImportOutcome; identifier?: string }>;
     onOpen?: (target: OpenMessage['target']) => void;
     /** Lay out and measure the open book for the accessible-pdf plugin. */
     onDescribeBook?: () => Promise<BookDescription>;
@@ -130,7 +136,7 @@
       } else if (isReadEpubMessage(data)) {
         onReadEpub?.({ filename: data.filename, url: data.url });
       } else if (isImportEpubMessage(data)) {
-        onImportEpub?.(data.filename, data.bytes);
+        void replyWithImport(data.requestId, data.filename, data.bytes);
       } else if (isOpenMessage(data)) {
         onOpen?.(data.target);
       } else if (isDescribeBookMessage(data) && onDescribeBook) {
@@ -177,6 +183,25 @@
         requestId,
         error: error instanceof Error ? error.message : String(error),
       };
+    }
+    const frameWindow = pluginFrame?.contentWindow;
+    if (!frameWindow) return;
+    frameWindow.postMessage(reply, new URL(pluginUrl, window.location.href).origin);
+  }
+
+  async function replyWithImport(
+    requestId: string,
+    filename: string,
+    bytes: ArrayBuffer
+  ): Promise<void> {
+    let reply: ImportedMessage;
+    try {
+      const result = onImportEpub
+        ? await onImportEpub(filename, bytes)
+        : { outcome: 'failed' as const };
+      reply = { type: 'imported', requestId, ...result };
+    } catch {
+      reply = { type: 'imported', requestId, outcome: 'failed' };
     }
     const frameWindow = pluginFrame?.contentWindow;
     if (!frameWindow) return;

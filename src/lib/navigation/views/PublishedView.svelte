@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { t } from '$lib/i18n';
-  import type { OpenMessage } from '$lib/plugins/contract';
+  import type { ImportOutcome, OpenMessage } from '$lib/plugins/contract';
   import PluginFrame from '$lib/components/plugins/PluginFrame.svelte';
   import { openEpubUrlInReader } from '$lib/reader/open-in-reader';
 
@@ -17,7 +17,10 @@
     /** dc:identifiers of every book on this device. */
     knownIdentifiers: string[];
     /** The plugin fetched a remote EPUB; the host imports it. */
-    onImportEpub: (filename: string, bytes: ArrayBuffer) => void;
+    onImportEpub: (
+      filename: string,
+      bytes: ArrayBuffer
+    ) => Promise<{ outcome: ImportOutcome; identifier?: string }>;
     onOpen: (target: OpenMessage['target']) => void;
   }
 
