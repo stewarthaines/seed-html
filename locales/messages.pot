@@ -774,6 +774,7 @@ msgstr ""
 #: plugins/publish-to-remote/src/components/CatalogIdentityForm.svelte
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 #: plugins/publish-to-remote/src/components/ImportDialog.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/components/EditSpineItemDialog.svelte
 #: src/lib/components/books/DeleteBookDialog.svelte
 #: src/lib/components/confirm/ConfirmDialog.svelte
@@ -3425,6 +3426,10 @@ msgstr ""
 msgid "New here? Import from Catalog to browse sample books."
 msgstr ""
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Newer copy on {destination} · sent {when}"
+msgstr ""
+
 #: src/lib/components/shell/ChapterStrip.svelte
 #: src/lib/components/spine/PreviewPane.svelte
 msgid "Next chapter"
@@ -4818,6 +4823,10 @@ msgid "Send again"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Send anyway"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Send the book first"
 msgstr ""
 
@@ -5255,6 +5264,10 @@ msgstr ""
 
 #: src/lib/components/outline/OutlineView.svelte
 msgid "The contents are made from your chapters until you write your own."
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "The copy on {destination} is newer than yours. Sending replaces it."
 msgstr ""
 
 #: src/lib/navigation/views/ChaptersView.svelte

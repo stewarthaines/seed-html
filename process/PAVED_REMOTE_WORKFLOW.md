@@ -88,6 +88,10 @@ Decided: when this copy has changes it has not sent, the update is not silent. A
 
 Decided, see Collaboration. Needs the exchange record.
 
+Built (step 3a, branch `exchange-record`): the Send row has a fourth state, newer there, when the book's newest file on the destination is later than the exchange record's `remoteModified` (both the destination's own times); it reads "Newer copy on {destination} · sent {when}". Before every Send from the Share band (and Package and send), the plugin lists the destination afresh and checks the same thing; when the copy there is newer, the row holds the send and says "The copy on {destination} is newer than yours. Sending replaces it.", with Send anyway and Cancel.
+
+Without a record (books sent before the record existed, or a book this browser has never exchanged with that destination), newer there cannot be told and the row keeps its old states; the first send or get writes the record. Published's Send for packages not on the destination does not check yet.
+
 ### 4. Changed since you sent it
 
 The author cannot see, from the editor, when the open book was last sent or whether it has changed since. That gap is the thing actually at risk.
