@@ -1,0 +1,14 @@
+# Send a book to a destination
+
+Send a book when you want its latest version on your destination, for readers or for yourself on another computer. You need a destination first (see Set up a destination).
+
+1. Click the [Share]{.ui} tab.
+2. Under [Publish to the web]{.ui}, find the destination's row and click [Package and send]{.ui}.
+
+SEED.html packages the book, checks it and sends it. The check never stops the send; what it found shows at the top of the band, with a [Report]{.ui} link. If you have already packaged the book, [Send]{.ui} sends that package without making a new one.
+
+The row then says when the book was sent. Each later send replaces the copy on the destination.
+
+When you package a book again after sending it, a dot appears on the [Share]{.ui} tab until you send it again. Changes you write without packaging do not show the dot.
+
+If someone else sent a newer copy of the book to the same destination, the row says so, and sending asks before it replaces their copy. To bring their copy in first, click [Update]{.ui} (see Work on a book in another browser).
