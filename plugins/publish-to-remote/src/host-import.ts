@@ -23,6 +23,8 @@ function isImported(
 export function requestImport(
   filename: string,
   bytes: ArrayBuffer,
+  /** Update: replace the open book with this identifier, got from `source`. */
+  replace?: { identifier: string; source: string },
   target: Window = window.parent,
   self: Window = window,
 ): Promise<Pick<ImportedMessage, 'outcome' | 'identifier'>> {
@@ -43,6 +45,7 @@ export function requestImport(
       requestId,
       filename,
       bytes,
+      ...(replace && { replace: replace.identifier, source: replace.source }),
     };
     target.postMessage(message, self.origin, [bytes]);
   });

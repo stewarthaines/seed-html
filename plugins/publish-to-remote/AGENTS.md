@@ -22,8 +22,8 @@ The host mounts this one build three times, naming a **surface** in the `init` m
 - `src/send.ts` — `sendPackage` (upload, then rewrite every feed that already lists the book, the new package replacing the old; a first send goes into the first feed) with its decision in the pure `catalogWritesForSend`, and `setInCatalog`; tested
 - `src/share-links.ts` — a file's public link (`publicLinkFor`), the destination's reader link with `{url}` filled (`readerLinkFor`), and `copyShareLink` (copy and toast) behind every Copy link / Copy reader link button; tested
 - `src/host-package.ts` — `requestPackage`, the `package` request to the host for Package and send; tested
-- `src/host-import.ts` — `requestImport`, the `import-epub` request; resolves with the host's `imported` answer; tested
-- `src/exchanges.ts` — the exchange record (`exchanges.json` in the plugin's OPFS): per book identifier and destination, the package last sent there or got from there, with the destination's own time for it; written by `sendPackage` and by Import on Published, forgotten when a destination is removed; tested
+- `src/host-import.ts` — `requestImport`, the `import-epub` request (Import on Published, Update on the Share band); resolves with the host's `imported` answer; tested
+- `src/exchanges.ts` — the exchange record (`exchanges.json` in the plugin's OPFS): per book identifier and destination, the package last sent there or got from there, with the destination's own time for it; written by `sendPackage`, by Import on Published and by Update on the Share band, forgotten when a destination is removed; tested
 - `src/reconnect.ts` — a Solid sign-in renewed; a device permission re-granted
 - `src/types.ts` — message shapes mirrored from the host contract; discriminated union of remote configs
 - `src/remote-ops.ts` — dispatch layer for remote storage operations, including `downloadFile` for every type

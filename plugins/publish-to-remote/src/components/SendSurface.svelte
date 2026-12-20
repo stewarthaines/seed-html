@@ -24,7 +24,13 @@
     type RemoteListing,
     type SendState,
   } from '../remote-status.js';
-  import { exchangesFor, type Exchange } from '../exchanges.js';
+  import {
+    exchangesFor,
+    recordExchange,
+    type Exchange,
+  } from '../exchanges.js';
+  import { requestImport } from '../host-import.js';
+  import { downloadFile } from '../remote-ops.js';
   import { hasCatalog, loadCatalogs, type CatalogInfo } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
   import { requestPackage } from '../host-package.js';
@@ -204,7 +210,7 @@
     sending: number | null;
     /** What a send is doing besides the upload: packaging and checking (for
      *  Package and send) before it, the catalogs after it. */
-    stage: 'packaging' | 'validating' | 'catalog' | null;
+    stage: 'packaging' | 'validating' | 'catalog' | 'getting' | null;
     /** The feed being rewritten, by file. */
     toggling: string | null;
     /** A send held back because the destination has a newer copy of the
@@ -395,6 +401,36 @@
     } else {
       showStatus(result.error || translate('Upload failed'), 'error');
       if (result.listing?.reach !== 'ok') void refreshRow(remote);
+    }
+  }
+
+  // Update: get the newer copy from the destination and have the host replace
+  // the open book with it (the host asks first). A got is recorded only when
+  // the host says the book was replaced.
+  async function update(remote: RemoteConfig, key: string, remoteModified: string) {
+    const identifier = $activeIdentifier;
+    if (!identifier) return;
+    rows.set(remote.id, { ...rowFor(remote.id), stage: 'getting' });
+    try {
+      const result = await downloadFile(remote, key);
+      if (result.error || !result.blob) {
+        showStatus(result.error || translate('Could not read that file'), 'error');
+        return;
+      }
+      const answer = await requestImport(key, await result.blob.arrayBuffer(), {
+        identifier,
+        source: remote.name,
+      });
+      if (answer.outcome !== 'updated') return;
+      await recordExchange(identifier, remote.id, {
+        key,
+        direction: 'got',
+        at: new Date().toISOString(),
+        remoteModified,
+      }).catch((error: unknown) => console.warn('Could not record the update:', error));
+      await reloadExchanges();
+    } finally {
+      rows.set(remote.id, { ...rowFor(remote.id), stage: null });
     }
   }
 
@@ -626,6 +662,8 @@
                 {$t('Packaging…')}
               {:else if row.stage === 'validating'}
                 {$t('Checking the package…')}
+              {:else if row.stage === 'getting'}
+                {$t('Getting the newer copy…')}
               {:else if row.sending !== null}
                 {$t('Sending… {percent}%', { percent: row.sending })}
               {:else if row.stage === 'catalog' || row.toggling !== null}
@@ -719,11 +757,24 @@
             </span>
           {:else}
             <span class="acts">
+              {#if state?.kind === 'newer-there'}
+                {@const newer = state}
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  disabled={row.sending !== null || row.stage !== null}
+                  onclick={() => update(remote, newer.key, newer.sentAt)}
+                >
+                  {$t('Update')}
+                </button>
+              {/if}
               <button
                 type="button"
                 class="btn btn-sm"
-                class:btn-primary={state?.kind !== 'current'}
-                class:btn-secondary={state?.kind === 'current'}
+                class:btn-primary={state?.kind !== 'current' &&
+                  state?.kind !== 'newer-there'}
+                class:btn-secondary={state?.kind === 'current' ||
+                  state?.kind === 'newer-there'}
                 disabled={!latest ||
                   row.sending !== null ||
                   row.stage !== null ||

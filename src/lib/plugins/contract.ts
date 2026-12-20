@@ -185,20 +185,27 @@ export interface ReadEpubMessage {
 /**
  * plugin → main, hands the host the bytes of an EPUB fetched from a
  * destination so the host imports it as a new book through its normal import
- * path (the plugin has the credentials; the host has the importer).
+ * path (the plugin has the credentials; the host has the importer). With
+ * `replace`, the identifier of the open book, the bytes are a newer copy of
+ * that book instead: the host asks the author, then replaces the book's
+ * contents in place (Update).
  */
 export interface ImportEpubMessage {
   type: 'import-epub';
   requestId: string;
   filename: string;
   bytes: ArrayBuffer;
+  replace?: string;
+  /** With `replace`: the destination's name, for the host's question. */
+  source?: string;
 }
 
 /**
  * main → plugin, the answer to `import-epub`: `imported` when the bytes became
  * a book here (new, or a fresh copy beside one with the same identifier),
  * `opened` when the author chose to open the copy already here instead,
- * `failed` when nothing was imported. `identifier` is the EPUB's
+ * `updated` when a `replace` request replaced the open book, `cancelled` when
+ * the author declined it, `failed` when nothing was imported. `identifier` is the EPUB's
  * dc:identifier, when it has one.
  */
 export interface ImportedMessage {
@@ -208,7 +215,14 @@ export interface ImportedMessage {
   identifier?: string;
 }
 
-export type ImportOutcome = 'imported' | 'opened' | 'failed';
+export type ImportOutcome = 'imported' | 'opened' | 'updated' | 'cancelled' | 'failed';
+
+/** The host's side of `import-epub`: what happened, for the `imported` reply. */
+export type ImportEpubHandler = (
+  filename: string,
+  bytes: ArrayBuffer,
+  replace?: { identifier: string; source?: string }
+) => Promise<{ outcome: ImportOutcome; identifier?: string }>;
 
 /**
  * plugin → main, asks the host to show one of its own screens: the Published
@@ -341,7 +355,9 @@ export function isImportEpubMessage(value: unknown): value is ImportEpubMessage 
     (value as { type?: unknown }).type === 'import-epub' &&
     typeof (value as { requestId?: unknown }).requestId === 'string' &&
     typeof (value as { filename?: unknown }).filename === 'string' &&
-    (value as { bytes?: unknown }).bytes instanceof ArrayBuffer
+    (value as { bytes?: unknown }).bytes instanceof ArrayBuffer &&
+    ['string', 'undefined'].includes(typeof (value as { replace?: unknown }).replace) &&
+    ['string', 'undefined'].includes(typeof (value as { source?: unknown }).source)
   );
 }
 

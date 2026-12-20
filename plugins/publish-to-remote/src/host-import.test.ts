@@ -10,7 +10,7 @@ describe('requestImport', () => {
   it('posts the bytes with a request id and resolves with the host answer', async () => {
     const target = { postMessage: vi.fn() } as unknown as Window;
     const bytes = new ArrayBuffer(4);
-    const pending = requestImport('book.epub', bytes, target);
+    const pending = requestImport('book.epub', bytes, undefined, target);
     const [message, , transfer] = vi.mocked(target.postMessage).mock
       .calls[0] as unknown as [
       { type: string; requestId: string; filename: string },
@@ -36,5 +36,20 @@ describe('requestImport', () => {
       outcome: 'imported',
       identifier: 'urn:uuid:a',
     });
+  });
+
+  it('asks for an Update with the open book and the destination', () => {
+    const target = { postMessage: vi.fn() } as unknown as Window;
+    void requestImport(
+      'book.epub',
+      new ArrayBuffer(4),
+      { identifier: 'urn:uuid:a', source: 'Gorani' },
+      target,
+    );
+    const [message] = vi.mocked(target.postMessage).mock.calls[0] as [
+      { replace?: string; source?: string },
+    ];
+    expect(message.replace).toBe('urn:uuid:a');
+    expect(message.source).toBe('Gorani');
   });
 });

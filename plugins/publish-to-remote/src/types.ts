@@ -58,6 +58,10 @@ export type ImportEpubMessage = {
   requestId: string;
   filename: string;
   bytes: ArrayBuffer;
+  /** Update: the open book's identifier; the bytes replace its contents. */
+  replace?: string;
+  /** With `replace`: the destination's name, for the host's question. */
+  source?: string;
 };
 
 // main → plugin: the answer to `import-epub`. Mirrors `ImportedMessage` in the
@@ -66,7 +70,7 @@ export type ImportEpubMessage = {
 export type ImportedMessage = {
   type: 'imported';
   requestId: string;
-  outcome: 'imported' | 'opened' | 'failed';
+  outcome: 'imported' | 'opened' | 'updated' | 'cancelled' | 'failed';
   identifier?: string;
 };
 

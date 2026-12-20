@@ -92,6 +92,8 @@ Built (step 3a, branch `exchange-record`): the Send row has a fourth state, newe
 
 Without a record (books sent before the record existed, or a book this browser has never exchanged with that destination), newer there cannot be told and the row keeps its old states; the first send or get writes the record. Published's Send for packages not on the destination does not check yet.
 
+Built (step 3b): a newer-there row offers Update, which downloads the newer copy and sends `import-epub` with `replace` (the open book's identifier) and `source` (the destination's name). The host checks the copy has the same identifier, always asks ("Replace this browser's copy of “{title}” with the newer one from {destination}? Changes you haven't sent will be lost."), and replaces the project's contents in place: the copy is unpacked into a staging project first, so a bad download changes nothing, then swapped in, keeping `.workspace-metadata.json` (linked folder, draft number). The project keeps its id. The prompt is unconditional because this browser cannot tell reliably whether the book changed since it was last sent or got (the workspace's times move on preview renders). A `got` is recorded when the host answers `updated`.
+
 ### 4. Changed since you sent it
 
 The author cannot see, from the editor, when the open book was last sent or whether it has changed since. That gap is the thing actually at risk.

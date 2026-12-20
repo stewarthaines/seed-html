@@ -28,7 +28,7 @@
     type BookDescribedMessage,
     type PackagedMessage,
     type ImportedMessage,
-    type ImportOutcome,
+    type ImportEpubHandler,
     type ValidateMessage,
     type PluginSurface,
     type OpenMessage,
@@ -60,10 +60,7 @@
     onNavigate?: (path: string) => void;
     onReadEpub?: (source: { filename?: string; url?: string }) => void;
     /** Import an EPUB the plugin fetched; resolves to what happened, for the reply. */
-    onImportEpub?: (
-      filename: string,
-      bytes: ArrayBuffer
-    ) => Promise<{ outcome: ImportOutcome; identifier?: string }>;
+    onImportEpub?: ImportEpubHandler;
     onOpen?: (target: OpenMessage['target']) => void;
     /** Lay out and measure the open book for the accessible-pdf plugin. */
     onDescribeBook?: () => Promise<BookDescription>;
@@ -136,7 +133,12 @@
       } else if (isReadEpubMessage(data)) {
         onReadEpub?.({ filename: data.filename, url: data.url });
       } else if (isImportEpubMessage(data)) {
-        void replyWithImport(data.requestId, data.filename, data.bytes);
+        void replyWithImport(
+          data.requestId,
+          data.filename,
+          data.bytes,
+          data.replace ? { identifier: data.replace, source: data.source } : undefined
+        );
       } else if (isOpenMessage(data)) {
         onOpen?.(data.target);
       } else if (isDescribeBookMessage(data) && onDescribeBook) {
@@ -192,12 +194,13 @@
   async function replyWithImport(
     requestId: string,
     filename: string,
-    bytes: ArrayBuffer
+    bytes: ArrayBuffer,
+    replace: Parameters<ImportEpubHandler>[2]
   ): Promise<void> {
     let reply: ImportedMessage;
     try {
       const result = onImportEpub
-        ? await onImportEpub(filename, bytes)
+        ? await onImportEpub(filename, bytes, replace)
         : { outcome: 'failed' as const };
       reply = { type: 'imported', requestId, ...result };
     } catch {

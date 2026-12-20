@@ -794,6 +794,7 @@ msgstr "Von"
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 #: plugins/publish-to-remote/src/components/ImportDialog.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
+#: src/App.svelte
 #: src/lib/components/EditSpineItemDialog.svelte
 #: src/lib/components/books/DeleteBookDialog.svelte
 #: src/lib/components/confirm/ConfirmDialog.svelte
@@ -1276,6 +1277,7 @@ msgid "Could not open the print window. Allow pop-ups for this site to save as P
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Could not read that file"
 msgstr "Die Datei konnte nicht gelesen werden"
 
@@ -2579,6 +2581,10 @@ msgstr "Generatoren"
 #: src/lib/navigation/views/PublishView.svelte
 msgid "Get the book"
 msgstr "Das Buch erhalten"
+
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Getting the newer copy…"
+msgstr ""
 
 #: src/lib/components/spine/sr-walk.ts
 msgid "glossary"
@@ -4548,8 +4554,20 @@ msgstr "{name} entfernt"
 msgid "Rendition Properties"
 msgstr "Rendition-Eigenschaften"
 
+#: src/App.svelte
+msgid "Replace"
+msgstr ""
+
 #: plugins/place-maps/src/App.svelte
 msgid "Replace map"
+msgstr ""
+
+#: src/App.svelte
+msgid "Replace this browser’s copy of “{title}” with the newer one from {destination}? Changes you haven’t sent will be lost."
+msgstr ""
+
+#: src/App.svelte
+msgid "Replace this browser’s copy of “{title}” with the newer one? Changes you haven’t sent will be lost."
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
@@ -5241,6 +5259,10 @@ msgstr "Schriftgröße"
 msgid "Text transform"
 msgstr "Texttransformation"
 
+#: src/App.svelte
+msgid "That file is a different book."
+msgstr ""
+
 #: plugins/accessible-pdf/src/host.ts
 msgid "The app did not answer."
 msgstr ""
@@ -5561,6 +5583,10 @@ msgstr "Ohne Titel"
 msgid "Untitled Project"
 msgstr "Unbenanntes Projekt"
 
+#: plugins/publish-to-remote/src/components/SendSurface.svelte
+msgid "Update"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Update catalog"
 msgstr "Katalog aktualisieren"
@@ -5572,6 +5598,10 @@ msgstr "Cover aktualisieren"
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Updated"
 msgstr "Aktualisiert"
+
+#: src/App.svelte
+msgid "Updated “{title}”."
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte

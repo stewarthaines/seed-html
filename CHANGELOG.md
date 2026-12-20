@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A MIDI keyboard can write notes into a score as you play, spelled for the key, in Chrome and Firefox: turn on the MIDI Note Entry plugin in Settings.
 - READ.html installed as an app from readitinabook.com opens without a network, and interactive books play their media there without SEED.html ever having been opened.
 - Read from Publish opens the book offline too.
+- When someone sends a newer copy of a book to a destination you share, the Share tab says so, and Update brings it into this browser.
+- Send warns you before it replaces a newer copy that someone else sent.
 
 ### Changed
 
