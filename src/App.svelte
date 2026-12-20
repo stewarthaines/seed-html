@@ -59,6 +59,8 @@
     PluginManifestEntry,
   } from './lib/plugins/contract';
   import { replaceWorkspaceContents } from './lib/import/replace-workspace.js';
+  import { changedSinceSent } from './lib/plugins/remote-books';
+  import { remoteShelf } from './lib/plugins/remote-shelf.svelte.js';
   import {
     loadExtensionCatalog,
     type ExtensionCatalogEntry,
@@ -377,6 +379,46 @@
     if (!filename) throw new Error($t('This book cannot be packaged.'));
     return filename;
   }
+
+  // The Share dot (process/PAVED_REMOTE_WORKFLOW.md): the open book has a
+  // package newer than its last send to a destination. Package times are
+  // read when the book changes and after each package; the sends come from
+  // the publish plugin's cached report (remote-shelf.svelte.ts).
+  let latestPackageAt = $state<number | null>(null);
+  $effect(() => {
+    const identifier = currentWorkspaceState?.opf?.metadata?.identifier;
+    if (epubPackaging || !identifier) {
+      if (!identifier) latestPackageAt = null;
+      return;
+    }
+    let stale = false;
+    publishService
+      .latestPackageTime(identifier)
+      .then(time => {
+        if (!stale) latestPackageAt = time;
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  });
+  const shareNotice = $derived.by(() => {
+    if (!publishPluginUrl) return null;
+    const changed = changedSinceSent(
+      currentWorkspaceState?.opf?.metadata?.identifier,
+      latestPackageAt,
+      remoteShelf.destinations,
+      remoteShelf.exchanges
+    );
+    if (!changed) return null;
+    return $t('Changed since you sent it to {destination}, {time}', {
+      destination: changed.destination.name,
+      time: new Date(changed.at).toLocaleString($currentLocale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
+    });
+  });
 
   async function runPackage(options?: PackageOptions): Promise<string | undefined> {
     if (!currentWorkspaceState) return undefined;
@@ -2578,6 +2620,7 @@
         onNavigate={view => navigationStore.navigateTo(view)}
         onPackage={packageCurrentBook}
         packaging={epubPackaging}
+        {shareNotice}
         showSections={viewport.phone}
         onDuplicate={() => (duplicateOpen = true)}
         onDelete={openDeleteDialog}
@@ -2644,7 +2687,7 @@
     {/snippet}
 
     {#snippet bottomTabs()}
-      <BottomTabs active={phoneTab} onSelect={selectPhoneTab} />
+      <BottomTabs active={phoneTab} onSelect={selectPhoneTab} {shareNotice} />
     {/snippet}
 
     {#snippet leftContent()}

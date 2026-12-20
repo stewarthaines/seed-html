@@ -878,6 +878,10 @@ msgstr ""
 msgid "Changed files"
 msgstr ""
 
+#: src/App.svelte
+msgid "Changed since you sent it to {destination}, {time}"
+msgstr ""
+
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
 #: src/lib/components/spine/EditorPane.svelte
 msgid "Changes"

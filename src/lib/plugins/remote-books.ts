@@ -79,3 +79,35 @@ export function mergeShelves(
   thereOnly.sort((a, b) => time(b.book.sentAt) - time(a.book.sentAt));
   return { presence, thereOnly };
 }
+
+/** The Share dot: the book has a package newer than its last send somewhere. */
+export interface ChangedSinceSent {
+  destination: Destination;
+  /** When it was sent there (this device's clock, ISO). */
+  at: string;
+}
+
+/**
+ * Whether the open book has a package here newer than the last time it was
+ * sent to a destination; the most recent such send. Both times are this
+ * device's clock: the package file's write time and the record's `at`. Only
+ * sends count (a book never sent anywhere gets no dot); a get does not, as
+ * the dot's words are about sending.
+ */
+export function changedSinceSent(
+  identifier: string | undefined,
+  latestPackageAt: number | null,
+  destinations: Destination[],
+  exchanges: Record<string, Record<string, ExchangeRecord>>
+): ChangedSinceSent | null {
+  if (!identifier || latestPackageAt === null) return null;
+  let found: ChangedSinceSent | null = null;
+  for (const destination of destinations) {
+    const record = exchanges[identifier]?.[destination.id];
+    if (record?.direction !== 'sent') continue;
+    // A second's grace: the send follows the package it uploads.
+    if (latestPackageAt <= time(record.at) + 1000) continue;
+    if (!found || time(record.at) > time(found.at)) found = { destination, at: record.at };
+  }
+  return found;
+}

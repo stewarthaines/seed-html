@@ -39,6 +39,7 @@
   import { sendPackage, setInCatalog } from '../send.js';
   import { requestImport } from '../host-import.js';
   import { recordExchange } from '../exchanges.js';
+  import { reportStatus } from '../status-post.js';
   import { reconnectSolid, reconnectDevice } from '../reconnect.js';
   import { deleteFile, downloadFile } from '../remote-ops.js';
   import { showStatus } from '../status.js';
@@ -421,6 +422,7 @@
         }).catch((error: unknown) =>
           console.warn('Could not record the import:', error),
         );
+        void reportStatus();
       }
     } finally {
       downloading = false;

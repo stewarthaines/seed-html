@@ -12,7 +12,8 @@
   import { listRemote, shelfFor } from '../remote-status.js';
   import { hasCatalog, loadCatalogs } from '../catalog.js';
   import { loadLocalPackages, type LocalPackage } from '../local-packages.js';
-  import { readExchanges, recordExchange } from '../exchanges.js';
+  import { recordExchange } from '../exchanges.js';
+  import { reportStatus } from '../status-post.js';
   import { downloadFile } from '../remote-ops.js';
   import { requestImport } from '../host-import.js';
   import { remoteBooksFrom } from '../status-report.js';
@@ -21,23 +22,11 @@
     GotBookMessage,
     RemoteConfig,
     RemoteShelfMessage,
-    RemoteStatusMessage,
   } from '../types.js';
 
-  const post = (
-    message: RemoteStatusMessage | RemoteShelfMessage | GotBookMessage,
-  ) => window.parent.postMessage(message, window.origin);
+  const post = (message: RemoteShelfMessage | GotBookMessage) =>
+    window.parent.postMessage(message, window.origin);
 
-  async function reportStatus(): Promise<void> {
-    post({
-      type: 'remote-status',
-      destinations: get(remotesStore).remotes.map(({ id, name }) => ({
-        id,
-        name,
-      })),
-      exchanges: await readExchanges(),
-    });
-  }
 
   async function localPackages(): Promise<LocalPackage[]> {
     const dir = get(dirHandle);

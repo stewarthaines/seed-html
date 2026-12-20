@@ -30,6 +30,7 @@
     type Exchange,
   } from '../exchanges.js';
   import { requestImport } from '../host-import.js';
+  import { reportStatus } from '../status-post.js';
   import { downloadFile } from '../remote-ops.js';
   import { hasCatalog, loadCatalogs, type CatalogInfo } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
@@ -242,6 +243,7 @@
   async function reloadExchanges(): Promise<void> {
     const identifier = $activeIdentifier;
     exchanges = identifier ? await exchangesFor(identifier) : {};
+    void reportStatus();
   }
   $effect(() => {
     void $activeIdentifier;

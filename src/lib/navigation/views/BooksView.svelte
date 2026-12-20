@@ -22,7 +22,6 @@
   import { listedDestinations, mergeShelves } from '../../plugins/remote-books';
   import {
     remoteShelf,
-    applyRemoteStatus,
     applyRemoteShelf,
     applyGotBook,
     awaitGotBook,
@@ -421,10 +420,7 @@
       knownIdentifiers={Object.values(workspaceIdentifiers)}
       title={$t('Destinations')}
       hidden
-      onRemoteStatus={message => {
-        applyRemoteStatus(message);
-        listShelves(listed.map(d => d.id));
-      }}
+      onRemoteStatus={() => listShelves(listed.map(d => d.id))}
       onRemoteShelf={applyRemoteShelf}
       onGotBook={applyGotBook}
       {onImportEpub}

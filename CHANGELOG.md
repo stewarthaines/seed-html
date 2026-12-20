@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When someone sends a newer copy of a book to a destination you share, the Share tab says so, and Update brings it into this browser.
 - Send warns you before it replaces a newer copy that someone else sent.
 - Books shows the books on your destination too: get one you don't have here, see which of yours have a newer copy there, and copy a book's links from its menu. With more than one destination, choose which ones Books shows.
+- A dot on Share tells you when you've packaged a book since you last sent it.
 - Package and send sends the book even when the check finds problems; the Share tab still shows what it found.
 
 ### Changed

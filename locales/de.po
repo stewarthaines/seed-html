@@ -897,6 +897,10 @@ msgstr "Unter „Cover“ ändern"
 msgid "Changed files"
 msgstr "Geänderte Dateien"
 
+#: src/App.svelte
+msgid "Changed since you sent it to {destination}, {time}"
+msgstr ""
+
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
 #: src/lib/components/spine/EditorPane.svelte
 msgid "Changes"

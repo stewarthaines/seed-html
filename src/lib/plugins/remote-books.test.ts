@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listedDestinations, mergeShelves } from './remote-books';
+import { changedSinceSent, listedDestinations, mergeShelves } from './remote-books';
 import type { RemoteBook } from './contract';
 
 const gorani = { id: 'g', name: 'Gorani' };
@@ -58,5 +58,37 @@ describe('mergeShelves', () => {
       {}
     );
     expect(merged.thereOnly.map(t => t.book.key)).toEqual(['loose.epub', 'urn:b.epub']);
+  });
+});
+
+describe('changedSinceSent', () => {
+  const sent = (at: string) => ({ key: 'a.epub', direction: 'sent' as const, at });
+
+  it('is the latest send older than the newest package here', () => {
+    const result = changedSinceSent(
+      'urn:a',
+      Date.parse('2026-12-20T12:00:00Z'),
+      [gorani, shelf],
+      {
+        'urn:a': {
+          g: sent('2026-12-20T10:00:00Z'),
+          s: sent('2026-12-20T11:00:00Z'),
+        },
+      }
+    );
+    expect(result).toEqual({ destination: shelf, at: '2026-12-20T11:00:00Z' });
+  });
+
+  it('is nothing when the package was sent, never sent, or only got', () => {
+    const at = Date.parse('2026-12-20T10:00:00Z');
+    expect(
+      changedSinceSent('urn:a', at, [gorani], { 'urn:a': { g: sent('2026-12-20T10:00:00Z') } })
+    ).toBeNull();
+    expect(changedSinceSent('urn:a', at, [gorani], {})).toBeNull();
+    expect(
+      changedSinceSent('urn:a', at + 60_000, [gorani], {
+        'urn:a': { g: { key: 'a.epub', direction: 'got', at: '2026-12-20T09:00:00Z' } },
+      })
+    ).toBeNull();
   });
 });

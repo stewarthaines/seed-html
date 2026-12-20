@@ -45,6 +45,7 @@
   } from '$lib/plugins/contract';
   import { PUBLISH_WORKSPACE_ID } from '$lib/workspace/types';
   import { setPackageValidator } from '$lib/plugins/package-validator';
+  import { applyRemoteStatus } from '$lib/plugins/remote-shelf.svelte.js';
   import type { ValidationReport } from '$lib/plugins/validation-report';
   import type { BookDescription } from '$lib/pdf/accessible-pdf';
 
@@ -165,6 +166,9 @@
       } else if (isPackageMessage(data)) {
         void replyWithPackage(data.requestId);
       } else if (isRemoteStatusMessage(data)) {
+        // Any surface may report it (Send, Published, Books' status frame);
+        // the cache is shared, for Books and the Share dot.
+        applyRemoteStatus(data);
         onRemoteStatus?.(data);
       } else if (isRemoteShelfMessage(data)) {
         onRemoteShelf?.(data);
