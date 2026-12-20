@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('./remote-ops.js', () => ({
   listFiles: vi.fn(),
-  getThumbnailUrl: vi.fn(),
+  getPublicUrl: vi.fn(),
 }));
 
 import { listFiles } from './remote-ops.js';

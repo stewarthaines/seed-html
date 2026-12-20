@@ -23,13 +23,11 @@ const twoEpubs: S3Object[] = [
     key: 'book1.epub',
     size: 1024,
     lastModified: '2024-01-01T00:00:00.000Z',
-    fileId: 'file-1',
   },
   {
     key: 'book2.epub',
     size: 2048,
     lastModified: '2024-02-01T00:00:00.000Z',
-    fileId: 'file-2',
   },
 ];
 

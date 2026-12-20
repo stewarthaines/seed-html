@@ -120,43 +120,6 @@ export interface S3RemoteConfig {
   readerLink?: string;
 }
 
-export interface GoogleDriveRemoteConfig {
-  id: string;
-  name: string;
-  type: 'google-drive';
-  clientId: string;
-  apiKey: string;
-  folderId: string;
-  folderName: string;
-  accessToken?: string;
-  /** Web reader address with a `{url}` placeholder for an EPUB's public
-   * link, e.g. https://readitinabook.com/READ.html?book={url}. Unset → no
-   * reader link is offered. */
-  readerLink?: string;
-}
-
-export interface DropboxRemoteConfig {
-  id: string;
-  name: string;
-  type: 'dropbox';
-  appKey: string;
-  /** OAuth redirect URI registered in the user's Dropbox app. Falls back to
-   * `window.location.origin` when unset. */
-  redirectUri?: string;
-  folderId: string;
-  folderPath: string;
-  accessToken: string;
-  refreshToken: string;
-  tokenExpiry: number;
-  /** OPDS catalog filename. Unset → catalog.json (OPDS 2.0), falling back to
-   * an existing catalog.xml (OPDS 1.2). */
-  catalogFilename?: string;
-  /** Web reader address with a `{url}` placeholder for an EPUB's public
-   * link, e.g. https://readitinabook.com/READ.html?book={url}. Unset → no
-   * reader link is offered. */
-  readerLink?: string;
-}
-
 export interface WebDAVRemoteConfig {
   id: string;
   name: string;
@@ -221,8 +184,6 @@ export interface DeviceRemoteConfig {
 
 export type RemoteConfig =
   | S3RemoteConfig
-  | GoogleDriveRemoteConfig
-  | DropboxRemoteConfig
   | WebDAVRemoteConfig
   | SolidRemoteConfig
   | DeviceRemoteConfig;
@@ -232,11 +193,10 @@ export interface RemotesStore {
   activeRemoteId: string | null;
 }
 
-/** The remote types that can host an OPDS catalog (Drive serves feeds as
- *  HTML; a reader's filesystem has no feed). */
+/** The remote types that can host an OPDS catalog (a reader's filesystem
+ *  has no feed). */
 export type CatalogRemoteConfig =
   | S3RemoteConfig
-  | DropboxRemoteConfig
   | WebDAVRemoteConfig
   | SolidRemoteConfig;
 
@@ -263,7 +223,6 @@ export interface S3Object {
   key: string;
   size: number;
   lastModified: string;
-  fileId?: string;
 }
 
 // Rich metadata for an OPDS entry, read from the per-EPUB `<base>.json` sidecar

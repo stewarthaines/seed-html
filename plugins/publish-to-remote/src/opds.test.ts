@@ -7,8 +7,6 @@ import {
 } from './opds.js';
 import type {
   S3RemoteConfig,
-  GoogleDriveRemoteConfig,
-  DropboxRemoteConfig,
   S3Object,
 } from './types.js';
 
@@ -24,40 +22,16 @@ const s3Config: S3RemoteConfig = {
   secretAccessKey: 'SECRET',
 };
 
-const googleConfig: GoogleDriveRemoteConfig = {
-  id: '2',
-  name: 'My Drive',
-  type: 'google-drive',
-  clientId: 'client-id',
-  apiKey: 'api-key',
-  folderId: 'folder-123',
-  folderName: 'My Books',
-};
-
-const dropboxConfig: DropboxRemoteConfig = {
-  id: '3',
-  name: 'My Dropbox',
-  type: 'dropbox',
-  appKey: 'app-key',
-  folderId: '/books',
-  folderPath: '/books',
-  accessToken: 'token',
-  refreshToken: 'refresh',
-  tokenExpiry: Date.now() + 3600000,
-};
-
 const twoEpubs: S3Object[] = [
   {
     key: 'book1.epub',
     size: 1024,
     lastModified: '2024-01-01T00:00:00.000Z',
-    fileId: 'file-1',
   },
   {
     key: 'book2.epub',
     size: 2048,
     lastModified: '2024-02-01T00:00:00.000Z',
-    fileId: 'file-2',
   },
 ];
 
@@ -117,16 +91,6 @@ describe('generateOpdsFeed', () => {
     it('uses bucket name for S3', () => {
       const doc = parse(generateOpdsFeed(s3Config, [], FEED_URL));
       expect(text(doc, 'title')).toBe('my-bucket');
-    });
-
-    it('uses folderName for Google Drive', () => {
-      const doc = parse(generateOpdsFeed(googleConfig, [], FEED_URL));
-      expect(text(doc, 'title')).toBe('My Books');
-    });
-
-    it('uses folderPath for Dropbox', () => {
-      const doc = parse(generateOpdsFeed(dropboxConfig, [], FEED_URL));
-      expect(text(doc, 'title')).toBe('/books');
     });
 
     it('uses an explicit per-catalog title over the derived default', () => {
@@ -445,49 +409,6 @@ describe('generateOpdsFeed', () => {
         .getElementsByTagName('link')[0];
       expect(link.getAttribute('href')).toBe(
         'https://cdn.example.com/book1.epub',
-      );
-    });
-
-    it('Google Drive: constructs URL from fileId', () => {
-      const doc = parse(generateOpdsFeed(googleConfig, twoEpubs, FEED_URL));
-      const link = doc
-        .getElementsByTagName('entry')[0]
-        .getElementsByTagName('link')[0];
-      expect(link.getAttribute('href')).toBe(
-        'https://drive.usercontent.google.com/download?id=file-1&export=download',
-      );
-    });
-
-    it('Google Drive: uses empty string when fileId is missing', () => {
-      const noId: S3Object[] = [
-        {
-          key: 'book1.epub',
-          size: 1024,
-          lastModified: '2024-01-01T00:00:00.000Z',
-        },
-      ];
-      const doc = parse(generateOpdsFeed(googleConfig, noId, FEED_URL));
-      const link = doc
-        .getElementsByTagName('entry')[0]
-        .getElementsByTagName('link')[0];
-      expect(link.getAttribute('href')).toBe('');
-    });
-
-    it('Dropbox: uses fileId (shared link) as URL', () => {
-      const withLink: S3Object[] = [
-        {
-          key: 'book1.epub',
-          size: 1024,
-          lastModified: '2024-01-01T00:00:00.000Z',
-          fileId: 'https://www.dropbox.com/s/abc/book1.epub?dl=1',
-        },
-      ];
-      const doc = parse(generateOpdsFeed(dropboxConfig, withLink, FEED_URL));
-      const link = doc
-        .getElementsByTagName('entry')[0]
-        .getElementsByTagName('link')[0];
-      expect(link.getAttribute('href')).toBe(
-        'https://www.dropbox.com/s/abc/book1.epub?dl=1',
       );
     });
   });

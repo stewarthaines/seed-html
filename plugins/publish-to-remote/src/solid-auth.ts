@@ -6,7 +6,7 @@
  * the provider refuses that inside another site's frame. So the frame runs the
  * flow itself: it registers a public client, opens a popup on the provider's
  * authorization page (the popup returns to the plugin page, which posts the
- * code back and closes, as for Dropbox), and exchanges the code with a
+ * code back and closes), and exchanges the code with a
  * non-extractable DPoP key. The refresh token and the key are kept in
  * IndexedDB, so a reload refreshes without any redirect.
  *

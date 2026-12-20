@@ -1,13 +1,10 @@
 import { getPublicUrl } from './s3-upload.js';
 import { getWebDAVPublicUrl } from './webdav-upload.js';
 import { getSolidPublicUrl } from './solid-upload.js';
-import { getGoogleDrivePublicUrl } from './google-drive-upload.js';
 import type {
   RemoteConfig,
   S3Object,
   S3RemoteConfig,
-  GoogleDriveRemoteConfig,
-  DropboxRemoteConfig,
   CatalogEntry,
   CatalogEntryMeta,
 } from './types.js';
@@ -33,24 +30,13 @@ export interface CatalogIdentity {
 export function defaultCatalogTitle(creds: RemoteConfig): string {
   return creds.type === 's3-compatible'
     ? (creds as S3RemoteConfig).bucket
-    : creds.type === 'google-drive'
-      ? (creds as GoogleDriveRemoteConfig).folderName
-      : creds.type === 'dropbox'
-        ? (creds as DropboxRemoteConfig).folderPath
-        : creds.name; // webdav: use the display name
+    : creds.name; // others: the display name
 }
 
 /** The public download URL for a remote object, per remote type. */
 export function acquisitionUrl(creds: RemoteConfig, o: S3Object): string {
   if (creds.type === 's3-compatible') {
     return getPublicUrl(creds as S3RemoteConfig, o.key);
-  } else if (creds.type === 'google-drive') {
-    // Single source of truth for the Drive download URL (see google-drive-upload).
-    return o.fileId
-      ? getGoogleDrivePublicUrl(creds as GoogleDriveRemoteConfig, o.fileId)
-      : '';
-  } else if (creds.type === 'dropbox') {
-    return o.fileId || '';
   } else if (creds.type === 'webdav') {
     return getWebDAVPublicUrl(creds, o.key);
   } else if (creds.type === 'solid') {

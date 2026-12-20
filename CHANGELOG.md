@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Books using Prism, Fountain, LaTeX, Bricks or PuzzleScript can make an accessible PDF too, once the extension is removed and added again.
 - Editing a chapter or a stylesheet updates the preview in place: the page keeps its scroll position, and audio or a 3D model carries on. Books using audio clips, scores, Bricks, PuzzleScript or reader choices get this once those extensions are removed and added again.
 
+### Removed
+
+- Google Drive and Dropbox are no longer offered as places to publish books.
+
 ### Fixed
 
 - Undo works after inserting an audio clip, an image, a map or generated text, and no longer forgets the typing before it.

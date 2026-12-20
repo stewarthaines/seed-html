@@ -1,7 +1,7 @@
 <!--
   The plugin's root: reads the destinations once, then renders the surface the
-  host named in `init` (process/PUBLISH_REWORK.md). An OAuth callback (Dropbox,
-  a Solid provider) lands on this same document in a popup and posts the code,
+  host named in `init` (process/PUBLISH_REWORK.md). An OAuth callback (a Solid
+  provider) lands on this same document in a popup and posts the code,
   or the provider's refusal, back to its opener. It also broadcasts it on a
   same-origin channel, which still reaches the plugin when the provider's
   pages have cut the popup's link to its opener.

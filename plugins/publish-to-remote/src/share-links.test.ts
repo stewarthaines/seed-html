@@ -1,25 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
-vi.mock('./dropbox-upload.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./dropbox-upload.js')>()),
-  resolveDropboxLinks: vi.fn(async (_config, objects) =>
-    objects.map((o: { key: string }) => ({
-      ...o,
-      fileId: `https://www.dropbox.com/scl/fi/abc/${o.key}?rlkey=x&dl=0`,
-    })),
-  ),
-}));
-
-const {
+import {
   DEFAULT_READER_LINK,
   canShareLinks,
   publicLinkFor,
   readerLinkFor,
   readerLinkTemplate,
-} = await import('./share-links.js');
+} from './share-links.js';
 import type {
   DeviceRemoteConfig,
-  DropboxRemoteConfig,
   S3RemoteConfig,
   WebDAVRemoteConfig,
 } from './types.js';
@@ -44,18 +33,6 @@ const webdav: WebDAVRemoteConfig = {
   username: 'u',
   password: 'p',
   publicUrlBase: 'https://files.example.com/books/',
-};
-
-const dropbox: DropboxRemoteConfig = {
-  id: 'db',
-  name: 'Box',
-  type: 'dropbox',
-  appKey: 'a',
-  folderId: '/books',
-  folderPath: '/books',
-  accessToken: 't',
-  refreshToken: 'r',
-  tokenExpiry: 0,
 };
 
 const device: DeviceRemoteConfig = {
@@ -108,23 +85,17 @@ describe('readerLinkTemplate', () => {
 });
 
 describe('publicLinkFor', () => {
-  it('joins the public base and the encoded filename for S3', async () => {
-    const url = await publicLinkFor(s3, 'My Book.epub', []);
+  it('joins the public base and the encoded filename for S3', () => {
+    const url = publicLinkFor(s3, 'My Book.epub');
     expect(url).toBe('https://sample.readitinabook.com/My%20Book.epub');
   });
 
-  it('uses the public base for WebDAV', async () => {
-    expect(await publicLinkFor(webdav, 'b.epub', [])).toBe('https://files.example.com/books/b.epub');
+  it('uses the public base for WebDAV', () => {
+    expect(publicLinkFor(webdav, 'b.epub')).toBe('https://files.example.com/books/b.epub');
   });
 
-  it('turns a Dropbox shared link into a download', async () => {
-    expect(await publicLinkFor(dropbox, 'b.epub', [])).toBe(
-      'https://www.dropbox.com/scl/fi/abc/b.epub?rlkey=x&dl=1',
-    );
-  });
-
-  it('has nothing for a device', async () => {
+  it('has nothing for a device', () => {
     expect(canShareLinks(device)).toBe(false);
-    expect(await publicLinkFor(device, 'b.epub', [])).toBe('');
+    expect(publicLinkFor(device, 'b.epub')).toBe('');
   });
 });

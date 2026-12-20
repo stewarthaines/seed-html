@@ -4,7 +4,7 @@
  * destination (the Send row), and everything on a destination as a shelf
  * (the Published page).
  */
-import { listFiles, getThumbnailUrl } from './remote-ops.js';
+import { listFiles, getPublicUrl } from './remote-ops.js';
 import {
   DEVICE_RECONNECT_REQUIRED,
   DEVICE_NOT_CONNECTED,
@@ -26,10 +26,7 @@ export interface RemoteListing {
 export async function listRemote(remote: RemoteConfig): Promise<RemoteListing> {
   const result = await listFiles(remote);
   if (!result.error) return { reach: 'ok', objects: result.objects };
-  if (
-    result.error === 'GOOGLE_AUTH_REQUIRED' ||
-    result.error === SOLID_AUTH_REQUIRED
-  )
+  if (result.error === SOLID_AUTH_REQUIRED)
     return { reach: 'sign-in', objects: [] };
   if (result.error === DEVICE_RECONNECT_REQUIRED)
     return { reach: 'reconnect', objects: [] };
@@ -43,10 +40,6 @@ export function typeLabel(remote: RemoteConfig): string {
   switch (remote.type) {
     case 's3-compatible':
       return 'S3';
-    case 'google-drive':
-      return 'Drive';
-    case 'dropbox':
-      return 'Dropbox';
     case 'webdav':
       return 'WebDAV';
     case 'solid':
@@ -117,7 +110,6 @@ export function sendStateFor(
 /** One EPUB on a destination, as the Published shelf shows it. */
 export interface ShelfBook {
   key: string;
-  fileId?: string;
   title: string;
   identifier?: string;
   thumbnailUrl?: string;
@@ -165,7 +157,7 @@ export function shelfFor(
       let thumbnailUrl = local?.thumbnailUrl;
       const url =
         remoteThumb && remote.type !== 'device'
-          ? getThumbnailUrl(remote, thumbKey, remoteThumb.fileId)
+          ? getPublicUrl(remote, thumbKey)
           : '';
       if (url && remoteThumb) {
         thumbnailUrl =
@@ -176,7 +168,6 @@ export function shelfFor(
       }
       return {
         key: o.key,
-        fileId: o.fileId,
         title: local?.title || entry?.title || o.key.replace(/\.epub$/i, ''),
         identifier,
         thumbnailUrl,

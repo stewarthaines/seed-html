@@ -3,12 +3,6 @@
   import { t, translate } from '../i18n.js';
   import { DEFAULT_READER_LINK } from '../share-links.js';
   import {
-    loadGoogleScripts,
-    authorizeGoogleDrive,
-    pickGoogleDriveFolder,
-  } from '../google-drive.js';
-  import { authorizeDropbox, listDropboxFolders } from '../dropbox.js';
-  import {
     pickDevice,
     saveDeviceHandle,
     isDeviceSupported,
@@ -23,7 +17,7 @@
     readProfile,
   } from '../solid-upload.js';
   import { ArrowLeft } from 'phosphor-svelte';
-  import type { RemoteConfig, DropboxRemoteConfig } from '../types.js';
+  import type { RemoteConfig } from '../types.js';
 
   const S3_PRESETS = {
     'cloudflare-r2': {
@@ -47,8 +41,6 @@
   type RemoteType =
     | 'none'
     | 's3-compatible'
-    | 'google-drive'
-    | 'dropbox'
     | 'webdav'
     | 'solid'
     | 'device';
@@ -79,18 +71,12 @@
     secretAccessKey: '',
     region: '',
     publicUrlBase: '',
-    folderId: '',
-    folderName: '',
-    accessToken: '',
-    refreshToken: '',
-    tokenExpiry: 0,
     url: '',
     username: '',
     password: '',
     catalogFilename: '',
   });
   let previousBucketForAutoName = '';
-  let pickedFolderName: string | null = $state(null);
 
   // WebDAV: route through the app's same-origin /dav proxy (for servers without
   // CORS). Kept out of `form` so the many wholesale `form = {...}` resets don't
@@ -102,27 +88,6 @@
   // The web reader address for a destination's books, kept out of `form` for
   // the same reason; every type but a device has one.
   let readerLink = $state('');
-
-  // This app's origin — the value to register as a Google "Authorized JavaScript
-  // origin" (Google wants an origin, not a full URL).
-  const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  // The plugin's OWN page URL (origin + path, no query). The Dropbox OAuth callback
-  // must land here — where App.svelte's onMount handles `?code=&state=` and posts it
-  // back to the opener — NOT on the host app's root, which has no such handler.
-  const pluginPageUrl =
-    typeof window !== 'undefined'
-      ? window.location.origin + window.location.pathname
-      : '';
-
-  // Provider OAuth app credentials, entered by the user per remote (bring-your-own
-  // OAuth app) and persisted in the saved config. Kept out of `form` — like
-  // routeViaProxy — so the wholesale `form = {...}` resets don't each need them.
-  let googleClientId = $state('');
-  let googleApiKey = $state('');
-  let dropboxAppKey = $state('');
-  // Prefilled with the plugin page URL — the value to register as the Dropbox app's
-  // redirect URI; dropbox.ts falls back to it when left empty.
-  let dropboxRedirectUri = $state(pluginPageUrl);
 
   onMount(async () => {
     try {
@@ -169,12 +134,6 @@
   let solidListed = $state(false);
   let solidSharing = $state(false);
 
-  let dbxBrowserPath: string = $state('');
-  let dbxBrowserFolders: { name: string; path: string }[] = $state([]);
-  let dbxBrowserLoading: boolean = $state(false);
-  let dbxBrowserError: string | null = $state(null);
-  let dbxBrowserActive: boolean = $state(false);
-
   // Device destinations (Chromium-only; see ../device-upload.ts). The picked
   // handle is held here until Save persists it to IndexedDB under the remote id.
   const deviceSupported = isDeviceSupported();
@@ -201,9 +160,8 @@
   }
 
   // Seed the form from the remote being edited, or blank it. Only the remote
-  // is tracked: populating writes the form and (for Dropbox) opens the
-  // folder browser, and tracking those would re-seed the form on every
-  // change they make, looping through folder listings.
+  // is tracked: populating writes the form, and tracking that would re-seed
+  // the form on every change it makes.
   $effect(() => {
     const remote = editingRemote;
     untrack(() => {
@@ -225,67 +183,12 @@
         secretAccessKey: remote.secretAccessKey,
         region: remote.region || '',
         publicUrlBase: remote.publicUrlBase || '',
-        folderId: '',
-        folderName: '',
-        accessToken: '',
-        refreshToken: '',
-        tokenExpiry: 0,
         url: '',
         username: '',
         password: '',
         catalogFilename: remote.catalogFilename || '',
       };
       previousBucketForAutoName = remote.bucket;
-    } else if (remote.type === 'google-drive') {
-      remoteType = 'google-drive';
-      form = {
-        name: remote.name,
-        endpoint: '',
-        bucket: '',
-        accessKeyId: '',
-        secretAccessKey: '',
-        region: '',
-        publicUrlBase: '',
-        folderId: remote.folderId,
-        folderName: remote.folderName,
-        accessToken: '',
-        refreshToken: '',
-        tokenExpiry: 0,
-        url: '',
-        username: '',
-        password: '',
-        catalogFilename: '',
-      };
-      googleClientId = remote.clientId;
-      googleApiKey = remote.apiKey;
-      pickedFolderName = remote.folderName;
-    } else if (remote.type === 'dropbox') {
-      remoteType = 'dropbox';
-      const dropboxRemote = remote as DropboxRemoteConfig;
-      form = {
-        name: remote.name,
-        endpoint: '',
-        bucket: '',
-        accessKeyId: '',
-        secretAccessKey: '',
-        region: '',
-        publicUrlBase: '',
-        folderId: remote.folderId,
-        folderName: remote.folderPath,
-        accessToken: dropboxRemote.accessToken,
-        refreshToken: dropboxRemote.refreshToken,
-        tokenExpiry: dropboxRemote.tokenExpiry,
-        url: '',
-        username: '',
-        password: '',
-        catalogFilename: '',
-      };
-      dropboxAppKey = dropboxRemote.appKey;
-      dropboxRedirectUri = dropboxRemote.redirectUri || pluginPageUrl;
-      pickedFolderName = remote.folderPath;
-      if (form.accessToken && form.tokenExpiry > Date.now()) {
-        openDropboxBrowser(form.folderId);
-      }
     } else if (remote.type === 'webdav') {
       remoteType = 'webdav';
       form = {
@@ -296,11 +199,6 @@
         secretAccessKey: '',
         region: '',
         publicUrlBase: remote.publicUrlBase || '',
-        folderId: '',
-        folderName: '',
-        accessToken: '',
-        refreshToken: '',
-        tokenExpiry: 0,
         url: remote.url,
         username: remote.username,
         password: remote.password,
@@ -346,17 +244,11 @@
       secretAccessKey: '',
       region: '',
       publicUrlBase: '',
-      folderId: '',
-      folderName: '',
-      accessToken: '',
-      refreshToken: '',
-      tokenExpiry: 0,
       url: '',
       username: '',
       password: '',
       catalogFilename: '',
     };
-    pickedFolderName = null;
     readerLink = DEFAULT_READER_LINK;
     solidWebId = '';
     solidSignedInHere = false;
@@ -373,15 +265,6 @@
     deviceDetail = '';
     deviceTargetFolder = '';
     previousBucketForAutoName = '';
-    googleClientId = '';
-    googleApiKey = '';
-    dropboxAppKey = '';
-    dropboxRedirectUri = pluginPageUrl;
-    dbxBrowserPath = '';
-    dbxBrowserFolders = [];
-    dbxBrowserLoading = false;
-    dbxBrowserError = null;
-    dbxBrowserActive = false;
   }
 
   function autoUpdateName() {
@@ -395,125 +278,6 @@
     const p = S3_PRESETS[preset];
     form.endpoint = p.endpoint;
     form.region = p.region;
-  }
-
-  async function onConnectGoogleDrive() {
-    try {
-      if (!googleClientId || !googleApiKey) {
-        onStatus(translate('Google Drive credentials not configured'), 'error');
-        return;
-      }
-      await loadGoogleScripts();
-      const accessToken = await authorizeGoogleDrive(googleClientId);
-      const { folderId, folderName } = await pickGoogleDriveFolder(
-        accessToken,
-        googleApiKey,
-      );
-      form.folderId = folderId;
-      form.folderName = folderName;
-      form.accessToken = accessToken;
-      pickedFolderName = folderName;
-      onStatus(
-        translate('Selected folder: {name}', { name: folderName }),
-        'success',
-      );
-    } catch (error) {
-      onStatus(
-        translate('Google Drive setup failed: {error}', {
-          error: String(error),
-        }),
-        'error',
-      );
-    }
-  }
-
-  async function onConnectDropbox(): Promise<void> {
-    try {
-      if (!dropboxAppKey) {
-        onStatus(translate('Dropbox app key not configured'), 'error');
-        return;
-      }
-      const { accessToken, refreshToken, tokenExpiry } = await authorizeDropbox(
-        dropboxAppKey,
-        dropboxRedirectUri,
-      );
-      form.accessToken = accessToken;
-      form.refreshToken = refreshToken;
-      form.tokenExpiry = tokenExpiry;
-      await openDropboxBrowser('');
-    } catch (error) {
-      onStatus(
-        translate('Dropbox authorization failed: {error}', {
-          error: String(error),
-        }),
-        'error',
-      );
-    }
-  }
-
-  // A fresh consent screen for a destination that already has tokens: a
-  // refresh token keeps the permissions it was issued with, so a permission
-  // added since (files.content.read) needs authorising again. The folder
-  // is kept; Save & Connect persists the new tokens.
-  let reauthorising = $state(false);
-  async function onReauthorizeDropbox(): Promise<void> {
-    if (!dropboxAppKey) {
-      onStatus(translate('Dropbox app key not configured'), 'error');
-      return;
-    }
-    reauthorising = true;
-    try {
-      const { accessToken, refreshToken, tokenExpiry } = await authorizeDropbox(
-        dropboxAppKey,
-        dropboxRedirectUri,
-      );
-      form.accessToken = accessToken;
-      form.refreshToken = refreshToken;
-      form.tokenExpiry = tokenExpiry;
-      onStatus(translate('Connected to Dropbox again. Save to keep it.'), 'success');
-    } catch (error) {
-      onStatus(
-        translate('Dropbox authorization failed: {error}', {
-          error: String(error),
-        }),
-        'error',
-      );
-    } finally {
-      reauthorising = false;
-    }
-  }
-
-  async function openDropboxBrowser(path: string): Promise<void> {
-    if (dbxBrowserLoading) return;
-    dbxBrowserPath = path;
-    dbxBrowserLoading = true;
-    dbxBrowserError = null;
-    dbxBrowserActive = true;
-
-    try {
-      dbxBrowserFolders = await listDropboxFolders(form.accessToken, path);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'DROPBOX_AUTH_EXPIRED') {
-        form.accessToken = '';
-        form.refreshToken = '';
-        form.tokenExpiry = 0;
-        dbxBrowserActive = false;
-        onStatus(translate('Session expired — please reconnect'), 'error');
-      } else {
-        dbxBrowserError =
-          error instanceof Error ? error.message : String(error);
-      }
-    } finally {
-      dbxBrowserLoading = false;
-    }
-  }
-
-  function onSelectDropboxFolder(path: string, displayName: string): void {
-    form.folderId = path;
-    form.folderName = displayName;
-    pickedFolderName = displayName;
-    dbxBrowserActive = false;
-    if (!form.name) form.name = displayName;
   }
 
   async function loadSolidAccount(webId: string) {
@@ -623,11 +387,6 @@
     solidSharing = false;
   }
 
-  function parentOf(path: string): string {
-    const lastSlash = path.lastIndexOf('/');
-    return lastSlash <= 0 ? '' : path.slice(0, lastSlash);
-  }
-
   function buildRemote(): RemoteConfig | null {
     if (remoteType === 's3-compatible') {
       if (
@@ -650,43 +409,6 @@
         region: form.region.trim() || undefined,
         publicUrlBase: form.publicUrlBase.trim() || undefined,
         catalogFilename: form.catalogFilename.trim() || undefined,
-        readerLink: readerLink.trim() || undefined,
-      };
-    } else if (remoteType === 'google-drive') {
-      if (!form.folderId) {
-        onStatus(translate('Please select a folder'), 'error');
-        return null;
-      }
-      return {
-        id: editingRemote?.id || crypto.randomUUID(),
-        name: form.name.trim() || form.folderName.trim(),
-        type: 'google-drive',
-        clientId: googleClientId.trim(),
-        apiKey: googleApiKey.trim(),
-        folderId: form.folderId.trim(),
-        folderName: form.folderName.trim(),
-        accessToken: form.accessToken || undefined,
-        readerLink: readerLink.trim() || undefined,
-      };
-    } else if (remoteType === 'dropbox') {
-      if (!form.accessToken || pickedFolderName === null) {
-        onStatus(
-          translate('Please select a folder and authorize first'),
-          'error',
-        );
-        return null;
-      }
-      return {
-        id: editingRemote?.id || crypto.randomUUID(),
-        name: form.name.trim() || form.folderName.trim(),
-        type: 'dropbox',
-        appKey: dropboxAppKey.trim(),
-        redirectUri: dropboxRedirectUri.trim() || undefined,
-        folderId: form.folderId,
-        folderPath: form.folderName,
-        accessToken: form.accessToken,
-        refreshToken: form.refreshToken,
-        tokenExpiry: form.tokenExpiry,
         readerLink: readerLink.trim() || undefined,
       };
     } else if (remoteType === 'webdav') {
@@ -787,12 +509,6 @@
       <div class="type-buttons">
         <button class="btn-type" onclick={() => (remoteType = 's3-compatible')}>
           {$t('S3-Compatible')}
-        </button>
-        <button class="btn-type" onclick={() => (remoteType = 'google-drive')}>
-          {$t('Google Drive')}
-        </button>
-        <button class="btn-type" onclick={() => (remoteType = 'dropbox')}>
-          {$t('Dropbox')}
         </button>
         <button class="btn-type" onclick={() => (remoteType = 'webdav')}>
           {$t('WebDAV')}
@@ -947,221 +663,6 @@
         >{$t('Cancel')}</button
       >
     </div>
-  {:else if remoteType === 'google-drive'}
-    <div class="form-header">
-      <button class="btn btn-link" onclick={() => (remoteType = 'none')}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        {$t('Back')}
-      </button>
-      <h3>{$t('Google Drive')}</h3>
-    </div>
-
-    <div class="form-group">
-      <label for="gd-client-id">{$t('OAuth Client ID')}</label>
-      <!-- i18n-ignore -->
-      <input
-        id="gd-client-id"
-        type="text"
-        placeholder="xxxx.apps.googleusercontent.com"
-        bind:value={googleClientId}
-      />
-    </div>
-
-    <div class="form-group">
-      <label for="gd-api-key">{$t('API Key')}</label>
-      <input
-        id="gd-api-key"
-        type="text"
-        placeholder={$t('Google Cloud API key')}
-        bind:value={googleApiKey}
-      />
-      <small class="field-note">
-        {$t(
-          'Use your own Google app: create an OAuth client ID and an API key in the Google Cloud console, enable the Drive and Picker APIs, and add this app’s origin ({origin}) to the OAuth client’s Authorized JavaScript origins.',
-          { origin: appOrigin },
-        )}
-      </small>
-    </div>
-
-    {#if pickedFolderName}
-      <div class="form-group folder-selected">
-        <p><strong>{$t('Folder selected:')}</strong> {pickedFolderName}</p>
-        <button
-          class="btn btn-secondary btn-sm"
-          onclick={() => {
-            form.folderId = '';
-            form.folderName = '';
-            pickedFolderName = null;
-          }}
-        >
-          {$t('Change Folder')}
-        </button>
-      </div>
-    {:else}
-      <div class="form-actions">
-        <button onclick={onConnectGoogleDrive} class="btn btn-primary">
-          {$t('Connect & Pick Folder')}
-        </button>
-      </div>
-    {/if}
-
-    {#if form.folderId}
-      <div class="form-group">
-        <label for="gd-name">{$t('Remote Name (optional)')}</label>
-        <input
-          id="gd-name"
-          type="text"
-          placeholder={$t('Auto-filled from folder name')}
-          bind:value={form.name}
-        />
-      </div>
-
-      {@render readerLinkField('gd-reader-link')}
-
-      <div class="form-actions">
-        <button onclick={handleSave} class="btn btn-primary"
-          >{$t('Save & Connect')}</button
-        >
-        <button onclick={onCancel} class="btn btn-secondary"
-          >{$t('Cancel')}</button
-        >
-      </div>
-    {/if}
-  {:else if remoteType === 'dropbox'}
-    <div class="form-header">
-      <button class="btn btn-link" onclick={() => (remoteType = 'none')}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        {$t('Back')}
-      </button>
-      <h3>{$t('Dropbox')}</h3>
-    </div>
-
-    {#if !form.accessToken}
-      <div class="form-group">
-        <label for="db-app-key">{$t('App Key')}</label>
-        <!-- i18n-ignore -->
-        <input
-          id="db-app-key"
-          type="text"
-          placeholder="xxxxxxxxxxxxxxx"
-          bind:value={dropboxAppKey}
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="db-redirect-uri">{$t('Redirect URI')}</label>
-        <input
-          id="db-redirect-uri"
-          type="url"
-          bind:value={dropboxRedirectUri}
-        />
-        <small class="field-note">
-          {$t(
-            'Use your own Dropbox app: create one in the Dropbox App Console (scoped access), enable files.content.write and files.metadata.read, and register this exact redirect URI in the app’s settings.',
-          )}
-        </small>
-      </div>
-
-      <div class="form-actions">
-        <button onclick={() => onConnectDropbox()} class="btn btn-primary">
-          {$t('Connect to Dropbox')}
-        </button>
-      </div>
-    {:else if dbxBrowserActive}
-      <div class="folder-browser">
-        <div class="browser-path">
-          {$t('Location:')}
-          <strong>{dbxBrowserPath === '' ? '/' : dbxBrowserPath}</strong>
-        </div>
-
-        {#if dbxBrowserLoading}
-          <div class="browser-loading">{$t('Loading folders...')}</div>
-        {:else if dbxBrowserError}
-          <div class="browser-error">{dbxBrowserError}</div>
-          <button
-            class="btn btn-secondary"
-            onclick={() => openDropboxBrowser(dbxBrowserPath)}
-          >
-            {$t('Retry')}
-          </button>
-        {:else}
-          <div class="folder-list">
-            {#if dbxBrowserPath !== ''}
-              <button
-                class="folder-item folder-item--up"
-                onclick={() => openDropboxBrowser(parentOf(dbxBrowserPath))}
-              >
-                {$t('.. (up)')}
-              </button>
-            {/if}
-            {#each dbxBrowserFolders as folder (folder.path)}
-              <button
-                class="folder-item"
-                onclick={() => openDropboxBrowser(folder.path)}
-              >
-                {folder.name}
-              </button>
-            {/each}
-            {#if dbxBrowserFolders.length === 0}
-              <p class="empty-message">{$t('No subfolders here')}</p>
-            {/if}
-          </div>
-          <div class="browser-actions">
-            <button
-              class="btn btn-primary"
-              onclick={() =>
-                onSelectDropboxFolder(
-                  dbxBrowserPath,
-                  dbxBrowserPath === '' ? '/' : dbxBrowserPath,
-                )}
-            >
-              {$t('Select This Folder')}
-            </button>
-          </div>
-        {/if}
-      </div>
-    {:else}
-      <div class="form-group folder-selected">
-        <p><strong>{$t('Folder selected:')}</strong> {pickedFolderName}</p>
-        <button
-          class="btn btn-secondary btn-sm"
-          onclick={() => openDropboxBrowser(form.folderId)}
-        >
-          {$t('Change Folder')}
-        </button>
-        <button
-          class="btn btn-secondary btn-sm"
-          onclick={onReauthorizeDropbox}
-          disabled={reauthorising}
-        >
-          {reauthorising ? $t('Connecting…') : $t('Connect to Dropbox again')}
-        </button>
-        <small class="field-note">
-          {$t('Needed once after the app gains a permission.')}
-        </small>
-      </div>
-
-      <div class="form-group">
-        <label for="db-name">{$t('Remote Name (optional)')}</label>
-        <input
-          id="db-name"
-          type="text"
-          placeholder={$t('Auto-filled from folder name')}
-          bind:value={form.name}
-        />
-      </div>
-
-      {@render readerLinkField('db-reader-link')}
-
-      <div class="form-actions">
-        <button onclick={handleSave} class="btn btn-primary"
-          >{$t('Save & Connect')}</button
-        >
-        <button onclick={onCancel} class="btn btn-secondary"
-          >{$t('Cancel')}</button
-        >
-      </div>
-    {/if}
   {:else if remoteType === 'solid'}
     <div class="form-header">
       <button class="btn btn-link" onclick={() => (remoteType = 'none')}>
