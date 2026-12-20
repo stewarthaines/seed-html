@@ -110,7 +110,7 @@ A later step can do better with ETags, which the protocol does guarantee: record
 ## Steps
 
 1. **Ops module.** `remotestorage-upload.ts`: XHR upload with progress, list (the parser above), delete, public URL, text and blob; the auth sentinel; error messages for 507 and 413. The config interface is declared here but does not yet join the `RemoteConfig` union, because joining it breaks the exhaustive switches until step 3. Unit tests with a stubbed `fetch` and XHR, using the spike's real responses as fixtures.
-2. **Discovery and sign-in.** Start by checking, against 5apps, that a `redirect_uri` on the plugin page's path is accepted and how the consent screen reads, and leave a token overnight to see how long it lasts: both can change the design. Then `remotestorage-auth.ts`: WebFinger (relations and properties as above), the popup flow with `state` and its own token wait, token storage in IndexedDB keyed by address and category, forgetting the token. `App.svelte` reads a fragment callback and clears it. Tests for the WebFinger parser and the callback.
+2. **Discovery and sign-in.** Both pre-checks are done (see Open questions). `remotestorage-auth.ts`: WebFinger (relations and properties as above), the popup flow with `state` and its own token wait, token storage in IndexedDB keyed by address and category, forgetting the token. `App.svelte` reads a fragment callback and clears it. Tests for the WebFinger parser and the callback.
 3. **Wiring.** Join the union, then every per-type switch:
    - `remote-ops.ts`: upload, list, delete, public URL, text in and out, blob;
    - `opds.ts` `acquisitionUrl`, which otherwise writes feeds with empty hrefs and silently breaks matching catalog entries to books;
@@ -127,8 +127,8 @@ Each step merges when `npm run validate` and the plugin's tests pass.
 
 ## Open questions
 
-- Does 5apps accept the plugin page's path as `redirect_uri`? The reviewer's guess is yes: remotestorage.js sends the full page URL with `client_id` set to the origin, and most remoteStorage apps live on paths. Step 2 confirms it first.
-- Token lifetime on 5apps. The guess is until revoked in the account's connected-apps list; other providers let the user pick an expiry, so the code assumes nothing.
+- Does 5apps accept the plugin page's path as `redirect_uri`? Answered 2026-12-21: yes. A sign-in from `http://127.0.0.1:8791/plugins/publish-to-remote/index.html` returned to that page with a token.
+- Token lifetime on 5apps: answered 2026-12-21. The consent screen lets the author choose when access expires (never, the default; 1 month; 1 day), so the code assumes nothing and relies on Reconnect. The screen reads "The app 127.0.0.1:8791 is asking for access to these folders:" and lists the category, so the deployed app will show as its host name and the category name is what the author sees; `seedhtml` reads acceptably there.
 - If a provider's listings lack `Last-Modified`, should the newer-there check use ETags straight away for that destination, rather than waiting for the cross-type `If-Match` step?
 
 ## Not in scope
