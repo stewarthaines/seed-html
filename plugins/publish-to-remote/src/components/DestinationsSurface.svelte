@@ -17,7 +17,7 @@
   } from '../remotes.js';
   import { listRemote, type Reach } from '../remote-status.js';
   import { catalogFilenamesFor, formatForKey, formatLabel, hasCatalog } from '../catalog.js';
-  import { reconnectGoogle, reconnectDevice, reconnectSolid } from '../reconnect.js';
+  import { reconnectDevice, reconnectSolid } from '../reconnect.js';
   import { deleteDeviceHandle, isDeviceSupported } from '../device-upload.js';
   import { showStatus } from '../status.js';
   import type { RemoteConfig } from '../types.js';
@@ -28,8 +28,6 @@
 
   const KINDS: Array<{ type: Kind; label: () => string }> = [
     { type: 's3-compatible', label: () => translate('S3-Compatible') },
-    { type: 'google-drive', label: () => translate('Google Drive') },
-    { type: 'dropbox', label: () => translate('Dropbox') },
     { type: 'webdav', label: () => translate('WebDAV') },
     { type: 'solid', label: () => translate('Solid pod') },
     { type: 'device', label: () => translate('USB e-reader') },
@@ -72,10 +70,6 @@
     switch (remote.type) {
       case 's3-compatible':
         return remote.bucket;
-      case 'google-drive':
-        return remote.folderName;
-      case 'dropbox':
-        return remote.folderPath || '/';
       case 'webdav':
         return remote.url;
       case 'solid':
@@ -134,9 +128,8 @@
 
   async function reconnect(remote: RemoteConfig) {
     try {
-      if (remote.type === 'google-drive' || remote.type === 'solid') {
-        if (remote.type === 'solid') await reconnectSolid(remote);
-        else await reconnectGoogle(remote);
+      if (remote.type === 'solid') {
+        await reconnectSolid(remote);
         const current = $remotesStore.remotes.find((r) => r.id === remote.id) ?? remote;
         await check(current);
       } else if (remote.type === 'device') {

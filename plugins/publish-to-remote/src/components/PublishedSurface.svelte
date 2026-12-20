@@ -37,17 +37,12 @@
     type CatalogInfo,
   } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
-  import {
-    reconnectGoogle,
-    reconnectSolid,
-    reconnectDevice,
-  } from '../reconnect.js';
+  import { reconnectSolid, reconnectDevice } from '../reconnect.js';
   import { deleteFile, downloadFile } from '../remote-ops.js';
   import { showStatus } from '../status.js';
   import {
     canShareLinks,
     copyShareLink,
-    publicLinkFor,
     readerLinkTemplate,
     copyText,
   } from '../share-links.js';
@@ -159,15 +154,10 @@
     );
   }
 
-  // The feed's own address: for Dropbox a shared link set to download (the
-  // feed URL recorded in the catalog is a placeholder there), else the
-  // public address.
+  // The feed's own address.
   async function copyFeedLink() {
     if (!catalog || !selected) return;
-    const url =
-      selected.type === 'dropbox'
-        ? await publicLinkFor(selected, catalog.file, listing?.objects ?? [])
-        : catalog.feedUrl;
+    const url = catalog.feedUrl;
     if (!url) {
       showStatus(translate('This file has no public link'), 'error');
       return;
@@ -410,7 +400,7 @@
     const book = importing;
     downloading = true;
     try {
-      const result = await downloadFile(selected, book.key, book.fileId);
+      const result = await downloadFile(selected, book.key);
       if (result.error || !result.blob) {
         showStatus(
           result.error || translate('Could not read that file'),
@@ -433,9 +423,7 @@
 
   async function reconnect(remote: RemoteConfig) {
     try {
-      if (remote.type === 'google-drive') {
-        await reconnectGoogle(remote);
-      } else if (remote.type === 'solid') {
+      if (remote.type === 'solid') {
         await reconnectSolid(remote);
       } else if (remote.type === 'device') {
         const ok = await reconnectDevice(remote);
@@ -776,7 +764,6 @@
                         copyShareLink(
                           selected,
                           book.key,
-                          listing?.objects ?? [],
                           'file',
                         )}
                     >
@@ -790,7 +777,6 @@
                           copyShareLink(
                             selected,
                             book.key,
-                            listing?.objects ?? [],
                             'reader',
                           )}
                       >

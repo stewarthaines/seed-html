@@ -182,7 +182,7 @@ The core passes a `FileSystemDirectoryHandle` in the `init` message. This handle
 
 ### Plugin-private storage
 
-Anything private to a plugin — for example the publish plugin's remote credentials (R2 keys, Google Drive tokens) — is stored in the plugin's **own** OPFS area, which the plugin obtains itself via `navigator.storage.getDirectory()` (it is same-origin with the core). The core neither knows about nor brokers this storage. There is no `/plugins/{id}/` convention.
+Anything private to a plugin — for example the publish plugin's remote credentials (R2 keys, Solid sign-ins) — is stored in the plugin's **own** OPFS area, which the plugin obtains itself via `navigator.storage.getDirectory()` (it is same-origin with the core). The core neither knows about nor brokers this storage. There is no `/plugins/{id}/` convention.
 
 Credentials stored in OPFS are volatile: not backed up, not synced, and lost if the user clears OPFS storage. Plugins are responsible for communicating this to the user.
 
@@ -245,10 +245,10 @@ Enabled state is persisted via the settings service.
 | Plugin            | Presentation | Key Dependency              | Direction     |
 | ----------------- | ------------ | --------------------------- | ------------- |
 | Audio Clip Editor | panel        | wavesurfer.js, LAME (WASM)  | insert, add-media → main |
-| Publish           | view         | epubcheck-ts, R2/GDrive SDK | OPFS / handle, validate ← main, package → main |
+| Publish           | view         | epubcheck-ts, aws4fetch, N3 | OPFS / handle, validate ← main, package → main |
 | Accessible PDF    | view         | PDFKit, fontkit             | describe-book → main |
 
-The Publish plugin combines remote publishing (S3-compatible, Google Drive, Dropbox, WebDAV, USB e-readers), OPDS catalog generation and EPUB validation in one artifact, rendered as three surfaces.
+The Publish plugin combines remote publishing (S3-compatible, WebDAV, Solid pods, USB e-readers), OPDS catalog generation and EPUB validation in one artifact, rendered as three surfaces.
 
 ### Possible future plugins
 

@@ -21,7 +21,6 @@ import {
   uploadTextFile,
   getPublicUrl,
 } from './remote-ops.js';
-import { resolveDropboxLinks } from './dropbox-upload.js';
 import { feedCache } from './feed-cache.js';
 import type {
   CatalogEntry,
@@ -51,7 +50,6 @@ export function hasCatalog(
 ): remote is CatalogRemoteConfig {
   return (
     remote.type === 's3-compatible' ||
-    remote.type === 'dropbox' ||
     remote.type === 'webdav' ||
     remote.type === 'solid'
   );
@@ -138,7 +136,6 @@ export function unusedCatalogFile(
 }
 
 export function feedUrlFor(remote: CatalogRemoteConfig, file: string): string {
-  if (remote.type === 'dropbox') return `https://www.dropbox.com/${file}`;
   return getPublicUrl(remote, file);
 }
 
@@ -148,21 +145,9 @@ function parseCatalog(key: string, text: string): ParsedOpdsFeed {
     : parseOpdsFeed(text);
 }
 
-/** The last path segment of a URL, decoded: the filename a link points at. */
-export function hrefBasename(href: string): string {
-  try {
-    const path = new URL(href).pathname;
-    return decodeURIComponent(path.slice(path.lastIndexOf('/') + 1));
-  } catch {
-    return '';
-  }
-}
-
 /**
  * Match feed entries back to the objects on the destination: by acquisition
- * URL where the listing knows one, else by the filename the link ends in
- * (a Dropbox listing carries no links until a write resolves them, and a
- * Dropbox link ends in the file's name).
+ * URL.
  */
 export function keysForEntries(
   remote: RemoteConfig,
@@ -188,23 +173,16 @@ function matchEntries(
   entries: CatalogEntry[],
 ): { byKey: Map<string, CatalogEntry>; missingHrefs: string[] } {
   const byHref = new Map<string, string>();
-  const byName = new Set<string>();
   for (const o of objects) {
     if (!o.key.toLowerCase().endsWith('.epub')) continue;
     const url = acquisitionUrl(remote, o);
     if (url) byHref.set(url, o.key);
-    byName.add(o.key);
   }
   const byKey = new Map<string, CatalogEntry>();
   const missingHrefs: string[] = [];
   for (const entry of entries) {
     const key = byHref.get(entry.href);
-    if (key) {
-      byKey.set(key, entry);
-      continue;
-    }
-    const name = hrefBasename(entry.href);
-    if (name && byName.has(name)) byKey.set(name, entry);
+    if (key) byKey.set(key, entry);
     else missingHrefs.push(entry.href);
   }
   return { byKey, missingHrefs };
@@ -333,15 +311,6 @@ export async function writeCatalog(
   const feedUrl = feedUrlFor(remote, file);
   const present = new Set(objects.map((o) => o.key));
   const fromFeed = entriesByKey(remote, objects, feedEntries);
-  // A Dropbox feed links to shared URLs: look them up now, only for the
-  // books and thumbnails the feed will carry.
-  if (remote.type === 'dropbox') {
-    const linked = [...keys].flatMap((k) => [
-      k,
-      `${k.replace(/\.epub$/i, '')}.thumb.png`,
-    ]);
-    objects = await resolveDropboxLinks(remote, objects, linked);
-  }
   const metaByKey = new Map<string, CatalogEntryMeta>();
   for (const key of keys) {
     if (!present.has(key)) continue;
@@ -363,7 +332,7 @@ export async function writeCatalog(
     }
     if (!entry.thumbnailUrl) {
       const thumb = objects.find((o) => o.key === thumbKey);
-      const url = thumb ? getPublicUrl(remote, thumbKey, thumb.fileId) : '';
+      const url = thumb ? getPublicUrl(remote, thumbKey) : '';
       if (url) entry.thumbnailUrl = url;
     }
     if (Object.keys(entry).length) metaByKey.set(key, entry);

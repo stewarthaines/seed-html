@@ -5,10 +5,9 @@
  * with a `{url}` placeholder for the EPUB's link.
  */
 import { getPublicUrl } from './remote-ops.js';
-import { getDropboxPublicUrl, resolveDropboxLinks } from './dropbox-upload.js';
 import { showStatus } from './status.js';
 import { translate } from './i18n.js';
-import type { RemoteConfig, S3Object } from './types.js';
+import type { RemoteConfig } from './types.js';
 
 /** The reader link a new destination starts with: READ.html on readitinabook.com. */
 export const DEFAULT_READER_LINK = 'https://readitinabook.com/READ.html?book={url}';
@@ -47,27 +46,12 @@ export function readerLinkFor(template: string, url: string): string {
 }
 
 /**
- * The public address of a file on a destination: the download address for
- * S3, WebDAV and Google Drive (shared with anyone who has the link when
- * sent), and for Dropbox the file's shared link, made on demand, set to
- * download. Empty when the destination has none.
+ * The public address of a file on a destination, its download address.
+ * Empty when the destination has none.
  */
-export async function publicLinkFor(
-  remote: RemoteConfig,
-  key: string,
-  objects: S3Object[],
-): Promise<string> {
+export function publicLinkFor(remote: RemoteConfig, key: string): string {
   if (!canShareLinks(remote)) return '';
-  const object = objects.find((o) => o.key === key) ?? {
-    key,
-    size: 0,
-    lastModified: '',
-  };
-  if (remote.type === 'dropbox') {
-    const [resolved] = await resolveDropboxLinks(remote, [object], [key]);
-    return resolved?.fileId ? getDropboxPublicUrl(remote, resolved.fileId) : '';
-  }
-  return getPublicUrl(remote, key, object.fileId);
+  return getPublicUrl(remote, key);
 }
 
 /** Put text on the clipboard; false when the browser refuses. */
@@ -87,10 +71,9 @@ export async function copyText(text: string): Promise<boolean> {
 export async function copyShareLink(
   remote: RemoteConfig,
   key: string,
-  objects: S3Object[],
   kind: 'file' | 'reader',
 ): Promise<void> {
-  const url = await publicLinkFor(remote, key, objects);
+  const url = publicLinkFor(remote, key);
   const text = kind === 'reader' ? readerLinkFor(readerLinkTemplate(remote), url) : url;
   if (!text) {
     showStatus(translate('This file has no public link'), 'error');

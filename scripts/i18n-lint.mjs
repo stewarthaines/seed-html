@@ -63,8 +63,6 @@ const ALLOW_EXACT = new Set([
   'WebDAV',
   'S3',
   'R2',
-  'Dropbox',
-  'Google Drive',
   'Apple Books',
   'Pocket',
   'Kobo',

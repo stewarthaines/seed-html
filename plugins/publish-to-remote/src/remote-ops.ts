@@ -9,23 +9,6 @@ import {
   getObjectBlob as getS3ObjectBlob,
 } from './s3-upload.js';
 import {
-  uploadToGoogleDrive,
-  listGoogleDriveFiles,
-  deleteGoogleDriveFile,
-  getGoogleDrivePublicUrl,
-  getGoogleDriveThumbnailUrl,
-  uploadTextToGoogleDrive,
-  downloadGoogleDriveFile,
-} from './google-drive-upload.js';
-import {
-  uploadToDropbox,
-  listDropboxFiles,
-  deleteDropboxFile,
-  getDropboxPublicUrl,
-  uploadTextToDropbox,
-  downloadDropboxFile,
-} from './dropbox-upload.js';
-import {
   uploadToDevice,
   listDeviceFiles,
   deleteDeviceFile,
@@ -59,16 +42,6 @@ export async function uploadFile(
 ): Promise<{ success: boolean; url?: string; error?: string }> {
   if (remote.type === 's3-compatible') {
     return uploadToS3(remote, objectKey, blob, contentType, onProgress);
-  } else if (remote.type === 'google-drive') {
-    return uploadToGoogleDrive(
-      remote,
-      objectKey,
-      blob,
-      contentType,
-      onProgress,
-    );
-  } else if (remote.type === 'dropbox') {
-    return uploadToDropbox(remote, objectKey, blob, contentType, onProgress);
   } else if (remote.type === 'webdav') {
     return uploadToWebDAV(remote, objectKey, blob, contentType, onProgress);
   } else if (remote.type === 'solid') {
@@ -84,10 +57,6 @@ export async function listFiles(
 ): Promise<{ objects: S3Object[]; error?: string }> {
   if (remote.type === 's3-compatible') {
     return listS3Objects(remote);
-  } else if (remote.type === 'google-drive') {
-    return listGoogleDriveFiles(remote);
-  } else if (remote.type === 'dropbox') {
-    return listDropboxFiles(remote);
   } else if (remote.type === 'webdav') {
     return listWebDAVFiles(remote);
   } else if (remote.type === 'solid') {
@@ -104,10 +73,6 @@ export async function deleteFile(
 ): Promise<{ success: boolean; error?: string }> {
   if (remote.type === 's3-compatible') {
     return deleteS3Object(remote, objectKey);
-  } else if (remote.type === 'google-drive') {
-    return deleteGoogleDriveFile(remote, objectKey);
-  } else if (remote.type === 'dropbox') {
-    return deleteDropboxFile(remote, objectKey);
   } else if (remote.type === 'webdav') {
     return deleteWebDAVFile(remote, objectKey);
   } else if (remote.type === 'solid') {
@@ -121,14 +86,9 @@ export async function deleteFile(
 export function getPublicUrl(
   remote: RemoteConfig,
   objectKey: string,
-  fileId?: string,
 ): string {
   if (remote.type === 's3-compatible') {
     return getS3PublicUrl(remote, objectKey);
-  } else if (remote.type === 'google-drive' && fileId) {
-    return getGoogleDrivePublicUrl(remote, fileId);
-  } else if (remote.type === 'dropbox' && fileId) {
-    return getDropboxPublicUrl(remote, fileId);
   } else if (remote.type === 'webdav') {
     return getWebDAVPublicUrl(remote, objectKey);
   } else if (remote.type === 'solid') {
@@ -139,25 +99,8 @@ export function getPublicUrl(
 }
 
 /**
- * A viewable image URL for a cover thumbnail, for `<img>` display in the file list.
- * Same as getPublicUrl for S3/WebDAV (direct image URLs), but Google Drive needs its
- * dedicated thumbnail endpoint — the plain download URL serves an attachment that
- * won't render in an image tag.
- */
-export function getThumbnailUrl(
-  remote: RemoteConfig,
-  objectKey: string,
-  fileId?: string,
-): string {
-  if (remote.type === 'google-drive' && fileId) {
-    return getGoogleDriveThumbnailUrl(fileId);
-  }
-  return getPublicUrl(remote, objectKey, fileId);
-}
-
-/**
  * Fetch a remote text file's contents (the existing catalog). Returns null if
- * the file is missing or the remote type cannot host a catalog (Google Drive,
+ * the file is missing or the remote type cannot host a catalog (a
  * device). Throws on transport errors so callers can fall back.
  */
 export async function downloadTextFile(
@@ -170,9 +113,6 @@ export async function downloadTextFile(
     return getWebDAVText(remote, objectKey);
   } else if (remote.type === 'solid') {
     return getSolidText(remote, objectKey);
-  } else if (remote.type === 'dropbox') {
-    const blob = await downloadDropboxFile(remote, objectKey);
-    return blob ? blob.text() : null;
   }
   return null;
 }
@@ -180,12 +120,11 @@ export async function downloadTextFile(
 /**
  * Fetch a remote file's bytes (an EPUB to import onto this device). `blob` is
  * null when the file is not there; `error` names a failure, including the
- * device and Google sentinels the callers already know.
+ * device sentinels the callers already know.
  */
 export async function downloadFile(
   remote: RemoteConfig,
   objectKey: string,
-  fileId?: string,
 ): Promise<{ blob?: Blob | null; error?: string }> {
   try {
     if (remote.type === 's3-compatible') {
@@ -194,11 +133,6 @@ export async function downloadFile(
       return { blob: await getWebDAVBlob(remote, objectKey) };
     } else if (remote.type === 'solid') {
       return { blob: await getSolidBlob(remote, objectKey) };
-    } else if (remote.type === 'dropbox') {
-      return { blob: await downloadDropboxFile(remote, objectKey) };
-    } else if (remote.type === 'google-drive') {
-      if (!fileId) return { error: 'File not found' };
-      return { blob: await downloadGoogleDriveFile(remote, fileId) };
     } else if (remote.type === 'device') {
       return readDeviceFile(remote, objectKey);
     }
@@ -218,10 +152,6 @@ export async function uploadTextFile(
 ): Promise<{ success: boolean; url?: string; error?: string }> {
   if (remote.type === 's3-compatible') {
     return uploadS3Text(remote, objectKey, text, contentType);
-  } else if (remote.type === 'google-drive') {
-    return uploadTextToGoogleDrive(remote, objectKey, text, contentType);
-  } else if (remote.type === 'dropbox') {
-    return uploadTextToDropbox(remote, objectKey, text, contentType);
   } else if (remote.type === 'webdav') {
     return uploadTextToWebDAV(remote, objectKey, text, contentType);
   } else if (remote.type === 'solid') {

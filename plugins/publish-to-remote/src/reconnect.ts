@@ -1,20 +1,11 @@
 /**
- * Getting a destination reachable again: a fresh Google token, a new Solid
- * sign-in, or the device folder's permission re-granted. All need a user
- * gesture, so the surfaces call these from a button.
+ * Getting a destination reachable again: a new Solid sign-in, or the device
+ * folder's permission re-granted. Both need a user gesture, so the surfaces call these from a button.
  */
-import { loadGoogleScripts, authorizeGoogleDrive } from './google-drive.js';
 import { connectDevice } from './device-upload.js';
 import { signInWithSolid } from './solid-auth.js';
 import { updateRemote } from './remotes.js';
 import type { RemoteConfig } from './types.js';
-
-export async function reconnectGoogle(remote: RemoteConfig): Promise<void> {
-  if (remote.type !== 'google-drive') return;
-  await loadGoogleScripts();
-  const accessToken = await authorizeGoogleDrive(remote.clientId);
-  await updateRemote({ ...remote, accessToken });
-}
 
 /**
  * Sign the destination's account in again. Call it straight from the click:

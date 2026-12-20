@@ -26,11 +26,7 @@
   import { hasCatalog, loadCatalogs, type CatalogInfo } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
   import { requestPackage } from '../host-package.js';
-  import {
-    reconnectGoogle,
-    reconnectSolid,
-    reconnectDevice,
-  } from '../reconnect.js';
+  import { reconnectSolid, reconnectDevice } from '../reconnect.js';
   import { showStatus } from '../status.js';
   import {
     canShareLinks,
@@ -439,9 +435,7 @@
 
   async function reconnect(remote: RemoteConfig) {
     try {
-      if (remote.type === 'google-drive') {
-        await reconnectGoogle(remote);
-      } else if (remote.type === 'solid') {
+      if (remote.type === 'solid') {
         await reconnectSolid(remote);
       } else if (remote.type === 'device') {
         const ok = await reconnectDevice(remote);
@@ -547,7 +541,6 @@
                     copyShareLink(
                       remote,
                       linkKey,
-                      row.listing?.objects ?? [],
                       'file',
                     )}
                 >
@@ -562,7 +555,6 @@
                       copyShareLink(
                         remote,
                         linkKey,
-                        row.listing?.objects ?? [],
                         'reader',
                       )}
                   >
