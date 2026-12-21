@@ -112,7 +112,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[MIDI Note Entry](plugins/midi-note-entry/)**: Writes the notes played on a MIDI keyboard into an ABC score at the cursor, spelled for the key.
 - **[Photo Regions](plugins/photo-regions/)**: Draws regions on a photograph and names who is pictured, for the Photo Regions extension.
 - **[Place Maps](plugins/place-maps/)**: Finds the places a chapter names and adds a small locator map for each to the book.
-- **[Publish to Remote](plugins/publish-to-remote/)**: Sends the book to S3-compatible storage, WebDAV, a Solid pod or a USB e-reader, with an OPDS catalog for each destination.
+- **[Publish to Remote](plugins/publish-to-remote/)**: Sends the book to S3-compatible storage, WebDAV, a Solid pod, a remoteStorage account or a USB e-reader, with an OPDS catalog for each destination.
 
 <!-- extensions:end -->
 

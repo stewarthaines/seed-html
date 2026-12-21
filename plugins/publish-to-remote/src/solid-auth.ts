@@ -17,7 +17,7 @@ import {
   createDpopHeader,
   generateDpopKeyPair,
 } from '@inrupt/solid-client-authn-core';
-import { OAUTH_CHANNEL } from './oauth-channel.js';
+import { awaitCallback, redirectUri } from './oauth-channel.js';
 
 /** Error message for "this account must sign in again" (maps to reach 'sign-in'). */
 export const SOLID_AUTH_REQUIRED = 'SOLID_AUTH_REQUIRED';
@@ -138,11 +138,6 @@ function issuerConfig(issuer: string): Promise<IssuerConfig> {
 
 const withSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
-/** The plugin page: where the popup returns (App.svelte posts the code on). */
-export function redirectUri(): string {
-  return `${window.location.origin}${window.location.pathname}`;
-}
-
 async function clientIdFor(issuer: string, config: IssuerConfig): Promise<string> {
   const key = clientKey(issuer, redirectUri());
   const known = await getStore().get<string>(key);
@@ -260,7 +255,8 @@ async function completeSignIn(
   }).toString();
   popup.location.href = auth.href;
 
-  const code = await waitForCode(state, popup);
+  const { code } = await awaitCallback(state, popup);
+  if (!code) throw new Error('The provider did not return a code.');
   const dpopKey = await generateDpopKeyPair(false);
   const tokens = await tokenRequest(
     config,
@@ -290,58 +286,6 @@ async function completeSignIn(
 
 const expiresAt = (tokens: TokenResponse) =>
   Date.now() + (tokens.expires_in ?? 300) * 1000;
-
-/**
- * How long to keep listening once the popup reads as closed. The popup posts
- * its answer and then closes, and in a multi-process browser the close can be
- * seen before the message arrives.
- */
-const CLOSED_GRACE_MS = 3000;
-
-/**
- * Resolves with the code App.svelte relays from the popup, by postMessage or
- * the broadcast channel; rejects when the popup has closed with no answer.
- */
-function waitForCode(state: string, popup: Window): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let channel: BroadcastChannel | undefined;
-    let giveUp: ReturnType<typeof setTimeout> | undefined;
-    const done = () => {
-      window.removeEventListener('message', onMessage);
-      channel?.close();
-      clearInterval(watch);
-      clearTimeout(giveUp);
-    };
-    const answer = (data: Record<string, unknown> | undefined) => {
-      if (data?.type !== 'oauth-callback' || data.state !== state) return;
-      done();
-      if (data.error) {
-        reject(new Error(String(data.errorDescription || data.error)));
-      } else {
-        resolve(data.code as string);
-      }
-    };
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin === window.location.origin) answer(event.data);
-    };
-    // A closed popup with no answer, after a grace period: the person gave up.
-    const watch = setInterval(() => {
-      if (popup.closed && !giveUp) {
-        giveUp = setTimeout(() => {
-          done();
-          reject(new Error('The sign-in window was closed.'));
-        }, CLOSED_GRACE_MS);
-      }
-    }, 500);
-    window.addEventListener('message', onMessage);
-    try {
-      channel = new BroadcastChannel(OAUTH_CHANNEL);
-      channel.onmessage = (event) => answer(event.data);
-    } catch {
-      // no BroadcastChannel: postMessage alone
-    }
-  });
-}
 
 /** Forget an account's sign-in on this device. */
 export async function signOutOfSolid(account: SolidAccount): Promise<void> {

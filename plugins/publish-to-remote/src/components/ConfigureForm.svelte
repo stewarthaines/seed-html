@@ -16,6 +16,12 @@
     makeFolderPublic,
     readProfile,
   } from '../solid-upload.js';
+  import {
+    SEEDHTML_CATEGORY,
+    signInWithRemoteStorage,
+    type RemoteStorageAccountInfo,
+  } from '../remotestorage-auth.js';
+  import { getToken } from '../remotestorage-token.js';
   import { ArrowLeft } from 'phosphor-svelte';
   import type { RemoteConfig } from '../types.js';
 
@@ -43,6 +49,7 @@
     | 's3-compatible'
     | 'webdav'
     | 'solid'
+    | 'remotestorage'
     | 'device';
 
   let {
@@ -134,6 +141,40 @@
   let solidListed = $state(false);
   let solidSharing = $state(false);
 
+  // remoteStorage: the address, then a sign-in that finds the account's
+  // server and grants the one category (remotestorage-auth.ts).
+  let rsAddress = $state('');
+  let rsAccount: RemoteStorageAccountInfo | null = $state(null);
+  let rsSignedInHere = $state(false);
+  let rsSigningIn = $state(false);
+
+  // Straight from the click: the sign-in window opens before any await.
+  async function onRemoteStorageSignIn() {
+    const address = rsAccount?.address ?? rsAddress.trim();
+    if (!address) {
+      onStatus(translate('Please fill all required fields'), 'error');
+      return;
+    }
+    rsSigningIn = true;
+    try {
+      rsAccount = await signInWithRemoteStorage(
+        address,
+        SEEDHTML_CATEGORY,
+        rsAccount ?? undefined,
+      );
+      rsSignedInHere = true;
+    } catch (error) {
+      onStatus(
+        translate('Authorization failed: {error}', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        'error',
+      );
+    } finally {
+      rsSigningIn = false;
+    }
+  }
+
   // Device destinations (Chromium-only; see ../device-upload.ts). The picked
   // handle is held here until Save persists it to IndexedDB under the remote id.
   const deviceSupported = isDeviceSupported();
@@ -219,6 +260,18 @@
         (yes) => (solidSignedInHere = yes),
       );
       void checkSolidPublic();
+    } else if (remote.type === 'remotestorage') {
+      remoteType = 'remotestorage';
+      form.name = remote.name;
+      form.catalogFilename = remote.catalogFilename || '';
+      rsAddress = remote.address;
+      rsAccount = {
+        address: remote.address,
+        storageRoot: remote.storageRoot,
+        authUrl: remote.authUrl,
+      };
+      rsSignedInHere = false;
+      void getToken(remote).then((token) => (rsSignedInHere = !!token));
     }
   }
 
@@ -259,6 +312,9 @@
     solidBrowsing = false;
     solidPublic = undefined;
     solidListed = false;
+    rsAddress = '';
+    rsAccount = null;
+    rsSignedInHere = false;
     pickedDeviceHandle = null;
     deviceKind = 'generic';
     deviceVolumeLabel = '';
@@ -443,6 +499,22 @@
         catalogFilename: form.catalogFilename.trim() || undefined,
         readerLink: readerLink.trim() || undefined,
       };
+    } else if (remoteType === 'remotestorage') {
+      if (!rsAccount) {
+        onStatus(translate('Please sign in first'), 'error');
+        return null;
+      }
+      return {
+        id: editingRemote?.id || crypto.randomUUID(),
+        name: form.name.trim() || rsAccount.address,
+        type: 'remotestorage',
+        address: rsAccount.address,
+        storageRoot: rsAccount.storageRoot,
+        authUrl: rsAccount.authUrl,
+        category: SEEDHTML_CATEGORY,
+        catalogFilename: form.catalogFilename.trim() || undefined,
+        readerLink: readerLink.trim() || undefined,
+      };
     } else if (remoteType === 'device') {
       if (!pickedDeviceHandle && !editingRemote) {
         onStatus(translate('Choose a device first'), 'error');
@@ -515,6 +587,10 @@
         </button>
         <button class="btn-type" onclick={() => (remoteType = 'solid')}>
           {$t('Solid pod')}
+        </button>
+        <button class="btn-type" onclick={() => (remoteType = 'remotestorage')}>
+          <!-- i18n-ignore -->
+          remoteStorage
         </button>
       </div>
       <p class="type-cluster-label">{$t('Device')}</p>
@@ -847,6 +923,73 @@
       </div>
 
       {@render readerLinkField('solid-reader-link')}
+
+      <div class="form-actions">
+        <button onclick={handleSave} class="btn btn-primary"
+          >{$t('Save & Connect')}</button
+        >
+        <button onclick={onCancel} class="btn btn-secondary"
+          >{$t('Cancel')}</button
+        >
+      </div>
+    {/if}
+  {:else if remoteType === 'remotestorage'}
+    <div class="form-header">
+      <button class="btn btn-link" onclick={() => (remoteType = 'none')}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        {$t('Back')}
+      </button>
+      <!-- i18n-ignore -->
+      <h3>remoteStorage</h3>
+    </div>
+
+    {#if !rsAccount}
+      <div class="form-group">
+        <label for="rs-address">{$t('Address')}</label>
+        <!-- i18n-ignore -->
+        <input
+          id="rs-address"
+          type="email"
+          autocomplete="email"
+          placeholder="name@5apps.com"
+          bind:value={rsAddress}
+        />
+      </div>
+      <div class="form-actions">
+        <button
+          class="btn btn-primary"
+          onclick={onRemoteStorageSignIn}
+          disabled={rsSigningIn || !rsAddress.trim()}
+        >
+          {rsSigningIn ? $t('Signing in…') : $t('Sign in')}
+        </button>
+        <button onclick={onCancel} class="btn btn-secondary"
+          >{$t('Cancel')}</button
+        >
+      </div>
+    {:else}
+      <div class="form-group folder-selected">
+        <p>{$t('Signed in as {name}', { name: rsAccount.address })}</p>
+        {#if !rsSignedInHere}
+          <button
+            class="btn btn-secondary btn-sm"
+            onclick={onRemoteStorageSignIn}
+            disabled={rsSigningIn}
+          >
+            {rsSigningIn ? $t('Signing in…') : $t('Sign in')}
+          </button>
+        {/if}
+        <small class="field-note">
+          {$t('Anyone with the link can read the books here.')}
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label for="rs-name">{$t('Remote Name (optional)')}</label>
+        <input id="rs-name" type="text" bind:value={form.name} />
+      </div>
+
+      {@render readerLinkField('rs-reader-link')}
 
       <div class="form-actions">
         <button onclick={handleSave} class="btn btn-primary"

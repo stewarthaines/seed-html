@@ -177,7 +177,7 @@ The core passes a `FileSystemDirectoryHandle` in the `init` message. This handle
 
 ### Plugin-private storage
 
-Anything private to a plugin — for example the publish plugin's remote credentials (R2 keys, Solid sign-ins) — is stored in the plugin's **own** OPFS area, which the plugin obtains itself via `navigator.storage.getDirectory()` (it is same-origin with the core). The core neither knows about nor brokers this storage. There is no `/plugins/{id}/` convention.
+Anything private to a plugin — for example the publish plugin's remote credentials (R2 keys, Solid sign-ins, remoteStorage tokens) — is stored in the plugin's **own** OPFS area, which the plugin obtains itself via `navigator.storage.getDirectory()` (it is same-origin with the core). The core neither knows about nor brokers this storage. There is no `/plugins/{id}/` convention.
 
 Credentials stored in OPFS are volatile: not backed up, not synced, and lost if the user clears OPFS storage. Plugins are responsible for communicating this to the user.
 
@@ -247,7 +247,7 @@ A `panel` plugin that takes the place of a built-in panel offers a **Basic** swi
 | Publish           | view         | epubcheck-ts, aws4fetch, N3 | OPFS / handle, validate ← main, package → main |
 | Accessible PDF    | view         | PDFKit, fontkit             | describe-book → main |
 
-The Publish plugin combines remote publishing (S3-compatible, WebDAV, Solid pods, USB e-readers), OPDS catalog generation and EPUB validation in one artifact, rendered as three surfaces.
+The Publish plugin combines remote publishing (S3-compatible, WebDAV, Solid pods, remoteStorage, USB e-readers), OPDS catalog generation and EPUB validation in one artifact, rendered as three surfaces.
 
 ### Possible future plugins
 

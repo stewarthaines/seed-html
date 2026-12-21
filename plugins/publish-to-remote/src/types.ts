@@ -240,6 +240,33 @@ export interface SolidRemoteConfig {
   readerLink?: string;
 }
 
+/**
+ * A remoteStorage account (draft-dejong-remotestorage) as a destination:
+ * everything goes under `/public/<category>/`, written with a bearer token
+ * granted for that category. The token lives in the plugin's IndexedDB
+ * (remotestorage-token.ts), keyed by address and category, not here.
+ */
+export interface RemoteStorageRemoteConfig {
+  id: string;
+  name: string;
+  type: 'remotestorage';
+  /** The user address signed in with, e.g. name@5apps.com. */
+  address: string;
+  /** The storage root WebFinger gave, without a trailing slash. */
+  storageRoot: string;
+  /** The OAuth authorization URL WebFinger gave. */
+  authUrl: string;
+  /** The category the grant covers; files go under /public/<category>/. */
+  category: string;
+  /** OPDS catalog filename. Unset → catalog.json (OPDS 2.0), falling back to
+   * an existing catalog.xml (OPDS 1.2). */
+  catalogFilename?: string;
+  /** Web reader address with a `{url}` placeholder for an EPUB's public
+   * link, e.g. https://readitinabook.com/READ.html?book={url}. Unset → no
+   * reader link is offered. */
+  readerLink?: string;
+}
+
 export interface DeviceRemoteConfig {
   id: string;
   name: string;
@@ -258,6 +285,7 @@ export type RemoteConfig =
   | S3RemoteConfig
   | WebDAVRemoteConfig
   | SolidRemoteConfig
+  | RemoteStorageRemoteConfig
   | DeviceRemoteConfig;
 
 export interface RemotesStore {
@@ -270,7 +298,8 @@ export interface RemotesStore {
 export type CatalogRemoteConfig =
   | S3RemoteConfig
   | WebDAVRemoteConfig
-  | SolidRemoteConfig;
+  | SolidRemoteConfig
+  | RemoteStorageRemoteConfig;
 
 /** A catalog entry as read back from a destination's feed. */
 export interface CatalogEntry {
@@ -295,6 +324,9 @@ export interface S3Object {
   key: string;
   size: number;
   lastModified: string;
+  /** The destination's version tag for the file, where its listing gives one
+   *  (remoteStorage). Not yet used: kept for conditional writes. */
+  etag?: string;
 }
 
 // Rich metadata for an OPDS entry, read from the per-EPUB `<base>.json` sidecar

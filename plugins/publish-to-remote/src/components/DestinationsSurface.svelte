@@ -17,7 +17,12 @@
   } from '../remotes.js';
   import { listRemote, type Reach } from '../remote-status.js';
   import { catalogFilenamesFor, formatForKey, formatLabel, hasCatalog } from '../catalog.js';
-  import { reconnectDevice, reconnectSolid } from '../reconnect.js';
+  import {
+    forgetSignIn,
+    reconnectDevice,
+    reconnectRemoteStorage,
+    reconnectSolid,
+  } from '../reconnect.js';
   import { deleteDeviceHandle, isDeviceSupported } from '../device-upload.js';
   import { showStatus } from '../status.js';
   import type { RemoteConfig } from '../types.js';
@@ -30,6 +35,7 @@
     { type: 's3-compatible', label: () => translate('S3-Compatible') },
     { type: 'webdav', label: () => translate('WebDAV') },
     { type: 'solid', label: () => translate('Solid pod') },
+    { type: 'remotestorage', label: () => 'remoteStorage' },
     { type: 'device', label: () => translate('USB e-reader') },
   ];
   const deviceSupported = isDeviceSupported();
@@ -74,6 +80,8 @@
         return remote.url;
       case 'solid':
         return remote.containerUrl;
+      case 'remotestorage':
+        return remote.address;
       case 'device':
         return [remote.volumeLabel, remote.detail].filter(Boolean).join(' · ');
     }
@@ -119,6 +127,10 @@
     confirmRemove = null;
     try {
       if (remote.type === 'device') await deleteDeviceHandle(remote.id);
+      await forgetSignIn(
+        remote,
+        $remotesStore.remotes.filter((r) => r.id !== remote.id),
+      );
       await removeRemote(remote.id);
       showStatus(translate('Removed {name}', { name: remote.name }), 'info');
     } catch (error) {
@@ -132,6 +144,9 @@
         await reconnectSolid(remote);
         const current = $remotesStore.remotes.find((r) => r.id === remote.id) ?? remote;
         await check(current);
+      } else if (remote.type === 'remotestorage') {
+        await reconnectRemoteStorage(remote);
+        await check(remote);
       } else if (remote.type === 'device') {
         const ok = await reconnectDevice(remote);
         if (ok) await check(remote);

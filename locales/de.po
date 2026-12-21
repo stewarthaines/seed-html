@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20\n"
-"PO-Revision-Date: 2026-12-20\n"
+"POT-Creation-Date: 2026-12-21\n"
+"PO-Revision-Date: 2026-12-21\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -516,6 +516,10 @@ msgstr "Zusätzliche Informationen"
 #: src/lib/components/metadata/TitleEditor.svelte
 msgid "Additional title"
 msgstr "Zusätzlicher Titel"
+
+#: plugins/publish-to-remote/src/components/ConfigureForm.svelte
+msgid "Address"
+msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Advanced"
@@ -4189,6 +4193,10 @@ msgid "Please select a remote type"
 msgstr "Bitte wählen Sie einen Remote-Typ aus"
 
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
+msgid "Please sign in first"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 msgid "Plug the reader in, then choose its volume."
 msgstr "Schließe den Reader an und wähle dann sein Laufwerk."
 
@@ -4982,6 +4990,10 @@ msgstr ""
 
 #: plugins/photo-regions/src/App.svelte
 msgid "shown as"
+msgstr ""
+
+#: plugins/publish-to-remote/src/components/ConfigureForm.svelte
+msgid "Sign in"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/DestinationsSurface.svelte

@@ -32,6 +32,15 @@ import {
   getSolidText,
   getSolidBlob,
 } from './solid-upload.js';
+import {
+  uploadToRemoteStorage,
+  listRemoteStorageFiles,
+  deleteRemoteStorageFile,
+  getRemoteStoragePublicUrl,
+  uploadTextToRemoteStorage,
+  getRemoteStorageText,
+  getRemoteStorageBlob,
+} from './remotestorage-upload.js';
 
 export async function uploadFile(
   remote: RemoteConfig,
@@ -46,6 +55,14 @@ export async function uploadFile(
     return uploadToWebDAV(remote, objectKey, blob, contentType, onProgress);
   } else if (remote.type === 'solid') {
     return uploadToSolid(remote, objectKey, blob, contentType, onProgress);
+  } else if (remote.type === 'remotestorage') {
+    return uploadToRemoteStorage(
+      remote,
+      objectKey,
+      blob,
+      contentType,
+      onProgress,
+    );
   } else if (remote.type === 'device') {
     return uploadToDevice(remote, objectKey, blob, onProgress);
   }
@@ -61,6 +78,8 @@ export async function listFiles(
     return listWebDAVFiles(remote);
   } else if (remote.type === 'solid') {
     return listSolidFiles(remote);
+  } else if (remote.type === 'remotestorage') {
+    return listRemoteStorageFiles(remote);
   } else if (remote.type === 'device') {
     return listDeviceFiles(remote);
   }
@@ -77,6 +96,8 @@ export async function deleteFile(
     return deleteWebDAVFile(remote, objectKey);
   } else if (remote.type === 'solid') {
     return deleteSolidFile(remote, objectKey);
+  } else if (remote.type === 'remotestorage') {
+    return deleteRemoteStorageFile(remote, objectKey);
   } else if (remote.type === 'device') {
     return deleteDeviceFile(remote, objectKey);
   }
@@ -93,6 +114,8 @@ export function getPublicUrl(
     return getWebDAVPublicUrl(remote, objectKey);
   } else if (remote.type === 'solid') {
     return getSolidPublicUrl(remote, objectKey);
+  } else if (remote.type === 'remotestorage') {
+    return getRemoteStoragePublicUrl(remote, objectKey);
   }
   // 'device': files on a reader's filesystem have no URL.
   return '';
@@ -113,6 +136,8 @@ export async function downloadTextFile(
     return getWebDAVText(remote, objectKey);
   } else if (remote.type === 'solid') {
     return getSolidText(remote, objectKey);
+  } else if (remote.type === 'remotestorage') {
+    return getRemoteStorageText(remote, objectKey);
   }
   return null;
 }
@@ -133,6 +158,8 @@ export async function downloadFile(
       return { blob: await getWebDAVBlob(remote, objectKey) };
     } else if (remote.type === 'solid') {
       return { blob: await getSolidBlob(remote, objectKey) };
+    } else if (remote.type === 'remotestorage') {
+      return { blob: await getRemoteStorageBlob(remote, objectKey) };
     } else if (remote.type === 'device') {
       return readDeviceFile(remote, objectKey);
     }
@@ -156,6 +183,8 @@ export async function uploadTextFile(
     return uploadTextToWebDAV(remote, objectKey, text, contentType);
   } else if (remote.type === 'solid') {
     return uploadTextToSolid(remote, objectKey, text, contentType);
+  } else if (remote.type === 'remotestorage') {
+    return uploadTextToRemoteStorage(remote, objectKey, text, contentType);
   }
   // 'device': no OPDS catalog on a reader's filesystem.
   return { success: false, error: 'Unknown remote type' };

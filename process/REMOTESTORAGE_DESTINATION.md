@@ -1,6 +1,6 @@
 # remoteStorage destination
 
-Status: draft, 2026-12-21. Spike run against 5apps the same day; reviewed (Fable) the same day and revised; nothing built yet.
+Status: 2026-12-21. Spike run against 5apps, plan reviewed (Fable) and revised, steps 1–5 built on branch `remotestorage-destination` the same day; the author confirmed the happy path against 5apps from the dev server. Step 6, the same day: Firefox and Safari confirmed, a file name with a space is sent and linked URL-encoded, Solid sign-in still works after the shared popup code. Open: a second, self-hosted server (listings without `Last-Modified`), not available to test yet; and checking from the deployed origin.
 
 ## Why
 
@@ -61,7 +61,7 @@ Listing uses `GET /public/<category>/` with the token, mapped to `S3Object`. The
 - skips subfolder items (names ending in `/`, which carry only an ETag);
 - treats a 404 on the folder (nothing written yet) as empty, as Solid does;
 - converts `Last-Modified` from an HTTP date to ISO, as the other backends report it;
-- decodes item names and encodes keys in URLs, tested with a file name containing spaces;
+- takes item names as stored (not percent-decoded) and encodes keys in URLs, tested with a file name containing spaces; step 6 confirms against 5apps with a real name containing a space;
 - carries the item's `ETag` as a new optional `etag` field on `S3Object`, unused in the first version, so the `If-Match` step needs no new parsing.
 
 The public URL is `<storageRoot>/public/<category>/<key>`, with no `publicUrlBase` setting.
