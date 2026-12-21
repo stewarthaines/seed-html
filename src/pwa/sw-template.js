@@ -24,7 +24,7 @@ const BOOK_ROUTE = '/__book/';
 // @include book-relay.js
 
 const PRECACHE_URLS = [
-  // The app document. The bare origin '/' redirects here (public/_redirects) and
+  // The app document. The bare origin '/' redirects here (functions/index.ts) and
   // must NOT be precached: cache.addAll rejects redirected responses, which
   // would fail the whole install.
   '/SEED.html',
