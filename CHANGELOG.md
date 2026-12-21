@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A book with a newer copy on your destination can be updated from its card in Books.
 - Published lists each destination's books as rows, with a switch for every catalog; getting a book you don't have here is now on Books.
 - Package and send sends the book even when the check finds problems; the Share tab still shows what it found.
+- A remoteStorage account can be a destination: sign in with your address, from 5apps or a server of your own.
 
 ### Changed
 

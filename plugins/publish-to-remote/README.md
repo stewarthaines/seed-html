@@ -6,10 +6,12 @@ Support for
 - S3-compatible buckets (Cloudflare R2, Backblaze B2 and others)
 - WebDAV
 - Solid pods
+- remoteStorage accounts (5apps, or a self-hosted server)
 - USB e-readers (Chromium)
 
 All credentials are entered at runtime under Settings › Destinations and stored
-per-remote in the browser's private OPFS storage (`remotes.json`). Nothing is baked into
+per-remote in the browser's private OPFS storage (`remotes.json`); Solid sign-ins and
+remoteStorage tokens are kept in the plugin's IndexedDB instead. Nothing is baked into
 the build.
 
 ## OPDS catalogs
@@ -38,7 +40,8 @@ destination's first feed.
 
 Once a book is on a destination, **Copy link** (on its Share row, and on each book on
 Published) copies the EPUB's public address: the Public URL Base joined with the
-encoded filename for S3 and WebDAV, the file's address in the pod for Solid.
+encoded filename for S3 and WebDAV, the file's address in the pod for Solid, and the file's address under
+`/public/seedhtml/` for remoteStorage.
 **Copy feed link** on Published
 does the same for a catalog.
 

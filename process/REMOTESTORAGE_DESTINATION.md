@@ -1,6 +1,6 @@
 # remoteStorage destination
 
-Status: draft, 2026-12-21. Spike run against 5apps the same day; reviewed (Fable) the same day and revised; nothing built yet.
+Status: 2026-12-21. Spike run against 5apps, plan reviewed (Fable) and revised, steps 1–5 built on branch `remotestorage-destination` the same day; the author confirmed the happy path against 5apps from the dev server. Step 6, the same day: Firefox and Safari confirmed, a file name with a space is sent and linked URL-encoded, Solid sign-in still works after the shared popup code. Open: a second, self-hosted server (listings without `Last-Modified`), not available to test yet; and checking from the deployed origin.
 
 ## Why
 

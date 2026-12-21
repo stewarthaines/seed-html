@@ -1,7 +1,7 @@
 {
   "name": "publish-to-remote",
   "version": "1.0.0",
-  "description": "Sends the book to S3-compatible storage, WebDAV, a Solid pod or a USB e-reader, with an OPDS catalog for each destination.",
+  "description": "Sends the book to S3-compatible storage, WebDAV, a Solid pod, a remoteStorage account or a USB e-reader, with an OPDS catalog for each destination.",
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
