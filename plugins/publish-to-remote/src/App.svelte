@@ -1,8 +1,9 @@
 <!--
   The plugin's root: reads the destinations once, then renders the surface the
   host named in `init` (process/PUBLISH_REWORK.md). An OAuth callback (a Solid
-  provider) lands on this same document in a popup and posts the code,
-  or the provider's refusal, back to its opener. It also broadcasts it on a
+  provider's code in the query, a remoteStorage token in the fragment) lands on
+  this same document in a popup and posts the answer, or the provider's
+  refusal, back to its opener. It also broadcasts it on a
   same-origin channel, which still reaches the plugin when the provider's
   pages have cut the popup's link to its opener.
 -->
@@ -12,7 +13,7 @@
   import { loadRemotes } from './remotes.js';
   import { showStatus } from './status.js';
   import { translate } from './i18n.js';
-  import { OAUTH_CHANNEL } from './oauth-channel.js';
+  import { OAUTH_CHANNEL, callbackFrom } from './oauth-channel.js';
   import SendSurface from './components/SendSurface.svelte';
   import PublishedSurface from './components/PublishedSurface.svelte';
   import DestinationsSurface from './components/DestinationsSurface.svelte';
@@ -22,15 +23,10 @@
   let ready = $state(false);
 
   onMount(async () => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has('state') && (params.has('code') || params.has('error'))) {
-      const message = {
-        type: 'oauth-callback',
-        code: params.get('code'),
-        state: params.get('state'),
-        error: params.get('error'),
-        errorDescription: params.get('error_description'),
-      };
+    const message = callbackFrom(window.location.search, window.location.hash);
+    if (message) {
+      // Take a token out of the address before anything else can read it.
+      history.replaceState(null, '', window.location.pathname);
       window.opener?.postMessage(message, window.location.origin);
       try {
         const channel = new BroadcastChannel(OAUTH_CHANNEL);
