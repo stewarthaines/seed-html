@@ -48,7 +48,7 @@ describe('a remoteStorage destination', () => {
     expect(await listRemote(rs)).toEqual({ reach: 'sign-in', objects: [] });
   });
 
-  it('is badged remoteStorage', () => {
-    expect(typeLabel(rs)).toBe('remoteStorage');
+  it('is badged RS', () => {
+    expect(typeLabel(rs)).toBe('RS');
   });
 });

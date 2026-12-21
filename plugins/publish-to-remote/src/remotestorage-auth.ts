@@ -16,6 +16,13 @@ import type { RemoteStorageRemoteConfig } from './types.js';
 
 const POPUP_FEATURES = 'popup,width=520,height=720';
 
+/**
+ * The one category SEED.html asks for: its books, thumbnails and catalogs
+ * live under /public/seedhtml/, apart from other apps' data
+ * (process/REMOTESTORAGE_DESTINATION.md).
+ */
+export const SEEDHTML_CATEGORY = 'seedhtml';
+
 /** The link relations a remoteStorage server may announce, newest first. */
 const STORAGE_RELS = [
   'http://tools.ietf.org/id/draft-dejong-remotestorage',

@@ -35,6 +35,7 @@
     { type: 's3-compatible', label: () => translate('S3-Compatible') },
     { type: 'webdav', label: () => translate('WebDAV') },
     { type: 'solid', label: () => translate('Solid pod') },
+    { type: 'remotestorage', label: () => 'remoteStorage' },
     { type: 'device', label: () => translate('USB e-reader') },
   ];
   const deviceSupported = isDeviceSupported();

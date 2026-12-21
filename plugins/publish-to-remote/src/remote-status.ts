@@ -50,7 +50,7 @@ export function typeLabel(remote: RemoteConfig): string {
     case 'solid':
       return 'Solid';
     case 'remotestorage':
-      return 'remoteStorage';
+      return 'RS';
     case 'device':
       return 'USB';
   }
