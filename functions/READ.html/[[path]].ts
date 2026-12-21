@@ -20,6 +20,16 @@
  * itself, ahead of a sibling `functions/READ.html.ts`.
  */
 
+// The slice of the Workers runtime's HTMLRewriter used below (the repo carries
+// no workers types).
+declare class HTMLRewriter {
+  on(
+    selector: string,
+    handlers: { element(el: { append(content: string, options: { html: boolean }): void }): void }
+  ): HTMLRewriter;
+  transform(response: Response): Response;
+}
+
 interface Env {
   ASSETS: { fetch: (input: URL | Request) => Promise<Response> };
 }
@@ -42,5 +52,22 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
   // normal rendering.
   const headers = new Headers(response.headers);
   headers.set('Content-Disposition', 'inline; filename="READ.html"');
-  return new Response(response.body, { status: response.status, headers });
+  const page = new Response(response.body, { status: response.status, headers });
+  // The reader ships no icon of its own (the host supplies it), so name this
+  // site's for a page opened in a tab. Navigations only: Package as READ.html
+  // fetches this same file, and a link carried into a packaged book would
+  // dangle. No Sec-Fetch-Mode means no link, the safe side.
+  // process/SITE_NOT_FOUND_AND_READ_ICON.md.
+  const navigate = context.request.headers.get('Sec-Fetch-Mode') === 'navigate';
+  const isHtml = (response.headers.get('Content-Type') ?? '').includes('text/html');
+  if (!navigate || response.status !== 200 || !isHtml) return page;
+  return new HTMLRewriter()
+    .on('head', {
+      element(head) {
+        head.append('<link rel="icon" href="/icons/read-192.png" type="image/png">', {
+          html: true,
+        });
+      },
+    })
+    .transform(page);
 }
