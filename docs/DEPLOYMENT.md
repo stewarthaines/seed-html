@@ -185,7 +185,18 @@ shared `book-relay.js`); see `process/READ_OFFLINE_WORKER.md`.
 **`functions/READ.html/[[path]].ts`** answers every path under `/READ.html/`
 with a plain 404. Without it Pages' not-found fallback serves the SEED.html
 app with a 200, so a reader book frame that reached the network (no worker in
-control, a hard reload) would load the whole editor.
+control, a hard reload) would load the whole editor. For a page navigation
+(`Sec-Fetch-Mode: navigate`) it also inserts the reader's icon link
+(`/icons/read-192.png`) into the page's `<head>`; other fetches, such as
+Package as READ.html, get the file unchanged, so no link rides into a
+packaged book.
+
+**Not-found page:** `public/404.html` is copied to `dist/404.html`. Its
+presence turns off Pages' single-page-app fallback, so an unknown path gets
+that small page with a 404 instead of the editor with a 200 (a browser's
+`/favicon.ico` request used to download the whole editor). Nothing relies on
+the fallback; `/SEED` and `/READ`, which used to reach the editor by accident,
+redirect to their `.html` pages in `public/_redirects`.
 
 **The WebDAV proxy (`functions/dav.ts`, route `/dav`):** the plugin POSTs to
 `/dav` (same origin → no CORS) and the Function re-issues the real WebDAV
