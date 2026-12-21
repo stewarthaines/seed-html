@@ -51,7 +51,8 @@ export function hasCatalog(
   return (
     remote.type === 's3-compatible' ||
     remote.type === 'webdav' ||
-    remote.type === 'solid'
+    remote.type === 'solid' ||
+    remote.type === 'remotestorage'
   );
 }
 

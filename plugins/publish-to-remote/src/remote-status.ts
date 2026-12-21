@@ -10,6 +10,7 @@ import {
   DEVICE_NOT_CONNECTED,
 } from './device-upload.js';
 import { SOLID_AUTH_REQUIRED } from './solid-auth.js';
+import { REMOTESTORAGE_AUTH_REQUIRED } from './remotestorage-token.js';
 import { acquisitionUrl } from './opds.js';
 import { latestPackageFor, latestPerBook, type LocalPackage } from './local-packages.js';
 import type { CatalogEntry, RemoteConfig, S3Object } from './types.js';
@@ -27,7 +28,10 @@ export interface RemoteListing {
 export async function listRemote(remote: RemoteConfig): Promise<RemoteListing> {
   const result = await listFiles(remote);
   if (!result.error) return { reach: 'ok', objects: result.objects };
-  if (result.error === SOLID_AUTH_REQUIRED)
+  if (
+    result.error === SOLID_AUTH_REQUIRED ||
+    result.error === REMOTESTORAGE_AUTH_REQUIRED
+  )
     return { reach: 'sign-in', objects: [] };
   if (result.error === DEVICE_RECONNECT_REQUIRED)
     return { reach: 'reconnect', objects: [] };
@@ -45,6 +49,8 @@ export function typeLabel(remote: RemoteConfig): string {
       return 'WebDAV';
     case 'solid':
       return 'Solid';
+    case 'remotestorage':
+      return 'remoteStorage';
     case 'device':
       return 'USB';
   }

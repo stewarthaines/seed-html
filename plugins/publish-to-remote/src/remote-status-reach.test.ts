@@ -7,7 +7,7 @@ vi.mock('./remote-ops.js', () => ({
 
 import { listFiles } from './remote-ops.js';
 import { listRemote, typeLabel } from './remote-status.js';
-import type { SolidRemoteConfig } from './types.js';
+import type { RemoteStorageRemoteConfig, SolidRemoteConfig } from './types.js';
 
 const pod: SolidRemoteConfig = {
   id: 'pod',
@@ -26,5 +26,29 @@ describe('a Solid destination', () => {
 
   it('is badged Solid', () => {
     expect(typeLabel(pod)).toBe('Solid');
+  });
+});
+
+describe('a remoteStorage destination', () => {
+  const rs: RemoteStorageRemoteConfig = {
+    id: 'rs',
+    name: '5apps',
+    type: 'remotestorage',
+    address: 'author@5apps.com',
+    storageRoot: 'https://storage.5apps.com/author',
+    authUrl: 'https://5apps.com/rs/oauth/author',
+    category: 'seedhtml',
+  };
+
+  it('asks for a sign-in when the token is missing or refused', async () => {
+    vi.mocked(listFiles).mockResolvedValue({
+      objects: [],
+      error: 'REMOTESTORAGE_AUTH_REQUIRED',
+    });
+    expect(await listRemote(rs)).toEqual({ reach: 'sign-in', objects: [] });
+  });
+
+  it('is badged remoteStorage', () => {
+    expect(typeLabel(rs)).toBe('remoteStorage');
   });
 });

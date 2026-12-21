@@ -26,10 +26,10 @@ The host mounts this one build three times, naming a **surface** in the `init` m
 - `src/host-import.ts` — `requestImport`, the `import-epub` request (Get it and Update from Books, Update on the Share band); resolves with the host's `imported` answer; tested
 - `src/exchanges.ts` — the exchange record (`exchanges.json` in the plugin's OPFS): per book identifier and destination, the package last sent there or got from there, with the destination's own time for it; written by `sendPackage`, by Get it and Update on Books and by Update on the Share band, forgotten when a destination is removed; tested
 - `src/oauth-channel.ts` — the sign-in popup round trip shared by Solid and remoteStorage: `callbackFrom` (App.svelte reads a code from the query or a token from the fragment), `awaitCallback` (the opener waits for it); tested
-- `src/reconnect.ts` — a Solid sign-in renewed; a device permission re-granted
+- `src/reconnect.ts` — a Solid or remoteStorage sign-in renewed; a device permission re-granted; `forgetSignIn` when the last destination using a sign-in is removed; tested
 - `src/types.ts` — message shapes mirrored from the host contract; discriminated union of remote configs
 - `src/remote-ops.ts` — dispatch layer for remote storage operations, including `downloadFile` for every type
-- `src/opfs.ts` — remotes.json and the sidecars; `src/s3-upload.ts`, `src/webdav-upload.ts`, `src/solid-auth.ts` + `src/solid-upload.ts`, `src/remotestorage-auth.ts` (WebFinger, implicit-grant popup) + `src/remotestorage-token.ts` + `src/remotestorage-upload.ts` (not yet wired into `RemoteConfig`; `process/REMOTESTORAGE_DESTINATION.md`), `src/device-upload.ts` — one module per remote type
+- `src/opfs.ts` — remotes.json and the sidecars; `src/s3-upload.ts`, `src/webdav-upload.ts`, `src/solid-auth.ts` + `src/solid-upload.ts`, `src/remotestorage-auth.ts` (WebFinger, implicit-grant popup) + `src/remotestorage-token.ts` + `src/remotestorage-upload.ts` (`process/REMOTESTORAGE_DESTINATION.md`), `src/device-upload.ts` — one module per remote type
 
 **Data flow:**
 - Destinations live in the plugin's own OPFS (`remotes.json`), shared by every frame; the host never sees them

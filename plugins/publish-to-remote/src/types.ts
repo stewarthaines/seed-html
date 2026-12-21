@@ -245,7 +245,6 @@ export interface SolidRemoteConfig {
  * everything goes under `/public/<category>/`, written with a bearer token
  * granted for that category. The token lives in the plugin's IndexedDB
  * (remotestorage-token.ts), keyed by address and category, not here.
- * Not yet a member of `RemoteConfig` (process/REMOTESTORAGE_DESTINATION.md, step 3).
  */
 export interface RemoteStorageRemoteConfig {
   id: string;
@@ -286,6 +285,7 @@ export type RemoteConfig =
   | S3RemoteConfig
   | WebDAVRemoteConfig
   | SolidRemoteConfig
+  | RemoteStorageRemoteConfig
   | DeviceRemoteConfig;
 
 export interface RemotesStore {
@@ -298,7 +298,8 @@ export interface RemotesStore {
 export type CatalogRemoteConfig =
   | S3RemoteConfig
   | WebDAVRemoteConfig
-  | SolidRemoteConfig;
+  | SolidRemoteConfig
+  | RemoteStorageRemoteConfig;
 
 /** A catalog entry as read back from a destination's feed. */
 export interface CatalogEntry {

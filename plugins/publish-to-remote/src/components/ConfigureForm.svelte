@@ -43,6 +43,7 @@
     | 's3-compatible'
     | 'webdav'
     | 'solid'
+    | 'remotestorage'
     | 'device';
 
   let {

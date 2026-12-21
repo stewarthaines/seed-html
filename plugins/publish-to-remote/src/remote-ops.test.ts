@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { acquisitionUrl } from './opds.js';
 import {
   uploadFile,
   listFiles,
@@ -7,6 +8,7 @@ import {
   uploadTextFile,
 } from './remote-ops.js';
 import type {
+  RemoteStorageRemoteConfig,
   S3RemoteConfig,
   WebDAVRemoteConfig,
 } from './types.js';
@@ -174,5 +176,25 @@ describe('uploadTextFile', () => {
       '<xml/>',
       undefined,
     );
+  });
+});
+
+describe('a remoteStorage destination', () => {
+  const rs: RemoteStorageRemoteConfig = {
+    id: 'rs',
+    name: '5apps',
+    type: 'remotestorage',
+    address: 'author@5apps.com',
+    storageRoot: 'https://storage.5apps.com/author',
+    authUrl: 'https://5apps.com/rs/oauth/author',
+    category: 'seedhtml',
+  };
+
+  it('links a file and a feed entry under its public folder', () => {
+    const url = 'https://storage.5apps.com/author/public/seedhtml/My%20Book.epub';
+    expect(getPublicUrl(rs, 'My Book.epub')).toBe(url);
+    expect(
+      acquisitionUrl(rs, { key: 'My Book.epub', size: 1, lastModified: '' }),
+    ).toBe(url);
   });
 });

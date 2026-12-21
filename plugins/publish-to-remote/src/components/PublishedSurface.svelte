@@ -38,7 +38,11 @@
     type CatalogInfo,
   } from '../catalog.js';
   import { sendPackage, setInCatalog } from '../send.js';
-  import { reconnectSolid, reconnectDevice } from '../reconnect.js';
+  import {
+    reconnectDevice,
+    reconnectRemoteStorage,
+    reconnectSolid,
+  } from '../reconnect.js';
   import { deleteFile } from '../remote-ops.js';
   import { showStatus } from '../status.js';
   import {
@@ -390,6 +394,8 @@
     try {
       if (remote.type === 'solid') {
         await reconnectSolid(remote);
+      } else if (remote.type === 'remotestorage') {
+        await reconnectRemoteStorage(remote);
       } else if (remote.type === 'device') {
         const ok = await reconnectDevice(remote);
         if (!ok) {

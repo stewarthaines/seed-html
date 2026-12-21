@@ -1,6 +1,7 @@
 import { getPublicUrl } from './s3-upload.js';
 import { getWebDAVPublicUrl } from './webdav-upload.js';
 import { getSolidPublicUrl } from './solid-upload.js';
+import { getRemoteStoragePublicUrl } from './remotestorage-upload.js';
 import type {
   RemoteConfig,
   S3Object,
@@ -41,6 +42,8 @@ export function acquisitionUrl(creds: RemoteConfig, o: S3Object): string {
     return getWebDAVPublicUrl(creds, o.key);
   } else if (creds.type === 'solid') {
     return getSolidPublicUrl(creds, o.key);
+  } else if (creds.type === 'remotestorage') {
+    return getRemoteStoragePublicUrl(creds, o.key);
   }
   return '';
 }
