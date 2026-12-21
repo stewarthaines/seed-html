@@ -28,7 +28,7 @@ The host mounts this one build three times, naming a **surface** in the `init` m
 - `src/reconnect.ts` — a Solid sign-in renewed; a device permission re-granted
 - `src/types.ts` — message shapes mirrored from the host contract; discriminated union of remote configs
 - `src/remote-ops.ts` — dispatch layer for remote storage operations, including `downloadFile` for every type
-- `src/opfs.ts` — remotes.json and the sidecars; `src/s3-upload.ts`, `src/webdav-upload.ts`, `src/solid-auth.ts` + `src/solid-upload.ts`, `src/device-upload.ts` — one module per remote type
+- `src/opfs.ts` — remotes.json and the sidecars; `src/s3-upload.ts`, `src/webdav-upload.ts`, `src/solid-auth.ts` + `src/solid-upload.ts`, `src/remotestorage-token.ts` + `src/remotestorage-upload.ts` (not yet wired into `RemoteConfig`; `process/REMOTESTORAGE_DESTINATION.md`), `src/device-upload.ts` — one module per remote type
 
 **Data flow:**
 - Destinations live in the plugin's own OPFS (`remotes.json`), shared by every frame; the host never sees them

@@ -61,7 +61,7 @@ Listing uses `GET /public/<category>/` with the token, mapped to `S3Object`. The
 - skips subfolder items (names ending in `/`, which carry only an ETag);
 - treats a 404 on the folder (nothing written yet) as empty, as Solid does;
 - converts `Last-Modified` from an HTTP date to ISO, as the other backends report it;
-- decodes item names and encodes keys in URLs, tested with a file name containing spaces;
+- takes item names as stored (not percent-decoded) and encodes keys in URLs, tested with a file name containing spaces; step 6 confirms against 5apps with a real name containing a space;
 - carries the item's `ETag` as a new optional `etag` field on `S3Object`, unused in the first version, so the `If-Match` step needs no new parsing.
 
 The public URL is `<storageRoot>/public/<category>/<key>`, with no `publicUrlBase` setting.
