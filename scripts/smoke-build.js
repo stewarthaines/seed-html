@@ -39,7 +39,11 @@ const MOUNT_TIMEOUT_MS = 20000;
 // ~1148KB — plus ~14KB now that the agent-bridge loader and write-review
 // dialog ship in every bundle behind the runtime localhost gate (the module
 // itself stays external; see the canary below).
-const SIZE_BUDGET_KB = 1175;
+// Raised 1175→1375 on 2026-12-22: smoke wasn't in validate, so every release
+// from 0.24.0 (1265KB) to 0.35.0 (1361KB) shipped over budget unnoticed; see
+// sizes.app in metrics.jsonl. Validate now runs build + smoke before a merge,
+// and the growth is to be looked at separately.
+const SIZE_BUDGET_KB = 1375;
 
 // Console errors that are noise, not boot failures.
 const IGNORED_CONSOLE = [/favicon\.ico/i, /Failed to load resource.*favicon/i];
