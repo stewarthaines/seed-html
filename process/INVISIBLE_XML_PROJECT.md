@@ -143,32 +143,57 @@ Main risk: one mistake anywhere loses the whole chapter preview. Short chapters,
 
 ## Second project: small grammars inside djot chapters
 
-Three ways of using ixml in a book were compared. A grammar that writes the page itself (the first project) is cluttered with HTML names. A grammar that only names the parts of a whole recipe, drawn by a script, took 22 rules against 33. Grammars for labelled blocks inside djot chapters, the one chosen, take 4 rules for the times and 10 for the ingredients: djot handles the prose, a mistake spoils one block instead of the chapter, and each new idea is another labelled block. The cost is that nothing checks the recipe as a whole.
+Three ways of using ixml in a book were compared. A grammar that writes the page itself (the first project) is cluttered with HTML names. A grammar that only names the parts of a whole recipe, drawn by a script, took 22 rules against 33. Grammars for labelled blocks inside djot chapters were chosen: djot handles the prose, a mistake spoils one block instead of the chapter, and each new idea is another labelled block. The cost is that nothing checks the recipe as a whole.
 
 Working copies and a test script are in `~/Projects/2026_ixml_grammars/`.
 
-- **Where the grammars live.** A chapter with the id `grammars`, at the back of the book, one code block for each, labelled `ixml-<name>`. The transform reads that chapter's source directly. The alternatives were chapter frontmatter (the grammar must sit inside YAML, where a mistake drops the whole block with only a console message), the DOM script, a block beside each use, a separate `.ixml` file, and an extension. An extension suits a grammar that has settled and is wanted in a second book.
-- **How a block renders.** djot leaves a code block labelled `ingredients` alone; the DOM script parses it with the grammar of that name and draws the result. A grammar with no drawing shows the XML it produces, which is where a new one starts.
-- **Reader choices needs no change.** It wants inline code holding the full grid of amounts, inside a block with a `serves` attribute.
-- **Amounts are written once for each measure:** `[400g / 14 oz / 2 cups]`. The script doubles them for the larger servings. That reproduces 66 of the demo's 68 series; the two rounded by hand are written out, `[⅔ cup | 1¼ cups | 2½ cups]`. All four recipes match the demo at every serving and measure.
-- **djot labels are one word.** A block labelled `ixml ingredients` becomes inline code, hence the hyphen.
-- **Grammix compiles a broken grammar without complaint** and then blames the text. The report is in the compiled grammar's `toString()`, and undefined names can be found in its `rules`; the script shows both beside the grammar.
+- **Where the grammars live.** A chapter with the id `grammars`, at the back of the book, which the DOM script reads directly. The alternatives were chapter frontmatter (the grammar must sit inside YAML, where a mistake drops the whole block with only a console message), the DOM script, a block beside each use, a separate `.ixml` file, and an extension.
+- **Two grammars for each kind of block, and no JavaScript.** `ixml-times` reads a `times` block and names its parts; `draw-times` reads that result as tags and writes HTML. The reading grammar stays free of HTML. With no draw grammar the block shows the XML it produces, which is where a new one starts. The script finds, parses, adds the label as a class and reports mistakes, and knows nothing about recipes.
+- **Convenience was traded for having no dedicated script.** The first version drew with JavaScript, doubled each amount for the larger servings and turned recipe names into links. Grammars can't calculate or use one piece of text twice, so amounts are written out for every serving and links are written `[Lobio](lobio.xhtml)`. The JavaScript version is kept in `with-javascript/` in the working folder.
+- **Reader choices needs no change.** It wants inline code holding the full grid of amounts, inside a block with a `serves` attribute. All four recipes match the demo at every serving and measure.
+- **A second kind of text held up.** The glossary needed grammars and a few styles, and nothing in the script.
+- **A grammar can check, not only describe.** The Georgian spelling accepts Georgian letters only, so a Latin letter that looks right is reported with its position. The looser a grammar, the less it catches: definitions may run over several lines, so a missing blank line between two entries joins them without a message.
+- **djot labels are one word.** A block labelled `ixml ingredients` becomes inline code, hence the hyphen. Text in a labelled block skips djot, so quotes and apostrophes stay straight unless typed curly.
 - **A changed grammar doesn't re-render other chapters.** Render the whole book before packaging.
 
 ```
-ingredients: group++gap.
-      group: name, (-#a, item)+.
-       name: ~["-"; #a], ~[#a]*.
-       item: -"- ", amount?, food.
-     amount: -"[", measure++(-" / "), -"]".
-    measure: serving++(-" | ").
-    serving: ~["/|]"; #a]+.
-       food: (~["[_"; #a] ; note)+.
-       note: -"_", ~["_"; #a]+, -"_".
-       -gap: -#a, -#a+.
+glossary: entry++gap.
+   entry: term, -" (", georgian, -")", meaning?, (-#a, line)+.
+    term: ~["("; #a]+.
+georgian: [#10D0-#10F0; " "]+.
+ meaning: -' "', ~['"'; #a]+, -'"'.
+    line: (~["_["; #a] ; word ; link)+.
+    word: -"_", ~["_"; #a]+, -"_".
+   -link: -"[", text, -"](", address, -")".
+    text: ~["]"; #a]+.
+ address: ~[")"; #a]+.
+    -gap: -#a, -#a+.
 ```
 
-Possible next steps: a grammar for another kind of text in the same book, to see whether the shared part holds; then an `ixml` extension with the finding, parsing and error reporting, each book supplying its grammars and drawings.
+```
+ glossary>dl: <glossary>, entry+, </glossary>.
+   entry>div: <entry>, heading, meaning?, line+, </entry>.
+  heading>dt: <term>, char+, </term>, +" ", georgian.
+georgian>span: lang, <georgian>, char+, </georgian>.
+       @lang: +"ka".
+  meaning>dd: <meaning>, +"“", char+, +"”", </meaning>.
+     line>dd: <line>, (char ; word ; link)+, </line>.
+      word>i: <word>, char+, </word>.
+      link>a: text, address.
+       -text: <text>, char+, </text>.
+@address>href: <address>, char+, </address>.
+       -char: ~[].
+```
+
+### What we learned about Grammix
+
+- It compiles most broken grammars without complaint and then blames the text. The report is in the compiled grammar's `toString()`, and undefined names can be found in its `rules`.
+- It crashes on a range written with letters beyond ASCII, `["ა"-"ჰ"]`. The same range by character number, `[#10D0-#10F0]`, works.
+- Matching tags, `<term>` and `</term>`, seems to be its own addition to ixml, so draw grammars tie a book to it. The draw grammar must be given Grammix's own result, not text or a DOM document, and its tags can't take a minus sign.
+- It discards an attribute that comes between a rule's own tags. Put it outside them, or let the reading grammar pass the parts on without a tag of their own, as `-link` does.
+- Grammars can't share rules, so `char` and the italics are defined again in each.
+
+The next step is an `ixml` extension: the script is now general enough to move there unchanged, with each book supplying its grammars chapter.
 
 ## Grammar for the prose chapter
 
