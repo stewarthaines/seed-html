@@ -109,6 +109,12 @@ test: {
 }
 ```
 
+### Shared environment between test files
+
+The unit suite (`vitest.config.unit.ts`) runs with `isolate: false`: each worker keeps one DOM and one module cache for all the files it runs, instead of building a fresh environment per file, which was most of validate's time. `src/lib/test/shared-environment.ts` runs after every file and puts back what the file changed: globals and the members of `navigator`, `window`, `document`, `URL` and `console`, stubbed globals and env, mocks, fake timers, `localStorage` and `sessionStorage`, the document body; then it resets the module cache so module singletons start fresh. Mocks that install globals on import (`opfs-mock`, `fake-indexeddb`) are inlined so they install again in each file that imports them.
+
+A test that passes alone but fails in the full run is leaking state into its neighbours or reading state another file left. Shuffle the file order to find it: `npx vitest run --config vitest.config.unit.ts --sequence.shuffle.files --sequence.seed=<n>`. Fix it in the test file; a project of its own with `isolate: true` is the last resort. Assertions on wall-clock time fail under load; count the work (calls, reads, URLs made) instead.
+
 ### happy-dom Limitations
 
 **What Works:**

@@ -28,6 +28,16 @@ export default defineConfig({
       // Browser-mode contract tests run separately (npm run test:plugins).
       '**/*.browser.{test,spec}.{js,ts}',
     ],
+    // One environment per worker, not per file: a fresh DOM for each of ~200
+    // files was most of validate's time. shared-environment.ts puts back what
+    // each file changes. A file that still leaks into the next is fixed, or
+    // as a last resort given a project of its own with `isolate: true`.
+    isolate: false,
+    setupFiles: ['src/lib/test/shared-environment.ts'],
+    // Mocks that install globals when imported: inlined, so each file that
+    // imports one installs it afresh after the previous file's globals are
+    // put back.
+    server: { deps: { inline: ['opfs-mock', 'fake-indexeddb'] } },
     // Two projects, one per DOM environment: the app on happy-dom, and the
     // plugins' own unit tests on jsdom, as each plugin's vite config runs
     // them (their OPDS/WebDAV parsing needs namespaced XML, which happy-dom
