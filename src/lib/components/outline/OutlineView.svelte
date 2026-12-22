@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, untrack } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { t } from '../../i18n';
   import OutlineEditor from './OutlineEditor.svelte';
   import PaneHeader from '$lib/components/layout/PaneHeader.svelte';
@@ -14,6 +14,7 @@
   import { OutlineGenerator, type NavSpineContext } from '../../outline/outline-generator.js';
   import { primaryLanguage } from '../../epub/opf-utils.js';
   import { manifestHrefToPath } from '../../epub/path-utils.js';
+  import { chapterListWriter } from '../../outline/chapter-list.js';
   import { ensureGeneratedNav } from '../../outline/nav-coherence.js';
   import { TransformEngine } from '$lib/infrastructure/transform-engine';
   import { SpineTransformPipeline } from '$lib/transform/spine-transform-pipeline';
@@ -44,6 +45,8 @@
     structureLocked?: boolean;
     /** Spine idref of the chapter where reading starts (the `start_reading` setting), or null. */
     startReading?: string | null;
+    /** The book's text transform (`text_transform`): decides how a chapter list is written. */
+    textTransform?: string;
     /** Saves a new start-reading choice; the control is shown when given. */
     onStartReadingChange?: ((idref: string | null) => Promise<void>) | null;
   }
@@ -62,6 +65,7 @@
     structureLocked = false,
     startReading = null,
     onStartReadingChange = null,
+    textTransform,
   }: Props = $props();
 
   // Create internal store for this outline editor instance with unique ID
@@ -165,6 +169,23 @@
   async function handleStartReadingChange(idref: string | null): Promise<void> {
     await onStartReadingChange?.(idref);
     if (contentLoaded) await handleContentChange($outlineStore.isEmpty);
+  }
+
+  const writeChapterList = $derived(chapterListWriter(textTransform));
+  let outlineBody = $state<HTMLElement>();
+
+  /** Puts the chapters the generated contents would list into the empty editor. */
+  async function handleListChapters(): Promise<void> {
+    const entries = await OutlineGenerator.tocItemsFromSpine(
+      await spineService.loadSpineItems(workspace),
+      workspaceService,
+      workspace.id,
+      workspace.pathInfo
+    );
+    if (!writeChapterList || entries.length === 0) return;
+    outlineStore.updateContent(writeChapterList(entries));
+    await tick();
+    outlineBody?.querySelector('textarea')?.focus();
   }
 
   /** The spine a hand-written nav takes its page-list (and a missing toc) from. */
@@ -528,6 +549,15 @@
     <select class="file-selector" aria-label={$t('Select navigation file')} disabled={readOnly}>
       <option value="nav">{$t('Contents')}</option>
     </select>
+    {#if !readOnly && contentLoaded && writeChapterList && $outlineStore.isEmpty}
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        onclick={() => void handleListChapters()}
+      >
+        {$t('List the chapters')}
+      </button>
+    {/if}
   </PaneHeader>
 
   {#if onStartReadingChange && !readOnly}
@@ -552,7 +582,7 @@
     </div>
   {/if}
 
-  <div class="outline-body">
+  <div class="outline-body" bind:this={outlineBody}>
     {#if readOnly}
       <div class="readonly-notice">
         <div class="readonly-icon" aria-hidden="true"><Lock size={40} aria-hidden="true" /></div>

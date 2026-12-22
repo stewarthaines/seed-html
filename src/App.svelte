@@ -2781,6 +2781,7 @@
             readOnly={isReadOnly}
             {structureLocked}
             startReading={appState.epubSettings?.start_reading ?? null}
+            textTransform={appState.epubSettings?.text_transform}
             onStartReadingChange={idref =>
               appState?.updateEPUBSettings({ start_reading: idref ?? undefined }) ??
               Promise.resolve()}

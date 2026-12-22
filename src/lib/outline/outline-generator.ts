@@ -175,7 +175,7 @@ export class OutlineGenerator {
    * The toc entries for the spine: each linear chapter's first heading (or its
    * title), skipping non-linear and unreadable items.
    */
-  private static async tocItemsFromSpine(
+  static async tocItemsFromSpine(
     spineItems: SpineItemWithSource[],
     workspaceService: WorkspaceService,
     workspaceId: string,
@@ -408,7 +408,8 @@ ${navs.join('\n')}
    * Coerce a nav block into the EPUB nav content model: an optional heading
    * followed by a single <ol> of <li>(a|span, ol?). The djot text transform emits
    * general HTML: <ul> lists and, for "loose" lists, <p>-wrapped <li> content. Every
-   * <ul> becomes <ol>, and a block wrapper that opens an <li> — alone, or followed
+   * <ul> becomes <ol>, a <div> around nothing but a list (AsciiDoc's) is dropped, and
+   * a block wrapper that opens an <li> — alone, or followed
    * only by its nested list (djot's loose nested lists, li > p + ol) — is lifted so
    * the link sits directly in the <li>. Content that can't be a nav list is left as is.
    */
@@ -419,6 +420,12 @@ ${navs.join('\n')}
       for (const attr of Array.from(ul.attributes)) ol.setAttribute(attr.name, attr.value);
       while (ul.firstChild) ol.appendChild(ul.firstChild);
       ul.replaceWith(ol);
+    });
+
+    container.querySelectorAll('div').forEach(div => {
+      if (div.children.length === 1 && div.children[0].tagName === 'OL') {
+        div.replaceWith(div.children[0]);
+      }
     });
 
     container.querySelectorAll('li').forEach(li => {

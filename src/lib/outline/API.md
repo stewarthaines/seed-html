@@ -76,6 +76,10 @@ static async processUserContent(
 5. With `options.spine`: build the toc from the spine when there is no toc block, and add the page-list from the chapters' page markers.
 6. Write the toc nav (`id="toc"`, so a landmark can link to it), a `hidden` landmarks nav, and a `hidden` page-list nav.
 
+### Chapter list (`chapter-list.ts`)
+
+`chapterListWriter(textTransform)` returns a function that writes `{ href, title }[]` as a linked list in the book's source syntax, for the author to edit into `nav.txt` (the "List the chapters" button, shown while the editor is empty). The syntax is known by the extension in `settings.text_transform`. It returns null for a syntax without linked lists (Fountain, LaTeX) and for the author's own script, and the button is then not offered. The entries come from `OutlineGenerator.tocItemsFromSpine()`, so the list matches the generated contents. A new text-transform extension needs a line in `LINES`.
+
 ### Page list (`page-list.ts`)
 
 The page-list is defined by the chapters' print page markers (`role="doc-pagebreak"` or `epub:type="pagebreak"` with an id) and always derived from them, for generated and hand-written navs alike (`process/NAV_LANDMARKS_AND_PAGE_LIST.md`).

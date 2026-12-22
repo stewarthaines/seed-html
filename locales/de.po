@@ -3123,6 +3123,10 @@ msgstr "Liste"
 msgid "list item"
 msgstr "Listeneintrag"
 
+#: src/lib/components/outline/OutlineView.svelte
+msgid "List the chapters"
+msgstr ""
+
 #: src/lib/components/audio/AudioClipEditor.svelte
 msgid "Load clip data from selected text"
 msgstr "Clip-Daten aus ausgewähltem Text laden"
