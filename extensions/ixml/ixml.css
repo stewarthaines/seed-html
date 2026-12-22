@@ -1,0 +1,17 @@
+/*
+ * Invisible XML — only the messages the transform adds for the author. A drawn
+ * block has its label as its class (`times` -> .times); the book styles it.
+ */
+
+/* What is wrong with a block or a grammar, under the block it is about. */
+.ixml-error {
+  padding: 0.75em 1em;
+  border: 2px solid #a8462b;
+  border-radius: 0.25em;
+  white-space: pre-wrap;
+}
+
+/* The XML a grammar produced, shown until the block has a draw- grammar. */
+.ixml-result {
+  white-space: pre-wrap;
+}

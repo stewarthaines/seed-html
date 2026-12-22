@@ -2,6 +2,7 @@
 // it; tsconfig.node.json does not allow JS). Keep in step with stages.js.
 
 export type DomTransformStage =
+  | 'parse'
   | 'blocks'
   | 'structure'
   | 'annotate'

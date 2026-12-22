@@ -15,17 +15,17 @@ The December 2025 sample ("Invisible XML Sample") used Grammix with two grammars
 - **The Markdown grammar was never slow.** It was limited (no lists) and fussy about trailing newlines.
 - **SEED.html cannot interrupt it.** The transform timeout is 3 s, but the parser runs synchronously, so the timer can't fire until the parse ends.
 
-| Grammar | Characters | Emphasised phrases | Parse time |
-| --- | --- | --- | --- |
-| Textile, as written | 678 | 8 | 0.3 s |
-| Textile, as written | 848 | 10 | 1.3 s |
-| Textile, as written | 1,018 | 12 | 6.2 s |
-| Textile, as written | about 1,190 | 14 | over 15 s, stopped |
-| Textile, `_` excluded | 1,188 | 14 | 0.06 s |
-| Textile, `_` excluded | 5,098 | 60 | 0.3 s |
-| Old Markdown | 6,999 | 40 | 0.3 s |
-| New Markdown-like (below) | 9,988 | 90 | 0.8 s |
-| New Markdown-like (below) | 29,968 | 270 | 2.8 s |
+| Grammar                   | Characters  | Emphasised phrases | Parse time         |
+| ------------------------- | ----------- | ------------------ | ------------------ |
+| Textile, as written       | 678         | 8                  | 0.3 s              |
+| Textile, as written       | 848         | 10                 | 1.3 s              |
+| Textile, as written       | 1,018       | 12                 | 6.2 s              |
+| Textile, as written       | about 1,190 | 14                 | over 15 s, stopped |
+| Textile, `_` excluded     | 1,188       | 14                 | 0.06 s             |
+| Textile, `_` excluded     | 5,098       | 60                 | 0.3 s              |
+| Old Markdown              | 6,999       | 40                 | 0.3 s              |
+| New Markdown-like (below) | 9,988       | 90                 | 0.8 s              |
+| New Markdown-like (below) | 29,968      | 270                | 2.8 s              |
 
 Single runs, three at a time, so read them as orders of magnitude. Compiling a grammar took a further 0.2 to 0.5 s, and the old transform recompiled on every render.
 
@@ -193,7 +193,15 @@ georgian>span: lang, <georgian>, char+, </georgian>.
 - It discards an attribute that comes between a rule's own tags. Put it outside them, or let the reading grammar pass the parts on without a tag of their own, as `-link` does.
 - Grammars can't share rules, so `char` and the italics are defined again in each.
 
-The next step is an `ixml` extension: the script is now general enough to move there unchanged, with each book supplying its grammars chapter.
+### The extension
+
+Built 2026-12-22 as `extensions/ixml/`: the script, Grammix with its licence, a stylesheet for the error messages only, and a generator that inserts the times block with its two grammars. Each book supplies its own grammars and the look of its blocks. What changed from the book's script:
+
+- **Any source format with labelled code fences.** The grammars chapter is read by its fences, not with djot, so Markdown books work too.
+- **A chapter's own grammars.** Grammars work in the chapter they are written in, ahead of those in `grammars`. That lets the generator's example work wherever it is inserted, and a book with no `grammars` chapter is not an error.
+- **A new first stage, `parse`.** The drawn block holds the inline code that Reader choices reads, so ixml has to run before it whichever was installed first (`process/DOM_TRANSFORM_ORDER.md`).
+
+Books refer to three names, so they should not change: the chapter id `grammars`, the prefixes `ixml-` and `draw-`, and the drawn block's class, which is its label.
 
 ## Grammar for the prose chapter
 

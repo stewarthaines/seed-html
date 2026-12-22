@@ -32,10 +32,13 @@ Constraint 5 has a wrinkle: after photo-regions, a figcaption also holds the row
 
 Each extension declares one `stage` in `extension.json`, from a fixed list the app owns. One stage per extension, not per script (agreed 2026-09-30): every extension today has one DOM transform; a future extension whose scripts belong to different stages splits into two. Stages run in list order; within a stage, order does not matter. A pair that needs ordering inside a stage is the signal to split the stage, not to add a before/after rule.
 
+The `parse` stage was added on 2026-12-22 for the ixml extension, whose drawn blocks hold the inline code that reader-choices reads. It was put ahead of `blocks`, rather than moving reader-choices later, so that it also comes first in books that already have reader-choices installed.
+
 Pairwise `before`/`after` declarations were considered and rejected: they name extensions that may not be installed, they need a graph sort and cycle handling, and every new extension would have to know every other. A stage says what kind of work a transform does, which its author knows.
 
 | Stage       | Work                                                              | Extensions                                                             |
 | ----------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `parse`     | turn labelled blocks into the markup later stages read            | ixml                                                                   |
 | `blocks`    | replace code blocks and markers with rendered content             | prettier, abc2svg, abcjs, mermaid, neumes, katex, fleuron, audio-clips |
 | `structure` | turn authored markup into semantic elements                       | figures (new), print-page-markers                                      |
 | `annotate`  | add to the structure that now exists                              | photo-regions                                                          |

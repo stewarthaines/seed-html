@@ -8,6 +8,7 @@
  * Plain JS so the build-time manifest generator (scripts/) and the dev
  * middleware (vite.config.ts) validate against the same list as the app.
  *
+ *   parse     — turn labelled blocks into the markup later stages read (ixml)
  *   blocks    — replace code blocks and markers with rendered content
  *   structure — turn authored markup into semantic elements (figures)
  *   annotate  — add to the structure that now exists (photo regions)
@@ -16,11 +17,12 @@
  *   highlight — colour code
  *   layout    — wrap for the stylesheet (responsive)
  *
- * @typedef {'blocks' | 'structure' | 'annotate' | 'derive' | 'language' | 'highlight' | 'layout'} DomTransformStage
+ * @typedef {'parse' | 'blocks' | 'structure' | 'annotate' | 'derive' | 'language' | 'highlight' | 'layout'} DomTransformStage
  */
 
 /** @type {readonly DomTransformStage[]} */
 export const DOM_TRANSFORM_STAGES = Object.freeze([
+  'parse',
   'blocks',
   'structure',
   'annotate',

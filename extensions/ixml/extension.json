@@ -1,0 +1,28 @@
+{
+  "id": "ixml",
+  "name": "Invisible XML",
+  "description": "Write recipes, glossaries and other structured text in small languages of your own, defined by grammars kept in the book.",
+  "category": "chapter-content",
+  "url": "https://invisiblexml.org/",
+  "license": "LICENSE.txt",
+  "licenseName": "LGPL-2.1-or-later and MIT",
+  "scripts": ["grammix.js"],
+  "domTransforms": ["transformIxml.js"],
+  "stage": "parse",
+  "textTransforms": [],
+  "assets": [
+    {
+      "file": "ixml.css",
+      "target": "Styles/ixml.css",
+      "media": "text/css"
+    }
+  ],
+  "generators": [
+    {
+      "id": "ixml-example",
+      "name": "Invisible XML example",
+      "description": "Insert a small working example: a list of times, and the two grammars that read and draw it.",
+      "script": "generateIxmlExample.js"
+    }
+  ]
+}

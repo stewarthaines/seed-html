@@ -81,6 +81,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[Audio Clips](extensions/audio-clips/)**: Tap-to-play audio clips in the book, with a choice of play and progress indicators for each clip.
 - **[Family History](extensions/family-history/)**: Turns each chapter's record of a person into a kinship panel, family trees, lifelines, portrait strips and a surname index, and checks the facts as you write.
 - **[Impressum](extensions/impressum/)**: Adds a colophon to the book listing its extensions and embedded fonts, kept up to date automatically.
+- **[Invisible XML](extensions/ixml/)**: Write recipes, glossaries and other structured text in small languages of your own, defined by grammars kept in the book.
 - **[List of Figures](extensions/list-of-figures/)**: Adds a list of figures to the book, built from the images in each chapter.
 - **[Photo Regions](extensions/photo-regions/)**: Names the faces in a photograph: exploring the caption lights up each face, named people link to their chapters, and a detail shows one region on its own, linked to the full image.
 - **[Reader choices](extensions/reader-choices/)**: Lets readers choose servings, measures or a reading level, and shows the matching text.
