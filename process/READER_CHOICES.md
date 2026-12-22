@@ -81,9 +81,13 @@ A part count that does not match the values in force (two parts in a three-serve
 
 ## Decided: each choice declares its separator, once per book (2026-11-19)
 
-The transform cannot tell from the names which choice `/` and `|` step through, so the book's declaration says it: `split: "|"` on serves, `split: "/"` on measure. Only those two characters; `/` always nests outside `|`, as the original `350g:700g:1.4kg/12 oz:…` shorthand had measures outside servings; one choice per separator. Declined: `vary="measure serves"` on each recipe block, visible beside the quantities but repeated in every recipe, and a recipe that forgot it would silently show its quantities as code.
+The transform cannot tell from the names which choice `/` and `|` step through, so the book's declaration says it: `split: "|"` on serves, `split: "/"` on measure. Only those two characters; `/` always nested outside `|` until 2026-12-23 (below), as the original `350g:700g:1.4kg/12 oz:…` shorthand had measures outside servings; one choice per separator. Declined: `vary="measure serves"` on each recipe block, visible beside the quantities but repeated in every recipe, and a recipe that forgot it would silently show its quantities as code.
 
 A separator needs a space on each side, and parts are trimmed; the declaration stays a bare `"/"`. The case that settles it: an author typing `1/2 tsp | 1 tsp | 2 tsp` means a half, not a measure. `350g|700g` written without spaces reads as one part, and the count check flags it. A `/` part may hold one value for every serving (`30g | 60g | 120g / 1 oz / 2 tbsp | 4 tbsp | 8 tbsp`). Inline code is a grid only inside a `recipe` block or a scope, so a book that also uses inline code for code is unaffected.
+
+## Decided: either separator may be outside (2026-12-23)
+
+`/` no longer has to nest outside `|`. `400g / 14 oz | 800g / 1¾ lb | 1.6kg / 3½ lb` keeps equivalent amounts together, as printed cookbooks do, so a conversion can be checked at a glance and the bars line up with `serves="4–6 | 8–12 | 16–24"`. The how-to teaches this order; the first one keeps working, and no book changes. The part counts tell the two apart, so there is no new setting. A short grid can fit both ways when only one part holds both separators (`200g | 400g / 7 oz` with two of each); it is read with `/` outside, as before. The cost is that a missing measure in such a grid (`200g / 7 oz | 400g`) is not reported.
 
 ## Decided: each recipe keeps its own setting (2026-11-19)
 

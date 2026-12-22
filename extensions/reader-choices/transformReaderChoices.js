@@ -62,9 +62,10 @@
  * title, p-ingredient on list items with a quantity grid).
  *
  * QUANTITY GRIDS. A choice declared with `split: "/"` or `split: "|"` steps
- * through the parts of inline code inside a recipe or scope, "/" outermost;
- * a separator needs a space on each side, so `1/2` is a fraction:
+ * through the parts of inline code inside a recipe or scope. Either separator
+ * may be the outer one; it needs a space on each side, so `1/2` is a fraction:
  *
+ *   - `350g / 12 oz | 700g / 1½ lb | 1.4kg / 3 lb` dried beans
  *   - `350g | 700g | 1.4kg / 12 oz | 1½ lb | 3 lb` dried beans
  *
  * CONTROLS. `:choose:{of=<choice>}` on a line of its own (the Djot extension
@@ -355,11 +356,14 @@ function stampScope(el, idref, declaration, labels, findings) {
  * Inline code inside a recipe block or a scope is a quantity grid when it
  * holds a declared separator with a space on each side:
  *
+ *   `350g / 12 oz / 2 cups | 700g / 1½ lb / 4 cups | 1.4kg / 3 lb / 8 cups`
  *   `350g | 700g | 1.4kg / 12 oz | 1½ lb | 3 lb / 2 cups | 4 cups | 8 cups`
  *
  * "/" parts step through the choice declared with split: "/", "|" parts
- * through the one with split: "|", each in the book's value order; "/" nests
- * outside "|". A part with no "|" is the same at every value of that choice
+ * through the one with split: "|", each in the book's value order. Either may
+ * be outside the other; the part counts say which, and a grid that fits both
+ * ways (`200g | 400g / 7 oz` with two of each) is read with "/" outside. A
+ * part missing a separator is the same at every value of that choice
  * (`1 tsp | 2 tsp | 4 tsp` has no "/" and serves every measure). The code
  * becomes span.rc-quantity holding one `when` span per value, which the
  * variant pass stamps; a count that matches neither 1 nor the values is a
@@ -371,36 +375,34 @@ function expandGrids(document, declaration, findings) {
     return name ? { split, name, ids: declaration[name].values.map(v => v.id) } : null;
   });
   if (!axes[0] && !axes[1]) return;
-  const separator = split => new RegExp(`\\s+\\${split}\\s+`);
 
   for (const code of document.querySelectorAll('div.recipe code, .rc-scope code')) {
     if (code.closest('pre')) continue;
     const text = code.textContent;
-    const present = axes.filter(axis => axis && separator(axis.split).test(text));
-    if (present.length === 0) continue;
+    if (!axes.some(axis => axis && separator(axis.split).test(text))) continue;
 
-    // [[outer part, [inner parts]]] with each axis absent treated as one part.
-    const outer = axes[0] ? text.split(separator('/')) : [text];
-    const cells = outer.map(part => (axes[1] ? part.split(separator('|')) : [part]));
-    const problem = gridProblem(axes, outer, cells);
-    if (problem) {
+    const [slash, bar] = axes;
+    const readings = [readGrid(text, slash, bar), readGrid(text, bar, slash)];
+    const reading = readings.find(({ problem }) => !problem);
+    if (!reading) {
+      // Explain the order being written: the inner separator is the first one met.
+      const first = (text.match(/\s([/|])\s/) || [])[1];
+      const { problem } = slash && bar && first === '/' ? readings[1] : readings[0];
       findings.push(`\`${text}\`: ${problem}`);
       continue;
     }
 
     const quantity = document.createElement('span');
     quantity.setAttribute('class', 'rc-quantity');
-    outer.forEach((_, i) => {
-      cells[i].forEach((cell, j) => {
-        const conditions = [];
-        if (outer.length > 1) conditions.push(`${axes[0].name}:${axes[0].ids[i]}`);
-        if (cells[i].length > 1) conditions.push(`${axes[1].name}:${axes[1].ids[j]}`);
-        const span = document.createElement('span');
-        if (conditions.length > 0) span.setAttribute('when', conditions.join(' '));
-        span.textContent = cell.trim();
-        quantity.appendChild(span);
-      });
-    });
+    for (const cell of reading.cells) {
+      const conditions = axes
+        .filter(axis => axis && cell.ids.has(axis))
+        .map(axis => `${axis.name}:${cell.ids.get(axis)}`);
+      const span = document.createElement('span');
+      if (conditions.length > 0) span.setAttribute('when', conditions.join(' '));
+      span.textContent = cell.text;
+      quantity.appendChild(span);
+    }
     code.replaceWith(quantity);
 
     const item = quantity.closest('.h-recipe li');
@@ -408,18 +410,34 @@ function expandGrids(document, declaration, findings) {
   }
 }
 
-/** Why a grid's part counts don't fit the declaration, or null. */
-function gridProblem(axes, outer, cells) {
-  const fits = (count, axis) => count === 1 || (axis && count === axis.ids.length);
-  if (!fits(outer.length, axes[0])) {
-    return `${outer.length} parts separated by / for ${axes[0].name}, which has ${axes[0].ids.length} values`;
-  }
-  const bad = cells.find(parts => !fits(parts.length, axes[1]));
-  if (bad) {
-    return `${bad.length} parts separated by | for ${axes[1].name}, which has ${axes[1].ids.length} values`;
-  }
-  if (cells.some(parts => parts.some(part => !part.trim()))) return 'a part is empty';
-  return null;
+const separator = split => new RegExp(`\\s+\\${split}\\s+`);
+
+/**
+ * Read a grid with one axis outside the other: { cells, problem }. A cell is
+ * its text and the value it is for on each axis it depends on; problem says
+ * why the part counts don't fit the declaration, or is null.
+ */
+function readGrid(text, outerAxis, innerAxis) {
+  const cells = [];
+  const split = (part, axis, ids, next) => {
+    const parts = axis ? part.split(separator(axis.split)) : [part];
+    if (parts.length > 1 && parts.length !== axis.ids.length) {
+      return `${parts.length} parts separated by ${axis.split} for ${axis.name}, which has ${axis.ids.length} values`;
+    }
+    for (const [i, piece] of parts.entries()) {
+      const problem = next(piece, parts.length > 1 ? new Map(ids).set(axis, axis.ids[i]) : ids);
+      if (problem) return problem;
+    }
+    return null;
+  };
+  const problem = split(text, outerAxis, new Map(), (outer, outerIds) =>
+    split(outer, innerAxis, outerIds, (inner, ids) => {
+      if (!inner.trim()) return 'a part is empty';
+      cells.push({ text: inner.trim(), ids });
+      return null;
+    })
+  );
+  return { cells, problem };
 }
 
 /** h-recipe semantics on a recipe block: the block and its title. */

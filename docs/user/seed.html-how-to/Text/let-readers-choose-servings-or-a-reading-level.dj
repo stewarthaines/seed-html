@@ -47,12 +47,12 @@ Put each recipe in a `recipe` block, with its own labels for the servings. Insid
 
 :choose:{of=serves}
 
-- `350g | 700g | 1.4kg / 12 oz | 1½ lb | 3 lb / 2 cups | 4 cups | 8 cups` dried beans
+- `350g / 12 oz / 2 cups | 700g / 1½ lb / 4 cups | 1.4kg / 3 lb / 8 cups` dried beans
 - `1 tsp | 2 tsp | 4 tsp` ground coriander
 :::
 ```
 
-A quantity without `/` is the same in every measure. Each recipe remembers its own servings. If a line has the wrong number of quantities, a note at the top of the preview shows it.
+A quantity without `/` is the same in every measure. You can also write all the servings for one measure first, then `/` and the next measure. Each recipe remembers its own servings. If a line has the wrong number of quantities, a note at the top of the preview shows it.
 
 ## Hide text for practice
 

@@ -362,6 +362,60 @@ describe('reader-choices transform', () => {
     expect(texts(doc, '.rc-variant:not(.rc-off)')).toEqual(['350g', '1/2 tsp', '30g']);
   });
 
+  it('reads a quantity grid with the servings outside the measures', async () => {
+    const quantities = async (grid: string, choices: object = SPLIT_CHOICES) => {
+      const doc = await render(
+        `::: recipe\n- \`${grid}\` butter\n:::\n`,
+        makeStore().ctx('ch1', { choices })
+      );
+      return {
+        findings: texts(doc, '.rc-findings li'),
+        cells: [...doc.querySelectorAll('.rc-quantity > span')]
+          .map(el => `${el.getAttribute('data-rc-when') ?? 'always'}=${el.textContent}`)
+          .sort(),
+        shown: texts(doc, '.rc-variant:not(.rc-off)'),
+      };
+    };
+    const swapped = await quantities(
+      '350g / 12 oz / 2 cups | 700g / 1½ lb / 4 cups | 1.4kg / 3 lb / 8 cups'
+    );
+    expect(swapped.cells).toHaveLength(9);
+    expect(swapped.shown).toEqual(['350g']);
+    expect(swapped).toEqual(
+      await quantities('350g | 700g | 1.4kg / 12 oz | 1½ lb | 3 lb / 2 cups | 4 cups | 8 cups')
+    );
+
+    // A "|" part may have a single value for every measure.
+    expect((await quantities('1 pinch | 5g / 1 tsp / 1 tsp | 10g / 2 tsp / 2 tsp')).cells).toEqual([
+      'measure:imperial serves:2x=1 tsp',
+      'measure:imperial serves:4x=2 tsp',
+      'measure:metric serves:2x=5g',
+      'measure:metric serves:4x=10g',
+      'measure:volume serves:2x=1 tsp',
+      'measure:volume serves:4x=2 tsp',
+      'serves:1x=1 pinch',
+    ]);
+
+    // Wrong counts are explained in the order they were written.
+    expect((await quantities('1g / 1 oz / 1 cup | 2g / 2 oz / 2 cups')).findings).toEqual([
+      expect.stringMatching(/2 parts separated by \| for serves, which has 3 values/),
+    ]);
+    expect((await quantities('1g / 1 oz | 2g / 2 oz | 4g / 4 oz')).findings).toEqual([
+      expect.stringMatching(/2 parts separated by \/ for measure, which has 3 values/),
+    ]);
+
+    // With two of each, a grid that fits both ways keeps "/" outside.
+    const two = {
+      serves: { values: ['1x', '2x'], split: '|' },
+      measure: { values: ['metric', 'imperial'], split: '/' },
+    };
+    expect((await quantities('200g | 400g / 7 oz', two)).cells).toEqual([
+      'measure:imperial=7 oz',
+      'measure:metric serves:1x=200g',
+      'measure:metric serves:2x=400g',
+    ]);
+  });
+
   it('notes a grid whose part counts do not fit, leaving it as code', async () => {
     const store = makeStore();
     const doc = await render(

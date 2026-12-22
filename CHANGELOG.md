@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Invisible XML extension lets a book define small languages of its own for recipes, glossaries and other structured text, with an example to start from.
 
+### Changed
+
+- Recipes with Reader choices can keep equivalent amounts together, such as `400g / 14 oz | 800g / 1¾ lb`.
+
 ## [0.35.0] - 2026-12-21
 
 ### Added
