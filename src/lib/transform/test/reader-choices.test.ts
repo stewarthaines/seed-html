@@ -362,6 +362,16 @@ describe('reader-choices transform', () => {
     expect(texts(doc, '.rc-variant:not(.rc-off)')).toEqual(['350g', '1/2 tsp', '30g']);
   });
 
+  it('marks bulleted items as ingredients, not numbered steps', async () => {
+    const doc = await render(
+      '::: recipe\n## Badrijani\n\n- `1 | 2 | 4` aubergines\n\n1. Cut strips `5 mm / ¼ inch / ¼ inch` thick.\n:::\n',
+      makeStore().ctx('ch1', { choices: SPLIT_CHOICES })
+    );
+    expect(doc.querySelectorAll('.rc-quantity')).toHaveLength(2);
+    expect(doc.querySelector('ul > li')!.classList.contains('p-ingredient')).toBe(true);
+    expect(doc.querySelector('ol > li')!.hasAttribute('class')).toBe(false);
+  });
+
   it('reads a quantity grid with the servings outside the measures', async () => {
     const quantities = async (grid: string, choices: object = SPLIT_CHOICES) => {
       const doc = await render(

@@ -59,7 +59,7 @@
  *   :::
  *
  * A `recipe` block also gets h-recipe semantics (h-recipe, p-name on its
- * title, p-ingredient on list items with a quantity grid).
+ * title, p-ingredient on bulleted items with a quantity grid).
  *
  * QUANTITY GRIDS. A choice declared with `split: "/"` or `split: "|"` steps
  * through the parts of inline code inside a recipe or scope. Either separator
@@ -405,8 +405,9 @@ function expandGrids(document, declaration, findings) {
     }
     code.replaceWith(quantity);
 
+    // Ingredients are bulleted; a numbered item is a step that mentions a measure.
     const item = quantity.closest('.h-recipe li');
-    if (item) item.classList.add('p-ingredient');
+    if (item && item.parentElement.localName === 'ul') item.classList.add('p-ingredient');
   }
 }
 
