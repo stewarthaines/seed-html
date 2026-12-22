@@ -3,8 +3,7 @@
     "esbenp.prettier-vscode",
     "svelte.svelte-vscode",
     "dbaeumer.vscode-eslint",
-    "bradlc.vscode-tailwindcss",
-    "ms-vscode.vscode-typescript-next"
+    "bradlc.vscode-tailwindcss"
   ],
   "unwantedRecommendations": ["ms-vscode.vscode-json"]
 }

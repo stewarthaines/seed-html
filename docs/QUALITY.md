@@ -1,13 +1,19 @@
 # Quality gates
 
-A change is done when `npm run validate` passes. It runs the gates below; run it before saying a task is complete, and run the individual commands while you work.
+A small change is done when `npm run check:quick` passes; a branch or other work merges into `main` only when `npm run validate` passes. Validate runs every gate below across the whole repo, in about four minutes, including the coverage thresholds, the lint warning cap, and the app build booted by `npm run smoke` over HTTP and from `file://`.
+
+The quick check is narrower, and takes about a minute: type checks whole (they cannot be narrowed), ESLint and Prettier on the changed files, the unit tests that import a changed file, and the docs build when `docs/user`, `docs/site`, `CHANGELOG.md` or `package.json` changed. A change to tooling, test setup, or the files tests read from disk rather than import (`extensions/`, `plugins/`, `src/pwa/`, `index.html`) runs the whole unit suite. It does not check coverage, the warning cap, or the build. It compares the working tree with `HEAD`; `npm run check:quick -- --base main` covers everything since the branch left `main`.
+
+When the quick check reports no test files for a change, no unit test exercises it: say so when reporting the change, and consider whether it needs one (a story's play test, for a component).
+
+ESLint and Prettier keep caches in `node_modules/.cache/`, so repeat runs check only what changed; `npm run metrics` clears them first so release timings stay comparable.
 
 | Gate | Command | Passes when |
 | --- | --- | --- |
 | Types | `npm run check` | zero TypeScript and svelte-check errors |
 | Lint | `npm run lint` | zero errors and warnings under the `--max-warnings` cap |
 | Tests | `npm test` | all unit tests pass |
-| Build | `npm run build` | the single-file build succeeds |
+| Build | `npm run build`, then `npm run smoke` | the single-file build succeeds, boots over HTTP and from `file://`, and stays under the size budget in `scripts/smoke-build.js` |
 | Docs | `npm run check:docs` | the docs site builds and its internal links, anchors and image alt text check out |
 
 `npm run format` (Prettier) keeps formatting consistent; run it before committing.

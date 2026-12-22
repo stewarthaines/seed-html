@@ -67,6 +67,10 @@ const coverage = {};
 const tests = {};
 
 if (withValidate) {
+  // Lint and format:check keep caches for everyday runs; start them cold so
+  // each release's timings compare with the last.
+  for (const cache of ['eslint', 'prettier'])
+    rmSync(join(root, 'node_modules', '.cache', cache), { recursive: true, force: true });
   const steps = (scripts.validate ?? '')
     .split('&&')
     .map(part => part.trim().match(/^npm run (\S+)$/)?.[1])
@@ -113,7 +117,9 @@ if (withValidate) {
 /** @type {Record<string, number>} */
 const build = {};
 for (const step of ['build', 'build:plugins', 'build:docs']) {
-  if (scripts[step]) build[step] = run('npm', ['run', step]).seconds;
+  if (!scripts[step]) continue;
+  // Validate builds the app (for its smoke test); its time stands for both.
+  build[step] = step in validate ? validate[step] : run('npm', ['run', step]).seconds;
 }
 
 // --- sizes ----------------------------------------------------------------

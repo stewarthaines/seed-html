@@ -7,7 +7,7 @@ The user is the architect and runs the dev server, Storybook and deploys. Read t
 ## Invariants
 
 - **Runes only.** `$props`, `$state`, `$derived`, `$effect`, callback props, snippets, `onclick` attributes. No `export let`, top-level `$:`, `createEventDispatcher`, `<slot>` or `on:` directives; convert any you touch (conversion table in `docs/DEVELOPMENT.md`).
-- **Done means `npm run validate` passes**: zero TypeScript errors, lint under the warning cap, tests green, build succeeds. Fix what it reports; never raise the `--max-warnings` cap, and lower it when you remove warnings. Details in `docs/QUALITY.md`.
+- **Done means `npm run check:quick` passes for a small change, and `npm run validate` passes before any merge into `main`**: zero TypeScript errors, lint under the warning cap, tests green, the build succeeds and boots (`npm run smoke`). Fix what they report; never raise the `--max-warnings` cap, and lower it when you remove warnings. Details in `docs/QUALITY.md`.
 - **Tokens, not literals.** Every colour, size and radius in a component comes from `src/styles/tokens`; never a hex in a component `<style>`. `src/styles/design-language.md` is the visual reference. Buttons use the `.btn` utility classes.
 - **Logical CSS properties** (`margin-inline`, `padding-inline-start`, …) and full keyboard operability with ARIA labels are house style; RTL locales are scaffolded and must keep working.
 - **Do not enable aggressive Rollup treeshaking** (`moduleSideEffects: false` and friends): Svelte 5's signal registration is a runtime side effect and the build breaks at runtime.

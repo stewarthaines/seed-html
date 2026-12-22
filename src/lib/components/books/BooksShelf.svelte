@@ -30,6 +30,7 @@
     onGet,
     onUpdate,
     onCopy,
+    fetching = [],
   }: {
     books: Book[];
     currentBookId: string | null;
@@ -42,6 +43,8 @@
     /** Update a book here from the destination holding a newer copy. */
     onUpdate?: (id: string, destination: string) => void;
     onCopy?: (text: string) => void;
+    /** Books being fetched from a destination; their Get it or Update waits. */
+    fetching?: string[];
   } = $props();
 
   // Copied verbatim from WorkspaceItem.svelte's getRelativeTime so no new
@@ -185,21 +188,27 @@
           {/each}
         </p>
         {#if book.thereOnly}
+          {@const busy = fetching.includes(book.id)}
           <button
             type="button"
             class="btn btn-secondary btn-sm get"
-            onclick={() => onGet?.(book.id)}
+            aria-disabled={busy}
+            onclick={() => !busy && onGet?.(book.id)}
           >
-            {$t('Get it')}
+            {busy ? $t('Getting…') : $t('Get it')}
           </button>
         {:else}
           {#each (book.on ?? []).filter(place => place.newer) as place (place.destination)}
+            {@const busy = fetching.includes(book.id)}
             <button
               type="button"
               class="btn btn-secondary btn-sm get"
-              onclick={() => onUpdate?.(book.id, place.destination)}
+              aria-disabled={busy}
+              onclick={() => !busy && onUpdate?.(book.id, place.destination)}
             >
-              {$t('Update from {destination}', { destination: place.destination })}
+              {busy
+                ? $t('Getting the newer copy…')
+                : $t('Update from {destination}', { destination: place.destination })}
             </button>
           {/each}
         {/if}
@@ -207,6 +216,13 @@
     {/each}
   </div>
 {/if}
+
+<!-- Says a download has started; the button keeps focus but changes quietly. -->
+<p class="sr-only" role="status">
+  {#each books.filter(book => fetching.includes(book.id)) as book (book.id)}
+    {book.thereOnly ? $t('Getting…') : $t('Getting the newer copy…')}
+  {/each}
+</p>
 
 <style>
   .shelf-head {
@@ -353,6 +369,12 @@
 
   .get {
     align-self: flex-start;
+  }
+
+  /* Fetching: stays focusable (aria-disabled, not disabled) so focus isn't lost. */
+  .get[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: progress;
   }
 
   /* Reveal a book's menu trigger when its card is hovered or has focus within,

@@ -13,6 +13,7 @@ import type { BlobURLManagerConfig } from '../types.js';
 const mockFileStorage = {
   supportsDirectBlobURLs: vi.fn(),
   getFile: vi.fn(),
+  getFileInfo: vi.fn(),
   readFile: vi.fn(),
   readTextFile: vi.fn(),
   writeFile: vi.fn(),
@@ -388,7 +389,13 @@ describe('Blob URL Manager Integration', () => {
       manager = new BlobURLManager(config);
       manager.setActiveWorkspace('test-workspace');
       mockFileStorage.supportsDirectBlobURLs.mockReturnValue(true);
-      mockFileStorage.getFile.mockResolvedValue(new File(['test'], 'test.file'));
+      const file = new File(['test'], 'test.file');
+      mockFileStorage.getFile.mockResolvedValue(file);
+      // The stamp the staleness check compares: unchanged since the blob was made.
+      mockFileStorage.getFileInfo.mockResolvedValue({
+        size: file.size,
+        lastModified: new Date(file.lastModified),
+      });
     });
 
     it('should handle large EPUB with many assets efficiently', async () => {
@@ -408,10 +415,9 @@ describe('Blob URL Manager Integration', () => {
       expect(manager.getBlobURLCount()).toBe(80);
       expect(duration).toBeLessThan(1000); // Should complete in reasonable time
 
-      // Test caching efficiency
-      const cachedStartTime = Date.now();
-
-      // Request same URLs again - should be instant (cached)
+      // Request the same URLs again: each file's stamp is checked, but the
+      // URLs are reused, not remade (counted, not timed, so load can't flake it).
+      const urlsBefore = vi.mocked(URL.createObjectURL).mock.calls.length;
       const cachedPromises = [];
       for (let i = 0; i < 40; i++) {
         cachedPromises.push(manager.createBlobURL(`chapter${i}/image${i}.jpg`));
@@ -419,10 +425,8 @@ describe('Blob URL Manager Integration', () => {
 
       await Promise.all(cachedPromises);
 
-      const cachedDuration = Date.now() - cachedStartTime;
-
       expect(manager.getBlobURLCount()).toBe(80); // No change
-      expect(cachedDuration).toBeLessThan(100); // Should be much faster
+      expect(vi.mocked(URL.createObjectURL).mock.calls.length).toBe(urlsBefore);
     });
 
     it('should handle concurrent blob URL creation efficiently', async () => {

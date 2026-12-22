@@ -113,9 +113,22 @@
   }
 
   const THERE = 'there:';
+  // Cards whose Get it or Update is waiting on the plugin's download.
+  let fetching = $state<string[]>([]);
+
+  async function whileFetching(cardId: string, work: () => Promise<void>) {
+    if (fetching.includes(cardId)) return;
+    fetching = [...fetching, cardId];
+    try {
+      await work();
+    } finally {
+      fetching = fetching.filter(id => id !== cardId);
+    }
+  }
+
   async function handleGet(cardId: string) {
     const [remoteId, ...rest] = cardId.slice(THERE.length).split(':');
-    await getFromDestination(remoteId, rest.join(':'));
+    await whileFetching(cardId, () => getFromDestination(remoteId, rest.join(':')));
   }
 
   // Update from a Books card: the newer copy replaces the book here (the
@@ -126,7 +139,9 @@
       ? merged.presence[identifier]?.find(p => p.destination.name === destinationName)
       : undefined;
     if (identifier && place)
-      await getFromDestination(place.destination.id, place.book.key, identifier);
+      await whileFetching(workspaceId, () =>
+        getFromDestination(place.destination.id, place.book.key, identifier)
+      );
   }
 
   async function getFromDestination(remoteId: string, key: string, replace?: string) {
@@ -426,6 +441,7 @@
       {books}
       onGet={handleGet}
       onUpdate={handleUpdate}
+      {fetching}
       onCopy={handleCopy}
       currentBookId={currentWorkspaceId}
       isLoading={loading && workspaces.length === 0}
