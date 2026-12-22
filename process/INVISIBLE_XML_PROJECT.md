@@ -1,6 +1,6 @@
 # Invisible XML project: plan
 
-Status, 2026-12-22: phases 1 to 3 are built in the SEED.html project "invisible xml sample": an introduction and four recipes, packaged, epubcheck clean. The next step is the grammar for servings and measures, below. Working copies of the script and recipes are in `~/Projects/2026_ixml_recipes/`. The timings in the table are from Node; in the app each recipe renders in about 0.1 s.
+Status, 2026-12-22: phases 1 to 3 are built in the SEED.html project "invisible xml sample": an introduction and four recipes, packaged, epubcheck clean. The servings and measures are built in a second project, "ixml grammars", with small grammars inside djot chapters (below). Working copies of the script and recipes are in `~/Projects/2026_ixml_recipes/`. The timings in the table are from Node; in the app each recipe renders in about 0.1 s.
 
 ## Short answer
 
@@ -137,17 +137,38 @@ Stay with Grammix. It is already one classic script that loads as a global, it i
 1. **One recipe (done).** New SEED.html project from the old sample's Grammix extension. `transformText.js` holds the grammar in `String.raw` and does four things: compiles once if the iframe keeps state between renders (to check), parses, removes the XML declaration, and shows a readable message when the result is `failed` or `ambiguous`. The old transform only caught exceptions, and Grammix reports both in its output instead. Done when the recipe above renders and a deliberate typo shows its line number.
 2. **A usable format (done, with the four demo recipes and the walnut sauce).** Add emphasis in steps and notes, optional facts and introduction, and ingredient groups ("For the sauce"). Each addition gets a small passing sample and is checked for ambiguity. Done when five real recipes parse without bending the text to suit the grammar.
 3. **A book (done).** Stylesheet adapted from the demo, and a prose introduction. A chapter uses the recipe grammar unless its frontmatter says `grammar: prose`. Package and validate.
-4. **Servings and measures.** See the next section.
+4. **Servings and measures (done, in the second project).** See the next section.
 
 Main risk: one mistake anywhere loses the whole chapter preview. Short chapters, one recipe each, keep that bearable. Parsing block by block would contain errors better, at the cost of splitting the text in JavaScript first.
 
-## Next: a grammar for servings and measures
+## Second project: small grammars inside djot chapters
 
-The aim beyond this book is to explore concise grammars for particular kinds of text, starting with the demo's choices: each amount varies by serving (1x, 2x, 4x) and by measure (grams, ounces, cups).
+Three ways of using ixml in a book were compared. A grammar that writes the page itself (the first project) is cluttered with HTML names. A grammar that only names the parts of a whole recipe, drawn by a script, took 22 rules against 33. Grammars for labelled blocks inside djot chapters, the one chosen, take 4 rules for the times and 10 for the ingredients: djot handles the prose, a mistake spoils one block instead of the chapter, and each new idea is another labelled block. The cost is that nothing checks the recipe as a whole.
 
-The demo writes that grid out in full on every line: `400g | 800g | 1.6kg / 14 oz | 1¾ lb | 3½ lb / 2 cups | 4 cups | 8 cups`. A grammar can parse it as it stands and label each cell by its position. The open question is whether a shorter notation can say the same. Two facts limit it: a grammar cannot do arithmetic, so doubling needs a script after the parse; and the demo's values are rounded by hand (400g is 14 oz), so not every cell can be calculated.
+Working copies and a test script are in `~/Projects/2026_ixml_grammars/`.
 
-The buttons themselves come from the Reader choices extension, which the grammar's output would need to match.
+- **Where the grammars live.** A chapter with the id `grammars`, at the back of the book, one code block for each, labelled `ixml-<name>`. The transform reads that chapter's source directly. The alternatives were chapter frontmatter (the grammar must sit inside YAML, where a mistake drops the whole block with only a console message), the DOM script, a block beside each use, a separate `.ixml` file, and an extension. An extension suits a grammar that has settled and is wanted in a second book.
+- **How a block renders.** djot leaves a code block labelled `ingredients` alone; the DOM script parses it with the grammar of that name and draws the result. A grammar with no drawing shows the XML it produces, which is where a new one starts.
+- **Reader choices needs no change.** It wants inline code holding the full grid of amounts, inside a block with a `serves` attribute.
+- **Amounts are written once for each measure:** `[400g / 14 oz / 2 cups]`. The script doubles them for the larger servings. That reproduces 66 of the demo's 68 series; the two rounded by hand are written out, `[⅔ cup | 1¼ cups | 2½ cups]`. All four recipes match the demo at every serving and measure.
+- **djot labels are one word.** A block labelled `ixml ingredients` becomes inline code, hence the hyphen.
+- **Grammix compiles a broken grammar without complaint** and then blames the text. The report is in the compiled grammar's `toString()`, and undefined names can be found in its `rules`; the script shows both beside the grammar.
+- **A changed grammar doesn't re-render other chapters.** Render the whole book before packaging.
+
+```
+ingredients: group++gap.
+      group: name, (-#a, item)+.
+       name: ~["-"; #a], ~[#a]*.
+       item: -"- ", amount?, food.
+     amount: -"[", measure++(-" / "), -"]".
+    measure: serving++(-" | ").
+    serving: ~["/|]"; #a]+.
+       food: (~["[_"; #a] ; note)+.
+       note: -"_", ~["_"; #a]+, -"_".
+       -gap: -#a, -#a+.
+```
+
+Possible next steps: a grammar for another kind of text in the same book, to see whether the shared part holds; then an `ixml` extension with the finding, parsing and error reporting, each book supplying its grammars and drawings.
 
 ## Grammar for the prose chapter
 
