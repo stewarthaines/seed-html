@@ -1,0 +1,171 @@
+# Invisible XML project: plan
+
+Status, 2026-12-22: phases 1 to 3 are built in the SEED.html project "invisible xml sample": an introduction and four recipes, packaged, epubcheck clean. The next step is the grammar for servings and measures, below. Working copies of the script and recipes are in `~/Projects/2026_ixml_recipes/`. The timings in the table are from Node; in the app each recipe renders in about 0.1 s.
+
+## Short answer
+
+Markdown-like input works, and it is fast with a well-formed grammar. It is a weak reason to use ixml, though: djot, carve and markdown-it already do it better and never refuse a chapter. ixml earns its place where the text has a structure that Markdown can't name. The proposal is a small **recipe book**: Markdown-like punctuation, with a grammar that knows what an ingredient, an amount and a step are.
+
+## What went wrong last time
+
+The December 2025 sample ("Invisible XML Sample") used Grammix with two grammars, chosen by `_t` in the chapter id.
+
+- **The Textile grammar was ambiguous, and that is what hung.** Its plain-text rule, `char = ~["*"; "%"; #a]`, leaves out `_`. So `_emphasis_` is valid both as emphasis and as ordinary characters, and the time taken explodes as emphasised phrases are added.
+- **Adding `"_"` to that exclusion fixes it.** Nothing else in the grammar changed.
+- **The Markdown grammar was never slow.** It was limited (no lists) and fussy about trailing newlines.
+- **SEED.html cannot interrupt it.** The transform timeout is 3 s, but the parser runs synchronously, so the timer can't fire until the parse ends.
+
+| Grammar | Characters | Emphasised phrases | Parse time |
+| --- | --- | --- | --- |
+| Textile, as written | 678 | 8 | 0.3 s |
+| Textile, as written | 848 | 10 | 1.3 s |
+| Textile, as written | 1,018 | 12 | 6.2 s |
+| Textile, as written | about 1,190 | 14 | over 15 s, stopped |
+| Textile, `_` excluded | 1,188 | 14 | 0.06 s |
+| Textile, `_` excluded | 5,098 | 60 | 0.3 s |
+| Old Markdown | 6,999 | 40 | 0.3 s |
+| New Markdown-like (below) | 9,988 | 90 | 0.8 s |
+| New Markdown-like (below) | 29,968 | 270 | 2.8 s |
+
+Single runs, three at a time, so read them as orders of magnitude. Compiling a grammar took a further 0.2 to 0.5 s, and the old transform recompiled on every render.
+
+## How to think about a grammar
+
+An ixml grammar describes the whole chapter at once. It is not a list of find-and-replace rules, there is no "first rule wins", and nothing falls through to a default. If two readings fit, the parser finds both. If none fits, the chapter fails.
+
+1. **Every choice is settled by the next character.** Give each kind of block its own first character, and exclude those characters from the start of a paragraph.
+2. **A character that opens markup is excluded from plain text.** This is the rule the Textile grammar broke.
+3. **Separators go between things (`block++gap`), never optionally on both sides.**
+4. **Nothing that repeats may match empty.**
+5. **Grow it one rule at a time, with a tiny input.** Grammix marks an ambiguous result with `ixml:state="ambiguous"`. Treat that as an error, even when the output looks right.
+
+The notation: `-name` leaves out the element but keeps its content, `-"x"` drops the character, `@name` makes an attribute, `+"x"` inserts text that isn't in the source, `a++b` is one or more `a` separated by `b`, and `#a` is a newline. `name > li` outputs the rule as `<li>`; renaming is newer than the 1.0 specification, but Grammix supports it.
+
+## Which syntax fits
+
+**Good fits** have regular, line-based records: recipes, glossaries and dictionaries, plays, catalogues, timetables, bibliographies. The published ixml case studies are of this kind (CSV, bibliography entries, IPv6 addresses, `ls -l` output), with a simple Markdown among them.
+
+**Poor fits** are full Markdown and free prose. Markdown accepts every input, and settles `5 * 3` or `snake_case` by looking at context. In a simple grammar those characters stop the whole chapter: both failed in testing. Nested lists are harder still, because plain ixml can't compare indentation depths.
+
+The middle ground is Markdown's look with stricter rules: one character per meaning, blank lines between blocks, no nesting inside emphasis.
+
+## Input format
+
+```
+# Lobio
+Serves: 4–6
+Prep: 20 min
+
+A thick stew of red beans finished with walnuts, garlic and herbs.
+
+## Ingredients
+
+### For the beans
+
+- `400g` dried red kidney beans
+- salt and dried chilli, _to taste_
+
+## Method
+
+### Cooking the beans
+
+1. Drain the beans and put them in a large pot.
+```
+
+The facts, the introduction and the `###` groups are optional. The two `##` headings can say anything, in any language: the grammar tells the sections apart by their lists.
+
+Phase 1 used `- walnuts: 200 g; ground`. The four recipes of the Georgian Recipes Demo changed that. A grammar cannot reorder text, so the source must follow the printed order, amount first, and the backticks mark where the amount ends. The recipes' ingredients and method come out word for word as the demo prints them at its first setting (metric, smallest serving).
+
+Left out: the demo's serving and measure choices (`400g | 800g | 1.6kg / 14 oz | …`). The conversion kept the first value only.
+
+The recipe rules, followed by the rules both grammars share:
+
+```
+       recipe > section: recipe-class, title, facts?, gap, intro?, cook.
+  @recipe-class > class: +"recipe".
+
+             facts > dl: times-class, (-#a, fact)+.
+   @times-class > class: +"times".
+             fact > div: time-class, label, -": ", value.
+    @time-class > class: +"time".
+             label > dt: ~[":"; #a]+.
+             value > dd: line.
+
+                 -intro: (para, gap)+.
+               para > p: ~["#_\"; #60; #a], text? ; marked, text?.
+
+             cook > div: cook-class, ingredients, gap, method.
+    @cook-class > class: +"cook".
+
+  ingredients > section: ingredients-class, heading, gap, (items ; item-group++gap).
+@ingredients-class > class: +"ingredients".
+   item-group > section: subheading, gap, items.
+
+       method > section: method-class, heading, gap, (steps ; step-group++gap).
+  @method-class > class: +"method".
+   step-group > section: subheading, gap, steps.
+             steps > ol: step++(-#a).
+              step > li: -["0"-"9"]+, -". ", text.
+```
+
+```
+             title > h1: -"# ", line.
+             items > ul: item++(-#a).
+              item > li: -"- ", text.
+           heading > h2: -"## ", line.
+        subheading > h3: -"### ", line.
+                  -text: (~["_\"; #60; #a] ; marked)+.
+                -marked: em ; amount ; escaped.
+                     em: -"_", ~["_"; #a]+, -"_".
+          amount > span: amount-class, -#60, ~[#60; #a]+, -#60.
+  @amount-class > class: +"amount".
+               -escaped: -"\", ["_\#-"; #60].
+                  -line: ~[#a]+.
+                   -gap: -#a, -#a+.
+```
+
+## Parser
+
+Stay with Grammix. It is already one classic script that loads as a global, it is LGPL 2.1 or later, and its error messages name the line, column and expected characters. The alternatives:
+
+- **jωiXML** needs SaxonJS and has no documented plain JavaScript call. It remains the better place to develop a grammar, as you found last time.
+- **Markup Blitz** reports passing the whole community test suite, but is Java only.
+- **rustixml** is small WebAssembly, but its README reports 41 of 49 tests passing and incomplete left recursion. It ships as an ES module, and its npm package was not found on 2026-12-22.
+
+## Phases
+
+1. **One recipe (done).** New SEED.html project from the old sample's Grammix extension. `transformText.js` holds the grammar in `String.raw` and does four things: compiles once if the iframe keeps state between renders (to check), parses, removes the XML declaration, and shows a readable message when the result is `failed` or `ambiguous`. The old transform only caught exceptions, and Grammix reports both in its output instead. Done when the recipe above renders and a deliberate typo shows its line number.
+2. **A usable format (done, with the four demo recipes and the walnut sauce).** Add emphasis in steps and notes, optional facts and introduction, and ingredient groups ("For the sauce"). Each addition gets a small passing sample and is checked for ambiguity. Done when five real recipes parse without bending the text to suit the grammar.
+3. **A book (done).** Stylesheet adapted from the demo, and a prose introduction. A chapter uses the recipe grammar unless its frontmatter says `grammar: prose`. Package and validate.
+4. **Servings and measures.** See the next section.
+
+Main risk: one mistake anywhere loses the whole chapter preview. Short chapters, one recipe each, keep that bearable. Parsing block by block would contain errors better, at the cost of splitting the text in JavaScript first.
+
+## Next: a grammar for servings and measures
+
+The aim beyond this book is to explore concise grammars for particular kinds of text, starting with the demo's choices: each amount varies by serving (1x, 2x, 4x) and by measure (grams, ounces, cups).
+
+The demo writes that grid out in full on every line: `400g | 800g | 1.6kg / 14 oz | 1¾ lb | 3½ lb / 2 cups | 4 cups | 8 cups`. A grammar can parse it as it stands and label each cell by its position. The open question is whether a shorter notation can say the same. Two facts limit it: a grammar cannot do arithmetic, so doubling needs a script after the parse; and the demo's values are rounded by hand (400g is 14 oz), so not every cell can be calculated.
+
+The buttons themselves come from the Reader choices extension, which the grammar's output would need to match.
+
+## Grammar for the prose chapter
+
+A title, then paragraphs, `##` headings and lists in any order, using the shared rules above.
+
+```
+        prose > section: prose-class, title, (gap, block)+.
+   @prose-class > class: +"prose".
+                 -block: heading ; prose-para ; items.
+         prose-para > p: ~["#-_\"; #60; #a], text? ; marked, text?.
+```
+
+## Sources
+
+- [Invisible XML specification and implementations](https://invisiblexml.org/)
+- [Ambiguity in iXML and how to control it](https://www.balisage.net/Proceedings/vol28/html/Tovey-Walsh01/BalisageVol28-Tovey-Walsh01.html), Norm Tovey-Walsh, 2023
+- [Advanced ixml hands on](https://homepages.cwi.nl/~steven/Talks/2025/11-06-ixml), Steven Pemberton, 2025
+- [Invisible XML case studies](https://homepages.cwi.nl/~steven/Talks/2026/06-06-prague-tutorial/), Steven Pemberton, 2026
+- [Pemberton's Markdown grammar](https://homepages.cwi.nl/~steven/ixml/advanced/examples/markdown.ixml), the base of the 2025 one
+- [jωiXML](https://github.com/johnlumley/jwiXML), [Markup Blitz](https://github.com/GuntherRademacher/markup-blitz), [rustixml](https://docs.rs/crate/rustixml/0.2.0/source/NPM_README.md)
+- [The December 2025 write-up](https://blog.stewarthaines.com/2025/12/invisible-xml-to-epub-3.html)
