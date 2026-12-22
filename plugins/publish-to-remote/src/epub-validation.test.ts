@@ -59,21 +59,29 @@ describe('validateEpub mapping', () => {
     });
   });
 
-  it('counts fatal as an error and folds usage to info', async () => {
+  it('counts fatal as an error, and reports only the usage note worth acting on', async () => {
     mockValidate.mockResolvedValue({
       ...baseResult,
       valid: false,
       fatalCount: 1,
-      usageCount: 1,
+      usageCount: 2,
       messages: [
         { id: 'F', severity: 'fatal', message: 'boom' },
-        { id: 'U', severity: 'usage', message: 'fyi' },
+        { id: 'HTM-060b', severity: 'usage', message: 'viewport ignored' },
+        { id: 'OPF-096b', severity: 'usage', message: 'no hyperlink' },
       ],
     });
 
     const report = await validateEpub(epubFile());
     expect(report.errorCount).toBe(1); // fatalCount + errorCount
-    expect(report.messages.map((m) => m.level)).toEqual(['error', 'info']);
+    expect(report.messages.map((m) => [m.id, m.level])).toEqual([
+      ['F', 'error'],
+      ['OPF-096b', 'warning'],
+    ]);
+    expect(report.warningCount).toBe(1);
+    expect(mockValidate).toHaveBeenCalledWith(expect.anything(), {
+      includeUsage: true,
+    });
   });
 
   it('omits location when epubcheck provides none', async () => {

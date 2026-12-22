@@ -23,12 +23,17 @@ export interface ValidationReport {
 }
 
 // epubcheck severities: fatal | error | warning | info | usage. Fold to the three
-// the report renders so fatals count as errors and usage notes read as info.
+// the report renders so fatals count as errors.
 function toLevel(severity: string): 'error' | 'warning' | 'info' {
   if (severity === 'fatal' || severity === 'error') return 'error';
   if (severity === 'warning') return 'warning';
   return 'info';
 }
+
+// epubcheck leaves usage notes out by default, and rightly: most describe normal books
+// (a viewport line in every chapter, a font-face rule). This one is reported, as a warning:
+// a non-linear chapter with no link to it, which is an error unless the book has scripts.
+const USAGE_AS_WARNING = new Set(['OPF-096b']);
 
 export interface ValidationSummary {
   error: number;
@@ -38,7 +43,7 @@ export interface ValidationSummary {
 
 /**
  * Per-level message counts for a compact at-a-glance summary. Derived from the
- * messages (which already fold fatal→error and usage→info), so it covers every
+ * messages (which already fold fatal→error), so it covers every
  * epubcheck severity and matches the report's own error/warning counts.
  */
 export function summarizeReport(report: ValidationReport): ValidationSummary {
@@ -54,11 +59,16 @@ export async function validateEpub(
   const buffer = await file.arrayBuffer();
 
   try {
-    const result = await EpubCheck.validate(new Uint8Array(buffer));
+    const result = await EpubCheck.validate(new Uint8Array(buffer), {
+      includeUsage: true,
+    });
 
-    const messages: ValidationReport['messages'] = (result.messages ?? []).map(
-      (msg) => ({
-        level: toLevel(msg.severity),
+    const messages: ValidationReport['messages'] = (result.messages ?? [])
+      .filter(
+        (msg) => msg.severity !== 'usage' || USAGE_AS_WARNING.has(msg.id ?? ''),
+      )
+      .map((msg) => ({
+        level: msg.severity === 'usage' ? 'warning' : toLevel(msg.severity),
         id: msg.id || undefined,
         message: msg.message,
         // The path lives at msg.location.path (not msg.path) — this is what was missing.
@@ -70,17 +80,16 @@ export async function validateEpub(
             }
           : undefined,
         suggestion: msg.suggestion || undefined,
-      }),
-    );
+      }));
 
     return {
       filename: file.name,
       identifier,
       isValid: result.valid,
       timestamp: Date.now(),
-      // Use epubcheck's own counts so fatal errors are included.
+      // epubcheck's own count, so fatal errors are included.
       errorCount: result.fatalCount + result.errorCount,
-      warningCount: result.warningCount,
+      warningCount: messages.filter((m) => m.level === 'warning').length,
       messages,
     };
   } catch (error) {

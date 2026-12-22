@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The Invisible XML extension lets a book define small languages of its own for recipes, glossaries and other structured text, with an example to start from.
+- Validation points out a chapter left out of the reading order that nothing links to.
 
 ### Changed
 

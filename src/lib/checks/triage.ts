@@ -127,6 +127,10 @@ const EPUBCHECK_EXACT: Record<string, CheckTriage> = {
   'OPF-054': { category: 'fixable', remedy: 'metadata' },
   'OPF-085': { category: 'fixable', remedy: 'metadata' },
   'OPF-092': { category: 'fixable', remedy: 'metadata' },
+  // A non-linear chapter that nothing links to: the author adds a link (or puts the
+  // chapter in the reading order). OPF-096b is the same finding in a book with scripts.
+  'OPF-096': { category: 'fixable', remedy: 'source-text' },
+  'OPF-096b': { category: 'fixable', remedy: 'source-text' },
 };
 
 const EPUBCHECK_PREFIX: Record<string, CheckTriage> = {

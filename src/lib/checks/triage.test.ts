@@ -53,6 +53,10 @@ describe('triageEpubcheckMessage', () => {
   it('routes accessibility metadata and metadata-content codes to metadata', () => {
     expect(triageEpubcheckMessage('ACC-004')).toEqual({ category: 'fixable', remedy: 'metadata' });
     expect(triageEpubcheckMessage('OPF-092')).toEqual({ category: 'fixable', remedy: 'metadata' });
+    expect(triageEpubcheckMessage('OPF-096b')).toEqual({
+      category: 'fixable',
+      remedy: 'source-text',
+    });
   });
 
   it('marks generated-container families as app bugs', () => {
