@@ -544,16 +544,21 @@ function describeLaidOut(
         const { x, y } = box(el.getBoundingClientRect());
         page.items.push({ kind: 'anchor', name: anchorId, x, y });
       }
-      const link = el.localName === 'a' ? linkTargetOf(el.getAttribute('href') ?? '') : null;
+      // Everything in a picture is part of it: its label stands for the whole.
+      const inPicture = structure[struct].type === 'Figure';
+      const link =
+        el.localName === 'a' && !inPicture ? linkTargetOf(el.getAttribute('href') ?? '') : null;
       // An element standing for one picture (a score's lines) is the Figure.
       const picture = el.getAttribute('role') === 'img' && el.querySelector('svg') !== null;
-      const here = picture
-        ? figureFor(el, struct, el.getAttribute('aria-label'))
-        : link
-          ? structFor(el, struct, { type: 'Link' })
-          : el.hasAttribute('data-ref')
-            ? structFor(el, struct)
-            : struct;
+      const here = inPicture
+        ? struct
+        : picture
+          ? figureFor(el, struct, el.getAttribute('aria-label'))
+          : link
+            ? structFor(el, struct, { type: 'Link' })
+            : el.hasAttribute('data-ref')
+              ? structFor(el, struct)
+              : struct;
       if (link) {
         structure[here].link = link;
         // A box per line of the link on this page, and any image in it.
@@ -882,15 +887,12 @@ function describeLaidOut(
         ...content,
         ...(style.overflowX === 'visible' ? {} : { clip: true as const }),
         parts: drawn.parts,
-        struct: decorative
-          ? null
-          : structure[struct].type === 'Figure'
-            ? struct
-            : figureFor(svg, struct, name),
+        struct: decorative ? null : figureFor(svg, struct, name),
       });
     };
 
     const figureFor = (img: Element, struct: number, alt: string | null): number => {
+      if (structure[struct].type === 'Figure') return struct;
       const figure = structFor(img, struct, { type: 'Figure', alt: alt?.trim() });
       // In a group of blocks (a `figure`, a section) the image is a block.
       if (GROUPING_TYPES.has(structure[struct].type)) structure[figure].placement = 'Block';

@@ -1,6 +1,6 @@
 # Drawings in the accessible PDF
 
-Status: plan, 2026-12-23, reviewed by Fable (whose test script drew a sample score this way with PDFKit) and then simplified. Phase 1 is built on branch `pdf-svg-scores` (`src/lib/pdf/svg-drawing.ts`, `drawDrawing` in the writer); the bulletin itself is still to check. Follows "Inline `svg`" in ACCESSIBLE_PDF_PDFKIT.md, "Later, for other books". The book that asks for it is Polyphony Bulletin #39.
+Status: plan, 2026-12-23, reviewed by Fable (whose test script drew a sample score this way with PDFKit) and then simplified. Phase 1 is built on branch `pdf-svg-scores` (`src/lib/pdf/svg-drawing.ts`, `drawDrawing` in the writer). The bulletin's scores were checked by eye in its Firefox export on 2026-12-23, after `%%vocalfont Sylfaen 16` was added to each. veraPDF then found each score line tagged as a figure of its own inside the labelled one; everything inside a picture is now part of that one figure. Follows "Inline `svg`" in ACCESSIBLE_PDF_PDFKIT.md, "Later, for other books". The book that asks for it is Polyphony Bulletin #39.
 
 ## Problem
 
