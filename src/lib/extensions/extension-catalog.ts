@@ -68,6 +68,9 @@ export interface GeneratorManifest {
   script: string;
   /** Optional license file for the generator script (bundled into SOURCE/). */
   license?: string;
+  /** Manifest href of the stylesheet this generator writes whole (e.g.
+   *  'Styles/theme.css'). Absent: it inserts source text into the chapter. */
+  target?: string;
   options: GeneratorOption[];
 }
 
@@ -256,6 +259,7 @@ export function normalizeGenerator(value: unknown): GeneratorManifest | null {
     description: asString(g.description),
     script: g.script,
     license: asString(g.license),
+    target: asString(g.target),
     options: asGeneratorOptionArray(g.options),
   };
 }

@@ -29,7 +29,7 @@
   import MediaBrowserPanel from '$lib/components/spine/MediaBrowserPanel.svelte';
   import LineNumberGutter from '$lib/components/spine/LineNumberGutter.svelte';
   import BookMenu, { type MenuItem } from '$lib/components/books/BookMenu.svelte';
-  import type { GeneratorRunner } from '$lib/generators/generator-store.js';
+  import { generatorsForOpenFiles, type GeneratorRunner } from '$lib/generators/generator-store.js';
   import { isRtlLanguage } from '$lib/epub/language-direction.js';
   import { primaryLanguage } from '$lib/epub/opf-utils.js';
   import { convertManifestPathToXHTMLPath } from '$lib/epub/path-utils.js';
@@ -114,6 +114,8 @@
       value: string;
       label: string;
       path: string;
+      /** Manifest href, for a file in the manifest. */
+      href?: string;
       type:
         | 'text'
         | 'locale-text'
@@ -127,6 +129,8 @@
       value: string;
       label: string;
       path: string;
+      /** Manifest href, for a file in the manifest. */
+      href?: string;
       type:
         | 'text'
         | 'locale-text'
@@ -275,6 +279,20 @@
     if (!textarea) return;
     // Through the browser's editing, so Cmd-Z can take it out again.
     insertIntoTextarea(textarea, clipText);
+  }
+
+  // A generator's stylesheet takes the place of the open one, through the
+  // browser's editing so Cmd-Z brings the old one back.
+  async function replaceStylesheet(href: string, css: string): Promise<void> {
+    const pane = selectedFile1?.href === href ? 1 : 2;
+    // The Changes view stands in for the textarea.
+    if (pane === 1) showDiff1 = false;
+    else showDiff2 = false;
+    await tick();
+    const textarea = pane === 1 ? pane1Textarea : pane2Textarea;
+    if (!textarea) throw new Error(`${href} is not open`);
+    textarea.setSelectionRange(0, textarea.value.length);
+    insertIntoTextarea(textarea, css);
   }
 
   // A recording from the audio plugin, or a map from the place-maps plugin,
@@ -711,11 +729,20 @@
 
   let textareaSelection = $state<{ start: number; end: number } | null>(null);
 
-  let hasGenerators = $derived(!!generatorRunner && generatorRunner.generators.length > 0);
   // A text source pane is active (so inserting at the caret makes sense).
   let textPaneActive = $derived(
     (pane1SelectedFile === 'text' && editorMode === 'single') ||
       (editorMode === 'dual' && (pane1SelectedFile === 'text' || pane2SelectedFile === 'text'))
+  );
+
+  // The files in the visible panes, by manifest href.
+  const openHrefs = $derived(
+    [selectedFile1?.href, editorMode === 'dual' ? selectedFile2?.href : undefined].filter(
+      (href): href is string => !!href
+    )
+  );
+  const offeredGenerators = $derived(
+    generatorsForOpenFiles(generatorRunner?.generators ?? [], textPaneActive, openHrefs)
   );
 
   // Check if workspace has audio files (derived reactive)
@@ -763,7 +790,7 @@
     if (textPaneActive && midiPluginUrl) {
       list.push({ id: 'midi', label: $t('MIDI Note Entry') });
     }
-    if (textPaneActive && hasGenerators) {
+    if (offeredGenerators.length > 0) {
       list.push({ id: 'generators', label: $t('Generators') });
     }
     return list;
@@ -1336,10 +1363,15 @@
     </div>
   {/if}
 
-  {#if generatorPanelVisible && generatorRunner && hasGenerators && textPaneActive}
+  {#if generatorPanelVisible && generatorRunner && offeredGenerators.length > 0}
     <div class="generator-editor-panel">
       {@render insertPanelClose($t('Generators'))}
-      <GeneratorPanel runner={generatorRunner} onInsert={insertClipDirective} />
+      <GeneratorPanel
+        runner={generatorRunner}
+        generators={offeredGenerators}
+        onInsert={insertClipDirective}
+        onApply={replaceStylesheet}
+      />
     </div>
   {/if}
 

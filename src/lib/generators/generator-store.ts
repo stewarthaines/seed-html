@@ -2,7 +2,8 @@
  * Generator store — per-project generator persistence + discovery.
  *
  * A generator is a script that *produces* source text inserted into the editor at
- * the caret (vs. transforms, which convert content in the render pipeline). Each
+ * the caret (vs. transforms, which convert content in the render pipeline), or, with
+ * a `target` in its manifest, the whole of one stylesheet. Each
  * generator lives self-contained under `SOURCE/generators/<id>/`:
  *
  *   SOURCE/generators/<id>/generator.json   # a GeneratorManifest
@@ -40,6 +41,21 @@ export interface GeneratorRunner {
   loadValues: (id: string) => Promise<Record<string, unknown>>;
   /** Persist the option values a user just ran with. */
   saveValues: (id: string, values: Record<string, unknown>) => Promise<void>;
+}
+
+/**
+ * The generators that can act on what the editor has open: those that insert source
+ * text when the chapter's text is open, and those that write a stylesheet when that
+ * stylesheet is (`openHrefs`: the manifest hrefs of the files in the panes).
+ */
+export function generatorsForOpenFiles(
+  generators: InstalledGenerator[],
+  textOpen: boolean,
+  openHrefs: string[]
+): InstalledGenerator[] {
+  return generators.filter(({ manifest }) =>
+    manifest.target ? openHrefs.includes(manifest.target) : textOpen
+  );
 }
 
 const MANIFEST_FILE = 'generator.json';

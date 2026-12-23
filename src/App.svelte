@@ -597,6 +597,8 @@
   // Bumped to make the manifest table reload its SOURCE file list after a
   // SOURCE/data/ file is deleted (such deletes don't change content.opf).
   let manifestRefreshToken = $state(0);
+  /** Bumped when Settings changes the book, so the editor re-reads its generators. */
+  let settingsRevision = $state(0);
 
   // Navigation preview state, stamped with the project it was rendered for.
   let navigationPreview = $state<{ xhtml: string; workspaceId: string } | null>(null);
@@ -2806,6 +2808,7 @@
             {photoPluginUrl}
             {placeMapsPluginUrl}
             {midiPluginUrl}
+            {settingsRevision}
             onPreviewUpdate={handleSpinePreviewUpdate}
             onWorkspaceUpdate={updatedWorkspace => {
               if (appState) appState.workspace = updatedWorkspace;
@@ -2986,6 +2989,7 @@
       onExtensionAssets={handleExtensionAssets}
       onWorkspaceFilesChanged={id => appState?.invalidateWorkspaceCache(id)}
       onSettingsChanged={() => {
+        settingsRevision += 1;
         // Reload workspace + EPUB settings in AppState after they're changed in
         // SettingsView, so the print preview and PDF export see new print settings.
         if (appState?.currentWorkspaceId) {

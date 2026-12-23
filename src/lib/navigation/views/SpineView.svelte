@@ -78,6 +78,7 @@
     photoPluginUrl = null,
     placeMapsPluginUrl = null,
     midiPluginUrl = null,
+    settingsRevision = 0,
     onPreviewUpdate,
     onWorkspaceUpdate,
     pendingEditorSelection = null,
@@ -103,6 +104,8 @@
     placeMapsPluginUrl?: string | null;
     /** midi-note-entry plugin entry, when available + enabled; null hides its panel. */
     midiPluginUrl?: string | null;
+    /** Changes when Settings changes the book, which may add or edit a generator. */
+    settingsRevision?: number;
     onPreviewUpdate?: (detail: {
       xhtmlContent: string;
       /** The XHTML as written to the workspace this render (no blob URLs).
@@ -207,6 +210,11 @@
       availableGenerators = [];
     }
   }
+
+  // A chapter load reads the generators itself; this is for changes in between.
+  $effect(() => {
+    if (settingsRevision > 0) untrack(() => void refreshGenerators());
+  });
 
   // What the editor's generator panel needs — runs through the preview manager so the
   // generator gets the same brokered file-access ctx as a transform. Null/empty hides

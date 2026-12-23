@@ -23,6 +23,7 @@
 
   let {
     workspaceId,
+    stylesheets = [],
     readOnly = false,
     group = 'project-settings',
     open = false,
@@ -30,6 +31,8 @@
     framed = true,
   }: {
     workspaceId: string;
+    /** Manifest hrefs of the book's stylesheets, which a generator can write. */
+    stylesheets?: string[];
     /** Read-only book: generators can't be created, edited or removed. */
     readOnly?: boolean;
     /** Accordion group this section belongs to (SettingsSection `name`). */
@@ -61,6 +64,12 @@
 
   let name = $state('');
   let description = $state('');
+  // Manifest href of the stylesheet the generator writes; '' = chapter text.
+  let target = $state('');
+  // A target no longer in the book stays listed, so saving doesn't change it.
+  const targetChoices = $derived(
+    target && !stylesheets.includes(target) ? [...stylesheets, target] : stylesheets
+  );
   let optionRows = $state<OptionRow[]>([]);
   let saving = $state(false);
   // Non-null while editing an existing generator (its id); null = creating a new one.
@@ -181,6 +190,7 @@
     editingId = gen.manifest.id;
     name = gen.manifest.name;
     description = gen.manifest.description ?? '';
+    target = gen.manifest.target ?? '';
     optionRows = toOptionRows(gen.manifest.options);
   }
 
@@ -199,16 +209,24 @@
   function buildBoilerplate(
     genName: string,
     genDescription: string,
-    options: GeneratorOption[]
+    options: GeneratorOption[],
+    genTarget: string
   ): string {
     const optionDocs = options.length
       ? options.map(o => ` *   options.${o.name} (${jsdocType(o.type)}) — ${o.label}`).join('\n')
       : ' *   (this generator has no options)';
     const descBlock = genDescription ? ` * ${genDescription}\n *\n` : ' *\n';
+    const purpose = genTarget
+      ? ` * Produces the whole of ${genTarget}. Return a string of CSS; it replaces what the\n * stylesheet holds.`
+      : ` * Produces source text that is inserted at the editor caret. Return a string in\n * your project's source format — it is run through the text transform afterwards.`;
+    const placeholder = genTarget
+      ? `  // Build and return the stylesheet. This placeholder returns only a comment.
+  return '/* Hello, world! */\\n';`
+      : `  // Build and return the text to insert. This placeholder returns a greeting.
+  return 'Hello, world!';`;
     return `/**
  * Generator: ${genName}
-${descBlock} * Produces source text that is inserted at the editor caret. Return a string in
- * your project's source format — it is run through the text transform afterwards.
+${descBlock}${purpose}
  *
  * @param {object} ctx - read-only project context:
  *   ctx.idref                       - id of the chapter this was invoked in
@@ -218,11 +236,10 @@ ${descBlock} * Produces source text that is inserted at the editor caret. Return
  *   ctx.writeSourceText(path, text) - write a file under SOURCE/data/ (async)
  * @param {object} options - values entered in the generator's form:
 ${optionDocs}
- * @returns {string} the text to insert
+ * @returns {string} ${genTarget ? 'the stylesheet' : 'the text to insert'}
  */
 function generateText(ctx, options) {
-  // Build and return the text to insert. This placeholder returns a greeting.
-  return 'Hello, world!';
+${placeholder}
 }
 `;
   }
@@ -230,6 +247,7 @@ function generateText(ctx, options) {
   function resetForm(): void {
     name = '';
     description = '';
+    target = '';
     optionRows = [];
     editingId = null;
   }
@@ -256,10 +274,10 @@ function generateText(ctx, options) {
         }
         const script = await readGeneratorScript(fileStorage, workspaceId, existing);
         const manifest: GeneratorManifest = {
-          id: editingId,
+          ...existing.manifest,
           name: trimmedName,
           description: description_ || undefined,
-          script: existing.manifest.script,
+          target: target || undefined,
           options,
         };
         const buffer = new TextEncoder().encode(script).buffer as ArrayBuffer;
@@ -280,9 +298,10 @@ function generateText(ctx, options) {
           name: trimmedName,
           description: description_ || undefined,
           script: `${id}.js`,
+          target: target || undefined,
           options,
         };
-        const boilerplate = buildBoilerplate(trimmedName, description_, options);
+        const boilerplate = buildBoilerplate(trimmedName, description_, options, target);
         const buffer = new TextEncoder().encode(boilerplate).buffer as ArrayBuffer;
         await writeGenerator(fileStorage, workspaceId, manifest, buffer);
       }
@@ -312,7 +331,7 @@ function generateText(ctx, options) {
 {#snippet body()}
   <div class="generator-settings">
     <p class="gs-intro">
-      {$t('A generator is a script that produces source text to insert at the editor caret.')}
+      {$t('A generator is a script that writes text into a chapter, or a whole stylesheet.')}
     </p>
 
     <!-- Existing generators -->
@@ -393,6 +412,16 @@ function generateText(ctx, options) {
       <div class="gs-field">
         <label class="gs-label" for="gs-desc">{$t('Description')}</label>
         <input id="gs-desc" class="gs-input" bind:value={description} disabled={readOnly} />
+      </div>
+
+      <div class="gs-field">
+        <label class="gs-label" for="gs-target">{$t('Writes to')}</label>
+        <select id="gs-target" class="gs-input" bind:value={target} disabled={readOnly}>
+          <option value="">{$t('Chapter text')}</option>
+          {#each targetChoices as href (href)}
+            <option value={href}>{href}</option>
+          {/each}
+        </select>
       </div>
 
       <div class="gs-options">

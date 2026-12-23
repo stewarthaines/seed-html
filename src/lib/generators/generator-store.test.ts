@@ -6,6 +6,7 @@ import {
   writeGenerator,
   readGeneratorScript,
   deleteGenerator,
+  generatorsForOpenFiles,
 } from './generator-store.js';
 
 const enc = new TextEncoder();
@@ -130,5 +131,30 @@ describe('generator-store', () => {
       }),
     } as unknown as FileStorageAPI;
     expect(await listGenerators(api, 'ws')).toEqual([]);
+  });
+});
+
+describe('generatorsForOpenFiles', () => {
+  const installed = (id: string, target?: string) => ({
+    manifest: { id, name: id, script: 's.js', target, options: [] },
+    dir: `SOURCE/generators/${id}`,
+    scriptPath: `SOURCE/generators/${id}/s.js`,
+  });
+  const all = [installed('figures'), installed('theme', 'Styles/theme.css')];
+  const ids = (textOpen: boolean, hrefs: string[]) =>
+    generatorsForOpenFiles(all, textOpen, hrefs).map(g => g.manifest.id);
+
+  it('offers text generators for the chapter text, and the others only for their stylesheet', () => {
+    expect(ids(true, [])).toEqual(['figures']);
+    expect(ids(false, ['Styles/theme.css'])).toEqual(['theme']);
+    expect(ids(false, ['Styles/page.css'])).toEqual([]);
+    expect(ids(true, ['Styles/theme.css'])).toEqual(['figures', 'theme']);
+  });
+
+  it('keeps the target through a save and a scan', async () => {
+    const { api } = makeFileStorage();
+    const { manifest } = all[1];
+    await writeGenerator(api, 'ws', manifest, enc.encode('S').buffer as ArrayBuffer);
+    expect((await listGenerators(api, 'ws'))[0].manifest.target).toBe('Styles/theme.css');
   });
 });

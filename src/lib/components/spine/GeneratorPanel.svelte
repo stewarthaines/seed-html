@@ -2,28 +2,36 @@
   Generator Panel
 
   Reveals in the spine editor (like the audio-clip inserter) so the user can run a
-  Generator and insert its produced source text at the caret. Picks a generator,
-  renders its `options` as a small form, runs it, and calls `onInsert` with the
-  result. Decoupled from storage/the engine via the GeneratorRunner contract.
+  Generator and insert its produced source text at the caret, or, for a generator
+  with a `target`, replace the contents of that stylesheet. Picks a generator,
+  renders its `options` as a small form, runs it, and calls `onInsert` or `onApply`
+  with the result. Decoupled from storage/the engine via the GeneratorRunner contract.
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '$lib/i18n';
-  import type { GeneratorRunner } from '$lib/generators/generator-store.js';
+  import type { GeneratorRunner, InstalledGenerator } from '$lib/generators/generator-store.js';
   import type { GeneratorOption } from '$lib/extensions/extension-catalog.js';
 
   let {
     runner,
+    generators,
     onInsert,
+    onApply,
   }: {
     runner: GeneratorRunner;
+    /** The runner's generators that suit the open files. */
+    generators: InstalledGenerator[];
     onInsert: (text: string) => void;
+    /** Replace the contents of the stylesheet with this manifest href. */
+    onApply: (target: string, text: string) => Promise<void>;
   } = $props();
 
   // Empty until the user picks; `selected` falls back to the first generator, so the
   // panel works before any explicit choice (and across generator-list changes).
   let selectedId = $state('');
   const selected = $derived(
-    runner.generators.find(g => g.manifest.id === selectedId) ?? runner.generators[0] ?? null
+    generators.find(g => g.manifest.id === selectedId) ?? generators[0] ?? null
   );
 
   // Current option values for the selected generator (defaults overlaid with the
@@ -33,6 +41,7 @@
   let error = $state<string | null>(null);
   // Transient "Copied" feedback for the Copy action.
   let copied = $state(false);
+  let runButton: HTMLButtonElement | undefined = $state();
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   function fallbackFor(opt: GeneratorOption): unknown {
@@ -86,11 +95,18 @@
     try {
       const text = await runner.run(gen, values);
       await runner.saveValues(gen.manifest.id, values);
-      onInsert(text);
+      if (gen.manifest.target) await onApply(gen.manifest.target, text);
+      else onInsert(text);
     } catch (e) {
       error = messageOf(e);
     } finally {
       busy = false;
+    }
+    // Applying puts the focus in the stylesheet; bring it back, so another choice
+    // can be tried straight away.
+    if (gen.manifest.target) {
+      await tick();
+      runButton?.focus();
     }
   }
 
@@ -121,14 +137,14 @@
 <div class="generator-panel">
   <div class="gp-head">
     <span class="gp-title">{$t('Generators')}</span>
-    {#if runner.generators.length > 1}
+    {#if generators.length > 1}
       <select
         class="gp-select"
         value={selected?.manifest.id ?? ''}
         onchange={e => (selectedId = e.currentTarget.value)}
         aria-label={$t('Choose a generator')}
       >
-        {#each runner.generators as g (g.manifest.id)}
+        {#each generators as g (g.manifest.id)}
           <option value={g.manifest.id}>{g.manifest.name}</option>
         {/each}
       </select>
@@ -197,12 +213,26 @@
     {/if}
 
     <div class="gp-actions">
-      <button type="button" class="btn btn-primary" onclick={generate} disabled={busy}>
-        {busy ? $t('Generating…') : $t('Insert at cursor')}
+      <button
+        bind:this={runButton}
+        type="button"
+        class="btn btn-primary"
+        onclick={generate}
+        disabled={busy}
+      >
+        {#if busy}
+          {$t('Generating…')}
+        {:else if selected.manifest.target}
+          {$t('Apply')}
+        {:else}
+          {$t('Insert at cursor')}
+        {/if}
       </button>
-      <button type="button" class="btn btn-secondary" onclick={copy} disabled={busy}>
-        {copied ? $t('Copied') : $t('Copy')}
-      </button>
+      {#if !selected.manifest.target}
+        <button type="button" class="btn btn-secondary" onclick={copy} disabled={busy}>
+          {copied ? $t('Copied') : $t('Copy')}
+        </button>
+      {/if}
     </div>
   {/if}
 </div>

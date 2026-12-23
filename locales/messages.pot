@@ -274,7 +274,7 @@ msgid "A catalog with that name is already here."
 msgstr ""
 
 #: src/lib/components/settings/GeneratorSettings.svelte
-msgid "A generator is a script that produces source text to insert at the editor caret."
+msgid "A generator is a script that writes text into a chapter, or a whole stylesheet."
 msgstr ""
 
 #: src/lib/components/settings/GeneratorSettings.svelte
@@ -595,6 +595,7 @@ msgid "Applied {n} change(s)."
 msgstr ""
 
 #: src/lib/components/folder-sync/FolderSyncReviewDialog.svelte
+#: src/lib/components/spine/GeneratorPanel.svelte
 #: src/lib/navigation/views/ChaptersView.svelte
 msgid "Apply"
 msgstr ""
@@ -916,6 +917,10 @@ msgstr ""
 
 #: src/lib/components/spine/PreviewSurface.svelte
 msgid "Chapter PDF"
+msgstr ""
+
+#: src/lib/components/settings/GeneratorSettings.svelte
+msgid "Chapter text"
 msgstr ""
 
 #: src/App.svelte
@@ -5820,6 +5825,10 @@ msgstr ""
 
 #: plugins/midi-note-entry/src/App.svelte
 msgid "Write notes"
+msgstr ""
+
+#: src/lib/components/settings/GeneratorSettings.svelte
+msgid "Writes to"
 msgstr ""
 
 #: plugins/accessible-pdf/src/App.svelte

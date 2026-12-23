@@ -1584,6 +1584,9 @@
                 <GeneratorSettings
                   framed={false}
                   {workspaceId}
+                  stylesheets={(workspace?.opf?.manifest ?? [])
+                    .filter(item => item.mediaType === 'text/css')
+                    .map(item => item.href)}
                   {readOnly}
                   onChanged={() => onSettingsChanged?.()}
                 />
