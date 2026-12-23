@@ -74,6 +74,25 @@ craigslist.org pixel-for-pixel.
 - Inputs, selects, and checkboxes draw their colours/spacing from tokens, not bespoke
   per-component CSS.
 
+## Progress
+
+One pattern for anything that takes a while, here, in the plugins and in READ.html:
+
+- **The button says what is happening, never how far.** It is disabled and reads "Packaging…".
+  An amount in a label resizes the button at every step.
+- **How far is a native `<progress>` in a status line**, beside the short text and next to the
+  thing it concerns. It takes a `value` when the total is known; without one the browser
+  draws its own moving bar.
+- **No number beside a bar that fills.** Beside a moving bar, show the amount so far if there
+  is one ("3.6 MB", `tabular-nums`): the bar alone looks the same when nothing is arriving.
+- **Announce the text, not the steps.** The text sits in a live region; the bar and the amount
+  are `aria-hidden`.
+- **Keep the layout still.** Put the bar where a line already is, or keep its space.
+- Only waits that are long or can be measured get a bar. Short ones keep "Loading…" or "Saving…".
+
+The Share tab (`src/lib/navigation/views/PublishView.svelte`) is the reference. READ.html has
+its own `Progress.svelte` and system colours: the behaviour is shared, not the code.
+
 ## Dark mode (the consistency rule)
 
 Dark mode breaks when components hardcode colours. The rule:
