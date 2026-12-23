@@ -12,6 +12,7 @@
  * phase 0 findings).
  */
 import type { FontUse } from './page-description.js';
+import { PDF_FONT_FAMILIES } from './pdf-fonts.js';
 
 export interface FontFace {
   family: string;
@@ -129,6 +130,17 @@ async function fetchFontFile(url: string): Promise<ArrayBuffer> {
 }
 
 /**
+ * The app's font for each generic family, in a drawing only. Its text is
+ * placed already, so another font can't move the layout; in running text the
+ * browser's own font decided where the lines break.
+ */
+const DRAWING_GENERICS: Record<string, string> = {
+  serif: PDF_FONT_FAMILIES.serif,
+  'sans-serif': PDF_FONT_FAMILIES.sans,
+  monospace: PDF_FONT_FAMILIES.mono,
+};
+
+/**
  * The file for each font, in the order of `fonts`, or the families that have
  * no face in the book. A family list is tried name by name, as CSS does.
  */
@@ -142,7 +154,8 @@ export async function loadFontFiles(
   const cache = new Map<string, Promise<ArrayBuffer>>();
   for (const use of fonts) {
     let face: FontFace | null = null;
-    for (const name of parseFamilyList(use.family)) {
+    for (const listed of parseFamilyList(use.family)) {
+      const name = (use.drawing && DRAWING_GENERICS[listed.toLowerCase()]) || listed;
       const ofFamily = faces.filter(f => f.family.toLowerCase() === name.toLowerCase());
       face = pickFace(ofFamily, use);
       if (face) break;

@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Accessible PDFs include music scores and other simple drawings, sharp at any size.
+
 ### Changed
 
 - Sending a book shows a progress bar, and the Send button no longer changes size as the book uploads.

@@ -16,6 +16,7 @@ import {
   renderedChildNodes,
   unescapeCssString,
 } from './generated-content.js';
+import { describeSvg, type DrawingPart } from './svg-drawing.js';
 
 /** Version of the page description format. */
 export const PAGE_DESCRIPTION_VERSION = 1;
@@ -26,6 +27,8 @@ export interface FontUse {
   family: string;
   weight: number;
   style: 'normal' | 'italic' | 'oblique';
+  /** Used in a drawing, where a generic family stands for the app's own font. */
+  drawing?: true;
 }
 
 /** A word (with any space after it) drawn at its measured place. */
@@ -95,6 +98,23 @@ export interface ImageItem {
   /** The element's content box, when the picture overflows it (`object-fit: cover`). */
   clip?: { x: number; y: number; width: number; height: number };
   /** The `Figure` structure node, or null for a decorative image. */
+  struct: number | null;
+}
+
+/**
+ * An inline `svg`, as the parts the writer draws in order. A Figure named by
+ * its label, or an artifact when the book hides it from screen readers.
+ */
+export interface DrawingItem {
+  kind: 'drawing';
+  /** The content box, in points: the picture's place, and its edge when `clip`. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  clip?: true;
+  parts: DrawingPart[];
+  /** The `Figure` structure node, or null for a decorative drawing. */
   struct: number | null;
 }
 
@@ -200,6 +220,7 @@ export type DrawItem =
   | SymbolItem
   | MarginItem
   | ImageItem
+  | DrawingItem
   | LinkItem
   | AnchorItem
   | BoxItem
@@ -274,7 +295,7 @@ const PAGE_SPLIT_HYPHEN = '\u2011';
 const HANGING_HYPHEN_CLASS = 'pagedjs_hyphen_hang';
 
 /** Elements the PDF doesn't draw yet; each is listed as a problem. */
-const REPLACED_ELEMENTS = new Set(['svg', 'video', 'audio', 'canvas', 'iframe', 'object']);
+const REPLACED_ELEMENTS = new Set(['video', 'audio', 'canvas', 'iframe', 'object']);
 
 /** HTML element → PDF structure type; elements not listed are transparent. */
 const STRUCT_TYPES: Record<string, string> = {
@@ -372,7 +393,7 @@ function describeLaidOut(
   // document's canvas has the book's fonts.
   const measure = doc.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
 
-  const fontIndex = (style: CSSStyleDeclaration): number => {
+  const fontIndex = (style: CSSStyleDeclaration, drawing = false): number => {
     const use: FontUse = {
       family: style.fontFamily,
       weight: Number(style.fontWeight) || 400,
@@ -381,8 +402,9 @@ function describeLaidOut(
         : style.fontStyle.startsWith('oblique')
           ? 'oblique'
           : 'normal',
+      ...(drawing ? { drawing: true as const } : {}),
     };
-    const key = `${use.family}|${use.weight}|${use.style}`;
+    const key = `${use.family}|${use.weight}|${use.style}|${drawing}`;
     let index = fontKeys.get(key);
     if (index === undefined) {
       index = fonts.length;
@@ -391,6 +413,8 @@ function describeLaidOut(
     }
     return index;
   };
+
+  const drawingFontIndex = (style: CSSStyleDeclaration) => fontIndex(style, true);
 
   // The `P` holding inline content directly inside a grouping element, while
   // it's the group's last child: a block in between starts another.
@@ -494,12 +518,13 @@ function describeLaidOut(
       }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       const el = node as Element;
-      if (el.getAttribute('aria-hidden') === 'true') return;
+      // Hidden from screen readers, not from the page: a drawing is an artifact.
+      if (el.getAttribute('aria-hidden') === 'true' && el.localName !== 'svg') return;
       // Measured with the text before it.
       if (el.classList.contains(HANGING_HYPHEN_CLASS)) return;
       const style = win.getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') return;
-      // Drawings, video and other embedded content aren't drawn yet.
+      // Video and other embedded content aren't drawn yet.
       if (REPLACED_ELEMENTS.has(el.localName)) {
         problems.add(el.localName);
         return;
@@ -509,18 +534,31 @@ function describeLaidOut(
         measureImage(el as HTMLImageElement, struct, style);
         return;
       }
+      if (el.localName === 'svg') {
+        measureSvg(el as unknown as SVGSVGElement, struct, style);
+        return;
+      }
       const anchorId = el.id || el.getAttribute('data-id');
       if (anchorId && linkedIds.has(anchorId) && !anchored.has(anchorId)) {
         anchored.add(anchorId);
         const { x, y } = box(el.getBoundingClientRect());
         page.items.push({ kind: 'anchor', name: anchorId, x, y });
       }
-      const link = el.localName === 'a' ? linkTargetOf(el.getAttribute('href') ?? '') : null;
-      const here = link
-        ? structFor(el, struct, { type: 'Link' })
-        : el.hasAttribute('data-ref')
-          ? structFor(el, struct)
-          : struct;
+      // Everything in a picture is part of it: its label stands for the whole.
+      const inPicture = structure[struct].type === 'Figure';
+      const link =
+        el.localName === 'a' && !inPicture ? linkTargetOf(el.getAttribute('href') ?? '') : null;
+      // An element standing for one picture (a score's lines) is the Figure.
+      const picture = el.getAttribute('role') === 'img' && el.querySelector('svg') !== null;
+      const here = inPicture
+        ? struct
+        : picture
+          ? figureFor(el, struct, el.getAttribute('aria-label'))
+          : link
+            ? structFor(el, struct, { type: 'Link' })
+            : el.hasAttribute('data-ref')
+              ? structFor(el, struct)
+              : struct;
       if (link) {
         structure[here].link = link;
         // A box per line of the link on this page, and any image in it.
@@ -818,7 +856,43 @@ function describeLaidOut(
       });
     };
 
-    const figureFor = (img: HTMLImageElement, struct: number, alt: string | null): number => {
+    const measureSvg = (svg: SVGSVGElement, struct: number, style: CSSStyleDeclaration) => {
+      const r = svg.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      const px = (v: string) => (parseFloat(v) || 0) * scale;
+      const left = r.left + px(style.borderLeftWidth) + px(style.paddingLeft);
+      const top = r.top + px(style.borderTopWidth) + px(style.paddingTop);
+      const right = r.right - px(style.borderRightWidth) - px(style.paddingRight);
+      const bottom = r.bottom - px(style.borderBottomWidth) - px(style.paddingBottom);
+      const content = box(new DOMRect(left, top, right - left, bottom - top));
+      const drawn = describeSvg(
+        svg,
+        [PX_TO_PT, 0, 0, PX_TO_PT, content.x, content.y],
+        drawingFontIndex
+      );
+      if ('unsupported' in drawn) {
+        problems.add(drawn.unsupported);
+        return;
+      }
+      if (drawn.parts.length === 0) return;
+      const decorative =
+        svg.getAttribute('aria-hidden') === 'true' ||
+        /^(none|presentation)$/.test(svg.getAttribute('role') ?? '');
+      const name =
+        svg.getAttribute('aria-label') ??
+        Array.from(svg.children).find(child => child.localName === 'title')?.textContent ??
+        null;
+      page.items.push({
+        kind: 'drawing',
+        ...content,
+        ...(style.overflowX === 'visible' ? {} : { clip: true as const }),
+        parts: drawn.parts,
+        struct: decorative ? null : figureFor(svg, struct, name),
+      });
+    };
+
+    const figureFor = (img: Element, struct: number, alt: string | null): number => {
+      if (structure[struct].type === 'Figure') return struct;
       const figure = structFor(img, struct, { type: 'Figure', alt: alt?.trim() });
       // In a group of blocks (a `figure`, a section) the image is a block.
       if (GROUPING_TYPES.has(structure[struct].type)) structure[figure].placement = 'Block';
