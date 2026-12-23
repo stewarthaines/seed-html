@@ -159,6 +159,46 @@ describe.skipIf(!hasFont)('writePdf', () => {
     expect(parentOf('Notes')).toBe(parentOf('Article'));
   });
 
+  it('draws the lines of a score as one Figure a page, with a box round them', async () => {
+    const book = structuredClone(description);
+    book.structure[3].children = [];
+    book.structure[1].children.push(4);
+    book.structure.push({ id: 4, type: 'Figure', parent: 1, children: [], alt: 'Musical score' });
+    const matrix = [0.5, 0, 0, 0.5, 20, 100];
+    const drawing = (y, parts) => ({
+      kind: 'drawing',
+      x: 20,
+      y,
+      width: 200,
+      height: 50,
+      clip: true,
+      struct: 4,
+      parts,
+    });
+    const stroke = { color: '#112233', width: 0.7, cap: 'butt', join: 'miter', miterLimit: 4 };
+    const staff = { kind: 'path', matrix, d: 'm0 0h100', stroke: { ...stroke } };
+    staff.stroke.dash = { lengths: [5, 0], offset: 1 };
+    const part = { matrix, font: 0, size: 24, color: '#000000' };
+    book.pages[0].items = [
+      drawing(100, [staff, { ...part, kind: 'glyphs', glyphs: [{ char: 'o', x: 5, y: 6 }] }]),
+      drawing(150, [{ ...part, kind: 'text', text: 'la', x: 5, y: 40, width: 20 }]),
+    ];
+    book.pages[1].items = [drawing(10, [staff])];
+    const pdf = await writePdf(book, { fonts: [fs.readFileSync(FONT)] });
+    const raw = new TextDecoder('latin1').decode(pdf);
+    const figures = raw.split('endobj').filter(o => /\/S \/Figure\b/.test(o));
+    expect(figures).toHaveLength(2);
+    for (const figure of figures) expect(figure).toContain('/Alt (Musical score)');
+    // Both lines on page 1 (100 to 200 from the top of 400), one on page 2.
+    expect(figures[0]).toContain('/BBox [20 200 220 300]');
+    expect(figures[1]).toContain('/BBox [20 340 220 390]');
+    const content = pageContent(pdf);
+    expect(content).toContain('0.5 0 0 0.5 20 100 cm');
+    expect(content).toContain('[5 0] 1 d');
+    // Only 'la' is text; the glyph is an outline.
+    expect(content.match(/\bTJ\b/g)).toHaveLength(1);
+  });
+
   it('draws visually hidden text in render mode 3', async () => {
     const hidden = structuredClone(description);
     hidden.pages[0].items[0].invisible = true;

@@ -1,6 +1,6 @@
 # Drawings in the accessible PDF
 
-Status: plan, 2026-12-23, reviewed by Fable (whose test script drew a sample score this way with PDFKit) and then simplified. Nothing built. Follows "Inline `svg`" in ACCESSIBLE_PDF_PDFKIT.md, "Later, for other books". The book that asks for it is Polyphony Bulletin #39.
+Status: plan, 2026-12-23, reviewed by Fable (whose test script drew a sample score this way with PDFKit) and then simplified. Phase 1 is built on branch `pdf-svg-scores` (`src/lib/pdf/svg-drawing.ts`, `drawDrawing` in the writer); the bulletin itself is still to check. Follows "Inline `svg`" in ACCESSIBLE_PDF_PDFKIT.md, "Later, for other books". The book that asks for it is Polyphony Bulletin #39.
 
 ## Problem
 
@@ -33,13 +33,13 @@ A word that mixes scripts beyond one font, or a character its font lacks, stays 
 
 - `path`: the `d` string and the computed fill, fill rule, stroke, stroke width, dash, cap and join. `line`, `rect`, `circle`, `ellipse`, `polyline` and `polygon` become paths in the core.
 - `glyphs`: characters in a font the PDF can't embed, or in the private use area, each with its position (`getStartPositionOfChar`), for the writer to draw as outlines.
-- `text`: any other text, one run for each piece the `svg` places: its start, measured length, font, size and colour. The writer fits it to that length as it fits a word on a page. Placing its letters one by one would space Noto by another font's widths.
+- `text`: any other text, one run for each piece the `svg` places: its start, measured length, font, size and colour. The writer fits it to that length by scaling it, since Noto may stand in for the browser's font and closing up its letters crowds them. Placing its letters one by one would space Noto by another font's widths.
 
 The choice between `glyphs` and `text` is made for each text node from its parent's computed style, not for each `text` element, because of the tempo marks.
 
-**The matrix.** `getCTM` from the element to its `svg`, then the `svg`'s box from `getBoundingClientRect` through the existing page scaling. `getScreenCTM` would do it in one step, but Firefox may ignore CSS transforms on the HTML around the `svg`. Try this in both browsers before building on it.
+**The matrix.** `getCTM` from the element to its `svg`, then the `svg`'s box from `getBoundingClientRect` through the existing page scaling. `getScreenCTM` would do it in one step, but Firefox may ignore CSS transforms on the HTML around the `svg`. Tried 2026-12-23 in Chrome 159 and Firefox 151 (Playwright), in a page scaled to 80%: a score redrawn from the measurements matched the original to within a pixel in both.
 
-**Not drawn, and not a problem.** `defs`, `symbol`, `style`, `title` and `desc` draw nothing themselves, so they are passed over. The bulletin defines an empty symbol in every block.
+**Not drawn, and not a problem.** `defs`, `symbol`, `style`, `title` and `desc` draw nothing themselves, so they are passed over. The bulletin defines an empty symbol in every block, and its `!lift!` marks are a `use` of it. While an `svg` is measured, each `use` is replaced by a copy of what it refers to, so the browser places and styles it, and then put back.
 
 **Generic families.** Inside an `svg`, a family list with no face in the book falls to its generic name, and `serif`, `sans-serif` and `monospace` stand for the app's Noto faces. Without this abc2svg's default `text, serif` would count as a missing font, and books with scores that export today would stop. It is the one exception to "a font with no face is a problem, not a substitute" (ACCESSIBLE_PDF_PDFKIT.md); record it in DECISIONS.md when built. In running text a generic family stays a problem, because the browser's own font decided where the lines break. In an `svg` every syllable has a position already, so the substitution can't move the layout.
 
@@ -49,7 +49,7 @@ A `Figure` needs a `BBox` round everything in it, and the writer sets it from th
 
 Lyrics carry a `Lang` when the markup gives one; abc2svg writes none, so today they count as the chapter's language.
 
-**What it doesn't know.** An `svg` with anything else that draws (`use`, `opacity` on a group, gradients, patterns, masks, clips, filters, `foreignObject`, `image`, text on a path) is left out whole and listed on the card, as now, never drawn in part.
+**What it doesn't know.** An `svg` with anything else that draws (a `use` of something with a view box, `opacity`, gradients, patterns, masks, clips, filters, `foreignObject`, `image`, text on a path) is left out whole and listed on the card, as now, never drawn in part.
 
 Ships when the bulletin's scores match the print preview in Chrome and Firefox, and veraPDF reports nothing new (it needs installing again). A lyric character its font lacks would fail that, so the bulletin's lyrics need their `%%vocalfont` first.
 

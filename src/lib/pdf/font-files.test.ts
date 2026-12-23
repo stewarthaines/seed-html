@@ -98,6 +98,14 @@ describe('loadFontFiles', () => {
     );
     expect(missing).toEqual(['"Times New Roman", serif']);
   });
+  it("uses the app's font for a generic family in a drawing only", async () => {
+    const noto = { ...face('normal', 400, 'noto.ttf'), family: 'Noto Serif' };
+    const use = { family: 'text, serif', weight: 400, style: 'normal' as const };
+    const drawn = await loadFontFiles([noto], [{ ...use, drawing: true }], fetchFile);
+    expect(drawn.files.map(text)).toEqual(['noto.ttf']);
+    expect((await loadFontFiles([noto], [use], fetchFile)).missing).toEqual(['text, serif']);
+  });
+
   it('fails on a font file that did not load, rather than embedding the error page', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')

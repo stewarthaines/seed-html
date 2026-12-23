@@ -6,6 +6,7 @@
  * boxes are pagination artifacts. A word the browser hyphenated is a `Span`
  * whose ActualText is the whole word, so search and screen readers get it whole.
  * An image is a `Figure` with its alt text, or an artifact when decorative.
+ * An inline SVG is a `Figure` drawn as vectors, one per page it is on.
  * A link is a `Link` holding its text and its annotations, one `Link` per page.
  *
  * Runs in the browser (the plugin) and in Node (tests and the phase 0 spike).
@@ -82,11 +83,14 @@ export function writePdf(desc, files, info = {}) {
   // PDFKit gives a link annotation's object reference the page that is current
   // when its `Link` is written, so each page's part of a link is its own `Link`,
   // ended on that page, and so is anything inside it.
-  const inLink = new Map();
-  const isInLink = id => {
+  // A `Figure` is one per page too: its box belongs to a page.
+  const perPage = new Map();
+  const isPerPage = id => {
     if (id === null) return false;
-    if (!inLink.has(id)) inLink.set(id, nodes[id].type === 'Link' || isInLink(nodes[id].parent));
-    return inLink.get(id);
+    if (!perPage.has(id)) {
+      perPage.set(id, /^(Link|Figure)$/.test(nodes[id].type) || isPerPage(nodes[id].parent));
+    }
+    return perPage.get(id);
   };
   /** The open marked-content run: one per structure element per page. */
   let open = null;
@@ -99,7 +103,7 @@ export function writePdf(desc, files, info = {}) {
 
   let pageIndex = 0;
   let pageLinks = [];
-  const keyFor = id => (isInLink(id) ? `${id}@${pageIndex}` : id);
+  const keyFor = id => (isPerPage(id) ? `${id}@${pageIndex}` : id);
   const elementFor = id => {
     const key = keyFor(id);
     let el = elements.get(key);
@@ -174,6 +178,13 @@ export function writePdf(desc, files, info = {}) {
       if ((item.kind === 'text' || item.kind === 'margin') && info.missingGlyphs) {
         noteMissingGlyphs(doc, desc, item, info.missingGlyphs);
       }
+      if (item.kind === 'drawing' && info.missingGlyphs) {
+        for (const part of item.parts) {
+          if (part.kind === 'path') continue;
+          const text = part.kind === 'text' ? part.text : part.glyphs.map(g => g.char).join('');
+          noteMissingGlyphs(doc, desc, { kind: 'drawing', font: part.font, text }, info.missingGlyphs);
+        }
+      }
       if (item.kind === 'box' || item.kind === 'decoration' || item.kind === 'symbol') {
         closeRun();
         doc.markContent('Artifact', {
@@ -196,30 +207,39 @@ export function writePdf(desc, files, info = {}) {
         closeRun();
         doc.markContent('Artifact', { type: 'Layout' });
         if (item.kind === 'image') drawImage(item);
+        else if (item.kind === 'drawing') drawDrawing(doc, item);
         else drawWord(doc, item);
         doc.endMarkedContent();
         continue;
       }
-      if (item.kind === 'image') {
+      if (item.kind === 'image' || item.kind === 'drawing') {
         closeRun();
         const content = doc.markStructureContent('Figure');
-        drawImage(item);
+        if (item.kind === 'image') drawImage(item);
+        else drawDrawing(doc, item);
         doc.endMarkedContent();
         const figure = elementFor(item.struct);
         figure.add(content);
         // PDF/UA: a Figure gives the box it occupies on the page, in PDF space
         // (origin bottom left); a cut picture occupies only its clip box, and
         // a full-bleed one only the page.
-        const box = item.clip ?? item;
+        const box = item.kind === 'image' ? (item.clip ?? item) : item;
         const left = Math.max(0, box.x);
         const right = Math.min(page.width, box.x + box.width);
         const top = Math.max(0, box.y);
         const bottom = Math.min(page.height, box.y + box.height);
+        // A picture of several drawings (a score's lines) has a box round them all.
+        const [l, b, r, t] = figure.dictionary.data.A?.BBox ?? [Infinity, Infinity, 0, 0];
         figure.dictionary.data.A = {
           O: 'Layout',
           // A Figure is inline unless it says otherwise.
           ...(nodes[item.struct].placement ? { Placement: nodes[item.struct].placement } : {}),
-          BBox: [left, page.height - bottom, right, page.height - top],
+          BBox: [
+            Math.min(l, left),
+            Math.min(b, page.height - bottom),
+            Math.max(r, right),
+            Math.max(t, page.height - top),
+          ],
         };
         continue;
       }
@@ -351,7 +371,7 @@ function drawWord(doc, item, withHyphen = false) {
   // includes CSS letter-spacing, which the browser adds after the last letter too.
   const spacing = glyphs > 0 ? (item.width - natural) / glyphs : 0;
   const fit =
-    JOINED.test(visible) && natural > 0
+    (JOINED.test(visible) || item.scaled) && natural > 0
       ? { horizontalScaling: (item.width / natural) * 100 }
       : { characterSpacing: Math.abs(spacing) < 0.01 ? 0 : spacing };
   // fontkit puts a right-to-left word's trailing space on its left, which
@@ -364,12 +384,69 @@ function drawWord(doc, item, withHyphen = false) {
     doc.save();
     doc.addContent('3 Tr');
   }
-  doc.text(text, item.x, baseline(doc, item), {
+  doc.text(text, item.x, item.baseline ?? baseline(doc, item), {
     lineBreak: false,
     baseline: 'alphabetic',
     ...fit,
   });
   if (item.invisible) doc.restore();
+}
+
+/**
+ * An inline SVG: its shapes, its music or icon glyphs as outlines, and its
+ * text. Text is fitted by scaling, since the app's font may stand in for the
+ * browser's, and closing the gaps between letters would crowd them.
+ */
+function drawDrawing(doc, item) {
+  doc.save();
+  if (item.clip) doc.rect(item.x, item.y, item.width, item.height).clip();
+  for (const part of item.parts) {
+    doc.save();
+    doc.transform(...part.matrix);
+    if (part.kind === 'path') drawPath(doc, part);
+    else {
+      if (part.opacity !== undefined) doc.fillOpacity(part.opacity);
+      if (part.kind === 'glyphs') drawGlyphs(doc, part);
+      else drawWord(doc, { ...part, visible: part.text.length, baseline: part.y, scaled: true });
+    }
+    doc.restore();
+  }
+  doc.restore();
+}
+
+/** One path, painted as SVG does: its fill, then its stroke over it. */
+function drawPath(doc, { d, fill, stroke }) {
+  // Colours and line styles come before the path: PDF allows none inside one.
+  if (fill) doc.fillColor(fill.color);
+  if (fill?.opacity !== undefined) doc.fillOpacity(fill.opacity);
+  if (stroke) {
+    doc.strokeColor(stroke.color).lineWidth(stroke.width);
+    if (stroke.opacity !== undefined) doc.strokeOpacity(stroke.opacity);
+    doc.lineCap(stroke.cap).lineJoin(stroke.join).miterLimit(stroke.miterLimit);
+    // Written directly: PDFKit refuses a dash of no length, which SVG allows.
+    if (stroke.dash) doc.addContent(`[${stroke.dash.lengths.join(' ')}] ${stroke.dash.offset} d`);
+  }
+  doc.path(d);
+  const rule = fill?.evenOdd ? 'even-odd' : 'non-zero';
+  if (fill && stroke) doc.fillAndStroke(rule);
+  else if (fill) doc.fill(rule);
+  else doc.stroke();
+}
+
+/** Characters drawn as their font's outlines, so the font needn't be embedded. */
+function drawGlyphs(doc, part) {
+  const font = doc.font(`f${part.font}`)._font.font;
+  const scale = part.size / font.unitsPerEm;
+  doc.fillColor(part.color);
+  for (const { char, x, y } of part.glyphs) {
+    const outline = font.glyphForCodePoint(char.codePointAt(0)).path.toSVG();
+    if (!outline) continue;
+    doc.save();
+    // Font outlines point up; the page's y points down.
+    doc.transform(scale, 0, 0, -scale, x, y);
+    doc.path(outline).fill();
+    doc.restore();
+  }
 }
 
 /** An element's background and border, as the browser paints them. */
