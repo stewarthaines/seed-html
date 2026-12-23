@@ -88,6 +88,15 @@ export function writePdf(desc, files, info = {}) {
     if (!inLink.has(id)) inLink.set(id, nodes[id].type === 'Link' || isInLink(nodes[id].parent));
     return inLink.get(id);
   };
+  /** The open marked-content run: one per structure element per page. */
+  let open = null;
+  const closeRun = () => {
+    if (!open) return;
+    doc.endMarkedContent();
+    open.element.add(open.content);
+    open = null;
+  };
+
   let pageIndex = 0;
   let pageLinks = [];
   const keyFor = id => (isInLink(id) ? `${id}@${pageIndex}` : id);
@@ -111,19 +120,14 @@ export function writePdf(desc, files, info = {}) {
       };
     }
     elements.set(key, el);
-    elementFor(node.parent ?? 0).add(el);
+    const parent = elementFor(node.parent ?? 0);
+    // Children are read in the order they are added: the text before this one first.
+    closeRun();
+    parent.add(el);
     if (node.type === 'Link') pageLinks.push(el);
     return el;
   };
 
-  /** The open marked-content run: one per structure element per page. */
-  let open = null;
-  const closeRun = () => {
-    if (!open) return;
-    doc.endMarkedContent();
-    open.element.add(open.content);
-    open = null;
-  };
   const runFor = (element, type, key) => {
     if (open && open.key === key) return;
     closeRun();
@@ -211,6 +215,8 @@ export function writePdf(desc, files, info = {}) {
         doc.outline.addItem(textWithin(desc, item.struct));
       }
       if (item.hyphenated) {
+        // The text before the word joins the paragraph first, to be read first.
+        closeRun();
         const key = `${item.struct}:${item.hyphenated.wholeWord}`;
         let span = hyphenSpans.get(key);
         // A word split across pages inside a link: its Span ended with the
@@ -226,7 +232,6 @@ export function writePdf(desc, files, info = {}) {
           // The space is known only on the second part.
           span.dictionary.data.ActualText = new String(item.hyphenated.wholeWord + ' ');
         }
-        closeRun();
         const content = doc.markStructureContent('Span');
         drawWord(doc, item, item.hyphenated.part === 1);
         doc.endMarkedContent();

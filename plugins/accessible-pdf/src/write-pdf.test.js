@@ -117,6 +117,25 @@ describe.skipIf(!hasFont)('writePdf', () => {
     expect(text).not.toContain('pdfuaid');
   });
 
+  it('puts a hyphenated word and a nested element after the text before them', async () => {
+    const nested = structuredClone(description);
+    nested.structure[3].children = [4];
+    nested.structure.push({ id: 4, type: 'Span', parent: 3, children: [], lang: 'ka' });
+    nested.pages[1].items.push(word('nana', 90, 4), word('end', 130, 3));
+    const pdf = await writePdf(nested, { fonts: [fs.readFileSync(FONT)] });
+    const objects = new TextDecoder('latin1').decode(pdf).split('endobj');
+    const paragraph = objects.find(o => /\/S \/P\b/.test(o));
+    const kids = /\/K \[([\s\S]*?)\]/.exec(paragraph)[1];
+    // Text, the hyphenated word, text on page 2, the nested span, text.
+    const order = kids.match(/<<[\s\S]*?>>|\d+ 0 R|\d+/g).map(kid => {
+      if (!kid.endsWith(' 0 R')) return 'text';
+      const target = objects.find(o => o.trimStart().startsWith(kid.replace(' R', ' obj')));
+      if (/\/ActualText/.test(target)) return 'word';
+      return /\/Lang \(ka\)/.test(target) ? 'nested' : 'text';
+    });
+    expect(order).toEqual(['text', 'word', 'text', 'nested', 'text']);
+  });
+
   it('draws visually hidden text in render mode 3', async () => {
     const hidden = structuredClone(description);
     hidden.pages[0].items[0].invisible = true;

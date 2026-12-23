@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sending a book shows a progress bar, and the Send button no longer changes size as the book uploads.
 
+### Fixed
+
+- In accessible PDFs, a screen reader meets words hyphenated across lines, and phrases in another language, in their place in the sentence instead of ahead of it.
+
 ## [0.36.0] - 2026-12-23
 
 ### Added
