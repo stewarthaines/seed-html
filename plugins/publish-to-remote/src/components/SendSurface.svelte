@@ -667,7 +667,13 @@
               {:else if row.stage === 'getting'}
                 {$t('Getting the newer copy…')}
               {:else if row.sending !== null}
-                {$t('Sending… {percent}%', { percent: row.sending })}
+                {$t('Sending…')}
+                <progress
+                  class="progress"
+                  max="100"
+                  value={row.sending}
+                  aria-hidden="true"
+                ></progress>
               {:else if row.stage === 'catalog' || row.toggling !== null}
                 {$t('Updating the catalog…')}
               {:else if !row.listing}

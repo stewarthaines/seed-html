@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22\n"
-"PO-Revision-Date: 2026-12-22\n"
+"POT-Creation-Date: 2026-12-23\n"
+"PO-Revision-Date: 2026-12-23\n"
 "Language: en\n"
 "Language-Team: \n"
 "Last-Translator: \n"
@@ -4873,7 +4873,7 @@ msgstr ""
 
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
-msgid "Sending… {percent}%"
+msgid "Sending…"
 msgstr ""
 
 #: plugins/publish-to-remote/src/components/SendSurface.svelte

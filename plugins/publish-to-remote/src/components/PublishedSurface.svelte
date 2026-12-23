@@ -789,9 +789,21 @@
                 <b class="title">{pkg.title || pkg.name}</b>
                 <span class="key">{pkg.name}</span>
                 <span class="status">
-                  {$t('Packaged {when}', {
-                    when: relativeTime(pkg.lastModified),
-                  })}
+                  {#if sendingName === pkg.name && sendingCatalog}
+                    {$t('Updating the catalog…')}
+                  {:else if sendingName === pkg.name}
+                    {$t('Sending…')}
+                    <progress
+                      class="progress"
+                      max="100"
+                      value={sendingPercent ?? 0}
+                      aria-hidden="true"
+                    ></progress>
+                  {:else}
+                    {$t('Packaged {when}', {
+                      when: relativeTime(pkg.lastModified),
+                    })}
+                  {/if}
                 </span>
                 </div>
                 <div class="acts">
@@ -801,13 +813,7 @@
                     onclick={() => send(pkg)}
                     disabled={sendingName !== null}
                   >
-                    {sendingName === pkg.name && sendingCatalog
-                      ? $t('Updating the catalog…')
-                      : sendingName === pkg.name
-                        ? $t('Sending… {percent}%', {
-                            percent: sendingPercent ?? 0,
-                          })
-                        : $t('Send')}
+                    {sendingName === pkg.name ? $t('Sending…') : $t('Send')}
                   </button>
                 </div>
               </li>

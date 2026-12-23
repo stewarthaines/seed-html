@@ -144,6 +144,16 @@ button {
   --color-error-text: #fca5a5;
 }
 
+/* How far a send has got, beside its status text. Mirrors .package-progress in
+   src/lib/navigation/views/PublishView.svelte; the rules are in
+   src/styles/design-language.md (Progress). */
+.progress {
+  inline-size: 160px;
+  max-inline-size: 100%;
+  block-size: 8px;
+  accent-color: var(--color-button-primary-bg);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

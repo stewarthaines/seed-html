@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Sending a book shows a progress bar, and the Send button no longer changes size as the book uploads.
+
 ## [0.36.0] - 2026-12-23
 
 ### Added
