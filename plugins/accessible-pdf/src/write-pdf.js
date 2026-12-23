@@ -134,7 +134,22 @@ export function writePdf(desc, files, info = {}) {
     open = { key, element, content: doc.markStructureContent(type) };
   };
   const hyphenSpans = new Map();
+  // Bookmarks: an h2 sits under the h1 before it in its own chapter (the
+  // structure's top level); one with no h1 before it stands on its own.
   const outlined = new Set();
+  const chapterOf = id => {
+    let at = id;
+    while (nodes[at].parent) at = nodes[at].parent;
+    return at;
+  };
+  let article = null;
+  const addBookmark = id => {
+    outlined.add(id);
+    const chapter = chapterOf(id);
+    const nested = nodes[id].type === 'H2' && article?.chapter === chapter;
+    const item = (nested ? article.item : doc.outline).addItem(textWithin(desc, id));
+    if (nodes[id].type === 'H1') article = { item, chapter };
+  };
 
   for (const [index, page] of desc.pages.entries()) {
     pageIndex = index;
@@ -210,10 +225,7 @@ export function writePdf(desc, files, info = {}) {
       }
       const node = nodes[item.struct];
       const element = elementFor(item.struct);
-      if (/^H[1-2]$/.test(node.type) && !outlined.has(item.struct)) {
-        outlined.add(item.struct);
-        doc.outline.addItem(textWithin(desc, item.struct));
-      }
+      if (/^H[1-2]$/.test(node.type) && !outlined.has(item.struct)) addBookmark(item.struct);
       if (item.hyphenated) {
         // The text before the word joins the paragraph first, to be read first.
         closeRun();

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Sending a book shows a progress bar, and the Send button no longer changes size as the book uploads.
+- An accessible PDF's bookmarks put an article's sections under the article.
 
 ### Fixed
 

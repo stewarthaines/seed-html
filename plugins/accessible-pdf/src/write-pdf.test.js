@@ -136,6 +136,29 @@ describe.skipIf(!hasFont)('writePdf', () => {
     expect(order).toEqual(['text', 'word', 'text', 'nested', 'text']);
   });
 
+  it('nests an h2 bookmark under the h1 of its own chapter only', async () => {
+    const book = structuredClone(description);
+    book.structure = [
+      { id: 0, type: 'Document', parent: null, children: [1, 4] },
+      { id: 1, type: 'Sect', parent: 0, children: [2, 3] },
+      { id: 2, type: 'H1', parent: 1, children: [] },
+      { id: 3, type: 'H2', parent: 1, children: [] },
+      { id: 4, type: 'Sect', parent: 0, children: [5] },
+      { id: 5, type: 'H2', parent: 4, children: [] },
+    ];
+    book.pages = [
+      { ...book.pages[0], items: [word('Article', 20, 2), word('Part', 80, 3)] },
+      { ...book.pages[1], items: [word('Notes', 20, 5)] },
+    ];
+    const pdf = await writePdf(book, { fonts: [fs.readFileSync(FONT)] });
+    const objects = new TextDecoder('latin1').decode(pdf).split('endobj');
+    const bookmark = title => objects.find(o => o.includes(`/Title (${title})`));
+    const parentOf = title => /\/Parent (\d+) 0 R/.exec(bookmark(title))[1];
+    const idOf = title => /(\d+) 0 obj/.exec(bookmark(title))[1];
+    expect(parentOf('Part')).toBe(idOf('Article'));
+    expect(parentOf('Notes')).toBe(parentOf('Article'));
+  });
+
   it('draws visually hidden text in render mode 3', async () => {
     const hidden = structuredClone(description);
     hidden.pages[0].items[0].invisible = true;
