@@ -11,7 +11,11 @@
  */
 
 import { markerText } from './counter-styles.js';
-import { materializeGeneratedContent, renderedChildNodes } from './generated-content.js';
+import {
+  materializeGeneratedContent,
+  renderedChildNodes,
+  unescapeCssString,
+} from './generated-content.js';
 
 /** Version of the page description format. */
 export const PAGE_DESCRIPTION_VERSION = 1;
@@ -594,7 +598,7 @@ function describeLaidOut(
       } else {
         // A `::marker` with its own content: only a plain string is drawn.
         const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(ms.content);
-        text = quoted ? quoted[1].replace(/\\(.)/g, '$1') : null;
+        text = quoted ? unescapeCssString(quoted[1]) : null;
         if (text === null && ms.content !== 'none') problems.add(`::marker content: ${ms.content}`);
       }
       if (!text || !text.trim()) return null;
@@ -1117,10 +1121,11 @@ export function resolveMarginContent(content: string, pageNumber: number): strin
   let at = 0;
   while ((match = token.exec(content))) {
     at = token.lastIndex;
-    if (match[1] !== undefined) out += match[1].replace(/\\(.)/g, '$1');
+    if (match[1] !== undefined) out += unescapeCssString(match[1]);
     else if (match[0].startsWith('counter')) out += String(pageNumber);
   }
-  return at === content.length && out ? out : null;
+  // Drawn on one line: a line break (a heading's, in a running head) is a space.
+  return at === content.length && out ? out.replace(/\s+/g, ' ') : null;
 }
 
 /** The browser's `text-transform`, applied to the text the writer draws. */

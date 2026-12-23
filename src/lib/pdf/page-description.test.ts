@@ -29,6 +29,11 @@ describe('resolveMarginContent', () => {
     expect(resolveMarginContent('"say \\"hi\\""', 1)).toBe('say "hi"');
   });
 
+  it('reads an escaped line break as a space', () => {
+    expect(resolveMarginContent('"One\\a Two"', 1)).toBe('One Two');
+    expect(resolveMarginContent('"One \\a Two"', 1)).toBe('One Two');
+  });
+
   it('returns null for content it cannot draw', () => {
     expect(resolveMarginContent('string(title)', 3)).toBeNull();
     expect(resolveMarginContent('counter(page, lower-roman)', 3)).toBeNull();

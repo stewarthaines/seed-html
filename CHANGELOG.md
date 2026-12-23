@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In accessible PDFs, a running header made from a two-line heading no longer gains a stray “a”.
 - In accessible PDFs, a screen reader meets words hyphenated across lines, and phrases in another language, in their place in the sentence instead of ahead of it.
 
 ## [0.36.0] - 2026-12-23

@@ -25,6 +25,17 @@ export type ContentToken =
 const QUOTE_KEYWORDS = new Set(['open-quote', 'close-quote', 'no-open-quote', 'no-close-quote']);
 
 /**
+ * The text of a CSS string, without its quotes: `\a ` is the character with
+ * that hex code (a line break), a backslash before a line end is nothing, and
+ * before any other character it stands for the character.
+ */
+export function unescapeCssString(value: string): string {
+  return value.replace(/\\(?:([0-9a-fA-F]{1,6})\s?|\n|(.))/g, (_, hex?: string, char?: string) =>
+    hex ? String.fromCodePoint(parseInt(hex, 16)) : (char ?? '')
+  );
+}
+
+/**
  * A computed `content` value as tokens; null for what the PDF doesn't draw
  * (an image, a gradient, a function other than `attr()`, `counter()` and
  * `counters()`). Alternative text after a `/` is left out: it's for screen
@@ -35,25 +46,9 @@ export function parseContent(value: string): ContentToken[] | null {
   let at = 0;
   const readString = (): string => {
     const quote = value[at++];
-    let out = '';
-    while (at < value.length && value[at] !== quote) {
-      if (value[at] !== '\\') {
-        out += value[at++];
-        continue;
-      }
-      at++;
-      const hex = /^[0-9a-fA-F]{1,6}\s?/.exec(value.slice(at));
-      if (hex) {
-        out += String.fromCodePoint(parseInt(hex[0], 16));
-        at += hex[0].length;
-      } else if (value[at] === '\n') {
-        at++;
-      } else {
-        out += value[at++] ?? '';
-      }
-    }
-    at++;
-    return out;
+    const start = at;
+    while (at < value.length && value[at] !== quote) at += value[at] === '\\' ? 2 : 1;
+    return unescapeCssString(value.slice(start, at++));
   };
   while (at < value.length) {
     const rest = value.slice(at);
