@@ -571,10 +571,11 @@ function describeLaidOut(
       const block = !style.display.startsWith('inline') && style.display !== 'contents';
       const hiddenHere = hidden || isVisuallyHidden(style);
       if (block) separate();
-      // A list item's marker is its label (`Lbl`); what follows is its body.
+      // A list item's marker is its label (`Lbl`); what follows is its body,
+      // also in an item laid out as a grid or flex box, which has no marker.
       const listItem = style.display.includes('list-item');
       const marker = listItem && !hiddenHere ? measureMarker(el, here) : null;
-      const inner = listItem && structure[here].type === 'LI' ? listBodyFor(here) : here;
+      const inner = structure[here].type === 'LI' ? listBodyFor(here) : here;
       const firstChildItem = page.items.length;
       for (const child of renderedChildNodes(el)) walk(child, inner, hiddenHere);
       if (marker) placeMarker(marker, firstChildItem);
