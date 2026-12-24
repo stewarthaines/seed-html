@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23\n"
-"PO-Revision-Date: 2026-12-23\n"
+"POT-Creation-Date: 2026-12-24\n"
+"PO-Revision-Date: 2026-12-24\n"
 "Language: \n"
 "Language-Team: \n"
 "Last-Translator: \n"
@@ -550,6 +550,11 @@ msgstr ""
 msgid "Anyone with the link can read the books here."
 msgstr ""
 
+#: src/lib/components/spine/PreviewPane.svelte
+#. preview panel tab — theme and text size of the reading preview
+msgid "Appearance"
+msgstr ""
+
 #: src/lib/components/shell/WriteSidebar.svelte
 msgid "Append Item"
 msgstr ""
@@ -949,10 +954,6 @@ msgstr ""
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/components/spine/PreviewPane.svelte
 msgid "Checking…"
-msgstr ""
-
-#: src/lib/components/spine/PreviewPane.svelte
-msgid "Checks"
 msgstr ""
 
 #: src/lib/components/settings/GeneratorSettings.svelte
@@ -3751,10 +3752,6 @@ msgstr ""
 msgid "Nothing sent here yet."
 msgstr ""
 
-#: src/lib/components/spine/PreviewPane.svelte
-msgid "Nothing to fix"
-msgstr ""
-
 #: src/lib/components/ChapterActions.svelte
 #: src/lib/components/manifest/ManifestContainer.svelte
 msgid "Nothing to import — the file(s) already match the existing content."
@@ -4418,10 +4415,6 @@ msgid "Reading preview"
 msgstr ""
 
 #: src/lib/components/spine/PreviewPane.svelte
-msgid "Reading preview (theme and text size)"
-msgstr ""
-
-#: src/lib/components/spine/PreviewPane.svelte
 msgid "Reading preview settings"
 msgstr ""
 
@@ -4751,7 +4744,7 @@ msgid "Saving…"
 msgstr ""
 
 #: src/lib/components/spine/PreviewPane.svelte
-#. preview Checks dropdown entry — announcement preview
+#. preview panel tab — announcement preview
 msgid "Screen reader"
 msgstr ""
 
@@ -5317,6 +5310,10 @@ msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "The chapter title at the top of each page."
+msgstr ""
+
+#: src/lib/components/spine/PreviewPane.svelte
+msgid "The check could not run."
 msgstr ""
 
 #: src/lib/components/outline/OutlineView.svelte

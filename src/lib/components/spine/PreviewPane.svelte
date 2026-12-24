@@ -265,9 +265,8 @@
   let a11yViolations = $state<AxeViolation[]>([]);
   let a11yAutoTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // The header's panel toggles (Accessibility / EpubCheck / Reader / Screen
-  // reader) are mutually exclusive — at most one panel open at a time in the
-  // band below the header.
+  // The Reader button's panels are mutually exclusive — at most one is open at a
+  // time in the band below the header.
   type PanelId = 'a11y' | 'epubcheck' | 'reader' | 'sr';
   let activePanel = $state<PanelId | null>(null);
 
@@ -507,22 +506,15 @@
     setPanel(activePanel === panel ? null : panel);
   }
 
-  // The header panels currently offerable, in display order. Availability varies:
-  // Accessibility needs http(s) (axe is fetched from the origin), EpubCheck needs a
-  // matching validation report, Reader needs a reflowable non-fixed-layout preview.
-  // When more than one is available they collapse into a single dropdown.
+  // The panels behind the header's Reader button, in tab order: how the chapter
+  // reaches readers. Availability varies: Appearance needs a reflowable
+  // non-fixed-layout preview, Screen reader and Accessibility need http(s) (their
+  // bundles are fetched from the origin), EpubCheck needs a matching report.
   const availablePanels = $derived.by(() => {
     const list: { id: PanelId; label: string; disabled: boolean }[] = [];
-    // On foliate views axe runs against the section document (phase B), so it is
-    // offered everywhere http(s) allows the bundle fetch.
-    if (canCheckA11y) {
-      list.push({ id: 'a11y', label: $t('Accessibility'), disabled: !xhtmlContent });
-    }
-    if (validationReport && validationReportMatches) {
-      list.push({ id: 'epubcheck', label: 'EpubCheck', disabled: false });
-    }
     if (readerModeActiveAny) {
-      list.push({ id: 'reader', label: $t('Reader'), disabled: false });
+      // <!-- i18n: preview panel tab — theme and text size of the reading preview -->
+      list.push({ id: 'reader', label: $t('Appearance'), disabled: false });
     }
     // On foliate views the walk targets the section document (phase B); still
     // not on the paged views (Paged.js wrapper elements are not the chapter).
@@ -533,8 +525,16 @@
       (engineOfDevice(selectedDevice.current) !== 'paged' ||
         (splitOn.current && engineOfDevice(selectedDevice2.current) !== 'paged'))
     ) {
-      // <!-- i18n: preview Checks dropdown entry — announcement preview -->
+      // <!-- i18n: preview panel tab — announcement preview -->
       list.push({ id: 'sr', label: $t('Screen reader'), disabled: !xhtmlContent });
+    }
+    // On foliate views axe runs against the section document (phase B), so it is
+    // offered everywhere http(s) allows the bundle fetch.
+    if (canCheckA11y) {
+      list.push({ id: 'a11y', label: $t('Accessibility'), disabled: !xhtmlContent });
+    }
+    if (validationReport && validationReportMatches) {
+      list.push({ id: 'epubcheck', label: 'EpubCheck', disabled: false });
     }
     return list;
   });
@@ -546,38 +546,46 @@
     if (activePanel && !availablePanels.some(p => p.id === activePanel)) setPanel(null);
   });
 
-  // Option text for the collapsed panel dropdown, appending a count where known.
-  function panelOptionLabel(p: { id: PanelId; label: string }): string {
+  // Tab text, appending the number of findings where known.
+  function panelTabLabel(p: { id: PanelId; label: string }): string {
     if (p.id === 'epubcheck' && validationChapterCount > 0) {
       return `${p.label} (${validationChapterCount})`;
     }
-    if (p.id === 'a11y' && activePanel === 'a11y' && a11yIssueCount !== null) {
+    if (p.id === 'a11y' && a11yIssueCount) {
       return `${p.label} (${a11yIssueCount})`;
     }
     return p.label;
   }
 
-  // The checks status button stands for the three check panels (EpubCheck,
-  // Accessibility, Screen reader); Reader is a separate toggle. The button
-  // shows a tick, or how many findings the current chapter has (epubcheck's
-  // count plus the last axe count once a check has run), and opens the
-  // last-used check panel; the band then carries a tab strip.
-  const checkPanels = $derived(availablePanels.filter(p => p.id !== 'reader'));
-  let lastCheckPanel = $state<PanelId | null>(null);
-  const checksOpen = $derived(activePanel !== null && activePanel !== 'reader');
+  // One button opens the last-used panel. It never says a chapter is fine: a
+  // check that hasn't run, or that found nothing, looks the same. Findings show
+  // as a dot, which takes no width; the numbers are on the tabs.
+  let lastPanel = $state<PanelId | null>(null);
   const fixCount = $derived(validationChapterCount + (a11yIssueCount ?? 0));
+  const fixLabel = $derived(fixCount > 0 ? $t('{count} to fix', { count: fixCount }) : '');
   $effect(() => {
-    if (checksOpen) lastCheckPanel = activePanel;
+    if (activePanel) lastPanel = activePanel;
   });
-  function toggleChecks(): void {
-    if (checksOpen) {
+  function toggleReaderPanels(): void {
+    if (activePanel) {
       setPanel(null);
       return;
     }
-    const first = checkPanels.find(p => !p.disabled)?.id ?? null;
-    const remembered = checkPanels.find(p => p.id === lastCheckPanel && !p.disabled)?.id;
+    const first = availablePanels.find(p => !p.disabled)?.id ?? null;
+    const remembered = availablePanels.find(p => p.id === lastPanel && !p.disabled)?.id;
     setPanel(remembered ?? first);
   }
+
+  // A closed panel's axe count describes the text it was run on, so it goes when
+  // the text or the chapter changes. While the panel is open the check re-runs.
+  let checkedContent: string | null = null;
+  $effect(() => {
+    const current = `${chapterId ?? ''}\n${xhtmlContent}`;
+    if (checkedContent !== null && checkedContent !== current && activePanel !== 'a11y') {
+      a11yIssueCount = null;
+    }
+    checkedContent = current;
+  });
 
   // The preview re-render invalidates the last report; while the panel is open,
   // re-run the check (debounced) so the author sees fresh results as they edit.
@@ -1559,42 +1567,21 @@
     </div>
 
     <div class="preview-controls">
-      <!-- Reader-mode panel toggle (theme + text size). Reflowable previews only —
-           hidden for the print preset and fixed-layout chapters. -->
-      {#if readerModeActiveAny}
+      <!-- One button for the panels: appearance, screen reader and checks. -->
+      {#if availablePanels.length > 0}
         <button
           type="button"
-          class="a11y-check"
-          class:active={activePanel === 'reader'}
-          onclick={() => togglePanel('reader')}
-          aria-pressed={activePanel === 'reader'}
-          title={$t('Reading preview (theme and text size)')}
+          class="reader-button"
+          class:active={activePanel !== null}
+          onclick={toggleReaderPanels}
+          disabled={availablePanels.every(p => p.disabled)}
+          aria-pressed={activePanel !== null}
+          aria-label={fixLabel ? `${$t('Reader')}, ${fixLabel}` : undefined}
+          title={fixLabel || undefined}
         >
           {$t('Reader')}
-        </button>
-      {/if}
-
-      <!-- Checks: one button for the check panels, showing the chapter's count. -->
-      {#if checkPanels.length > 0}
-        <button
-          type="button"
-          class="a11y-check checks-status"
-          class:active={checksOpen}
-          class:has-findings={fixCount > 0}
-          onclick={toggleChecks}
-          disabled={checkPanels.every(p => p.disabled)}
-          aria-pressed={checksOpen}
-          aria-label={fixCount > 0
-            ? $t('{count} to fix', { count: fixCount })
-            : $t('Nothing to fix')}
-          title={$t('Checks')}
-        >
-          {#if a11yRunning}
-            {$t('Checking…')}
-          {:else if fixCount > 0}
-            {$t('{count} to fix', { count: fixCount })}
-          {:else}
-            <span aria-hidden="true">✓</span>
+          {#if fixLabel}
+            <span class="findings-dot" aria-hidden="true"></span>
           {/if}
         </button>
       {/if}
@@ -1769,10 +1756,10 @@
     {@render optionsBar(bar1)}
   {/if}
 
-  <!-- The check panels share one band; a tab strip switches between them. -->
-  {#if checksOpen && checkPanels.length > 1}
-    <div class="panel-tabs" role="tablist" aria-label={$t('Checks')}>
-      {#each checkPanels as panel (panel.id)}
+  <!-- The panels share one band; a tab strip switches between them. -->
+  {#if activePanel && availablePanels.length > 1}
+    <div class="panel-tabs" role="tablist" aria-label={$t('Reader')}>
+      {#each availablePanels as panel (panel.id)}
         <button
           type="button"
           role="tab"
@@ -1782,7 +1769,7 @@
           disabled={panel.disabled}
           onclick={() => setPanel(panel.id)}
         >
-          {panelOptionLabel(panel)}
+          {panelTabLabel(panel)}
         </button>
       {/each}
     </div>
@@ -1793,11 +1780,15 @@
     <div class="a11y-panel" role="region" aria-label={$t('Accessibility issues')}>
       <div class="a11y-panel-header">
         <strong>
-          {a11yViolations.length === 0
-            ? $t('No accessibility issues found')
-            : a11yViolations.length === 1
-              ? $t('1 accessibility issue')
-              : $t('{count} accessibility issues', { count: a11yViolations.length })}
+          {a11yIssueCount === null
+            ? a11yRunning
+              ? $t('Checking…')
+              : $t('The check could not run.')
+            : a11yIssueCount === 0
+              ? $t('No accessibility issues found')
+              : a11yIssueCount === 1
+                ? $t('1 accessibility issue')
+                : $t('{count} accessibility issues', { count: a11yIssueCount })}
         </strong>
         <button
           type="button"
@@ -1809,7 +1800,7 @@
           <X size={16} aria-hidden="true" />
         </button>
       </div>
-      {#if a11yViolations.length > 0}
+      {#if a11yIssueCount}
         <ul class="a11y-list">
           {#each a11yViolations as v (v.id)}
             <li class="a11y-item">
@@ -2254,14 +2245,14 @@
     gap: var(--space-1);
   }
 
-  /* The mutually-exclusive panel toggles (Accessibility / EpubCheck / Reader).
+  /* The button that opens the Reader panels.
      display:contents like the other header groups (see .header-main). */
   .preview-controls {
     display: contents;
   }
 
-  /* Accessibility check button (spike) */
-  .a11y-check {
+  .reader-button {
+    position: relative;
     /* Match the left pane's .generator-toggle-btn sizing. */
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border-default);
@@ -2276,18 +2267,18 @@
     gap: var(--space-1);
   }
 
-  .a11y-check:hover:not(:disabled) {
+  .reader-button:hover:not(:disabled) {
     color: var(--color-on-accent);
     background: var(--color-hover-accent);
     border-color: var(--color-hover-accent);
   }
 
-  .a11y-check:disabled {
+  .reader-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
 
-  .a11y-check.active {
+  .reader-button.active {
     border-color: var(--color-accent);
     background: var(--color-bg-tertiary);
   }
@@ -2561,9 +2552,19 @@
     outline-offset: var(--focus-ring-offset);
   }
 
-  .checks-status.has-findings {
-    color: var(--color-warning-text);
-    font-weight: var(--font-bold);
+  /* In the button's corner, out of flow: the header has no room for a count. */
+  .findings-dot {
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
+    inline-size: var(--space-1-5);
+    block-size: var(--space-1-5);
+    border-radius: var(--radius-full);
+    background: var(--color-warning-text);
+  }
+
+  .reader-button:hover:not(:disabled) .findings-dot {
+    background: var(--color-on-accent);
   }
 
   .panel-tabs {

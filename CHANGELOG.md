@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- One Reader button above the preview opens appearance, screen reader and accessibility checks, and no longer shows a tick for a chapter that hasn't been checked.
 - In READ.html, reading by keyboard or screen reader carries on from where a link or a chosen chapter leads, and Back returns to the link.
 
 ## [0.37.0] - 2026-12-24
