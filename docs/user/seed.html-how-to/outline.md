@@ -56,11 +56,11 @@ Groups (the docs site lists chapters flat, in this order): Start, Write, Describ
 
 ## Find accessibility problems
 
-`find-accessibility-problems` — the check button above the preview opens the panel and runs the check (it runs only while open), the list, click the outlined part to find it in the text.
+`find-accessibility-problems` — Reader › Accessibility opens the panel and runs the check (it runs only while open), the list, click the outlined part to find it in the text.
 
 ## Hear your book as a screen reader would
 
-`hear-your-book-as-a-screen-reader-would` — the check button › Screen reader, Announce, Speak announcements aloud, Read whole chapter.
+`hear-your-book-as-a-screen-reader-would` — Reader › Screen reader, Announce, Speak announcements aloud, Read whole chapter.
 
 ## Save as a PDF
 
@@ -98,7 +98,7 @@ None yet. Candidates, each a story in `src/stories/manual-shots/` with an entry 
 
 - Sample books… opened a window headed "Import from Catalog": now "Sample books".
 - The Accessibility panel said "1 accessibility issues": now singular for one.
-- The check runs only while its panel is open. Closed, the button shows the last result, or a tick (labelled "Nothing to fix") when no check has run, so a tick does not mean the chapter passed.
+- The check runs only while its panel is open. The button showed a tick (labelled "Nothing to fix") when no check had run: now it is the Reader button, with a dot when there are findings and no claim otherwise.
 - Escape does not close the Sample books window unless focus is inside it (the handler is on the backdrop, and the window does not take focus when it opens).
 - Clicking a finding in the Accessibility panel does not move to it in the text; clicking the outlined element in the preview does.
 - An image dropped at the end of a paragraph joins the paragraph (no blank line is added), so it renders inline.

@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One Reader button above the preview opens appearance, screen reader and accessibility checks, and no longer shows a tick for a chapter that hasn't been checked.
+
 ## [0.37.0] - 2026-12-24
 
 ### Added
