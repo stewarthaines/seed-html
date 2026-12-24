@@ -19,9 +19,36 @@
  * MISTAKES. A block that does not fit its grammar stays as written, followed by a
  * <pre class="ixml-error"> naming the line; a grammar with a mistake gets the same.
  *
- * WRITING A DRAW GRAMMAR. rule>element renames a part; +"text" adds text. Tags take no
- * minus sign. Grammix discards an attribute that comes between a rule's own tags, so it
- * goes outside them:
+ * A COMPLETE PAIR. The block, its reading grammar and its drawing grammar, each in a
+ * fence with the label shown:
+ *
+ *   times         Prep: 20 min
+ *                 Cook: 2 h
+ *
+ *   ixml-times    times: time++(-#a).
+ *                  time: label, -": ", value.
+ *                 label: ~[":"; #a]+.
+ *                 value: ~[#a]+.
+ *
+ *   draw-times    times>dl: <times>, time+, </times>.
+ *                 time>div: <time>, label, value, </time>.
+ *                 label>dt: <label>, char+, </label>.
+ *                 value>dd: <value>, char+, </value>.
+ *                    -char: ~[].
+ *
+ * WRITING A READING GRAMMAR. Add one rule at a time and try it on a block of a line or
+ * two, with no draw- grammar yet, so the XML shows.
+ *
+ *   - Text must have only one reading. A rule for plain text leaves out every character
+ *     that starts or ends markup: if `_` marks emphasis, plain text is ~["_"; #a]. When
+ *     both can match, parsing time explodes as the text grows, and SEED.html cannot
+ *     interrupt it: the preview hangs.
+ *   - A grammar cannot reorder text, so the source follows the order it is printed in.
+ *   - A range of letters beyond a to z needs character numbers: [#10D0-#10F0].
+ *
+ * WRITING A DRAW GRAMMAR. Matching <tags> is Grammix's own addition to ixml. A tag takes
+ * no minus sign. rule>element renames a part; +"text" adds text. Grammix discards an
+ * attribute that comes between a rule's own tags, so it goes outside them:
  *
  *   georgian>span: lang, <georgian>, char+, </georgian>.
  *           @lang: +"ka".
