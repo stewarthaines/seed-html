@@ -6,11 +6,11 @@ For the extension as a whole (`extension.json`, reading-system scripts, and the 
 
 ## Where transform scripts run
 
-Transform scripts do **not** run in the app. They run sandboxed inside a persistent `<iframe>` whose harness is `src/assets/iframe/editor.js`. The app side (`src/lib/infrastructure/transform-engine.ts`) posts the chapter text/DOM in, and the iframe posts the result back.
+Transform scripts do **not** run in the app. They run in a hidden `<iframe sandbox="allow-scripts">` whose harness is `src/assets/iframe/editor.js`. The sandbox gives the frame an origin of its own, and its Content Security Policy allows no network. The app side (`src/lib/infrastructure/transform-engine.ts`) sends the chapter text in over a `MessagePort`, and the harness sends the result back. Each book gets its own frame, so a global one book sets is never there for another. A script that navigates the frame, or stops it answering, loses it: the run fails and the next one starts in a new frame.
 
 Two consequences follow from the sandbox, and they are the whole reason `ctx` exists:
 
-- A transform **cannot touch storage** (OPFS/IndexedDB) and has **no direct `fetch`/`XMLHttpRequest`** to the workspace. It sees only the document, standard JS/DOM built-ins, and the globals listed below. Any file access goes through `ctx`, which brokers the request out to the parent (see "The broker" below).
+- A transform **cannot touch storage** (OPFS, IndexedDB, `localStorage`), the app's page, or **the network** (`fetch`, `XMLHttpRequest`, remote scripts, images and fonts). `data:` and `blob:` URLs made in the frame work. It sees only the document, standard JS/DOM built-ins, and the globals listed below. Any file access goes through `ctx`, which brokers the request out to the parent (see "The broker" below).
 - An extension's `scripts[]` libraries (declared in `extension.json`) are loaded into the **same iframe as globals before the transform runs**. That is how `prettier` + `prettierPlugins`, `hljs`, `katex`, `jsyaml`, `abc2svg` etc. become available to their transforms — you reference them as bare globals, you do not import them.
 
 ## The script contract

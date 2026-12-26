@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A book's transform scripts and generators now run without access to your other books, your saved sign-ins or the network.
+
 ## [0.38.0] - 2026-12-26
 
 ### Added

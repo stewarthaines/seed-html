@@ -1,13 +1,18 @@
 /**
  * Transform Engine - Infrastructure Layer
  *
- * Provides persistent iframe-based transform execution for the entire application.
- * Eliminates race conditions by maintaining a single iframe that persists across
- * component lifecycles and navigation changes.
+ * Runs a book's transforms, generators and extension libraries in a hidden
+ * frame that is fenced off from the app (process/SCRIPT_EXPOSURE.md): the
+ * sandbox gives it an origin of its own, so it can reach neither storage nor
+ * the page, and its Content Security Policy allows no network. File access goes
+ * through the broker below.
+ *
+ * One frame serves one book. It stays for as long as that book's work does, and
+ * another book gets a new one, so nothing a script leaves behind meets another
+ * book's text.
  */
 
 import type { TransformResult, TransformScripts, TransformError } from '../types/spine-editor.js';
-import type { BlobURLManager } from '../blob-url/blob-url-manager.js';
 import type { ExtensionManager } from '../extensions/extension-manager.js';
 import type { ManifestItem, SpineItem } from '../epub/opf-utils.js';
 import { FileStorageAPI } from '../storage/index.js';
@@ -65,73 +70,95 @@ export interface GeneratorResult {
   executionTime?: number;
 }
 
-export class TransformEngine {
-  private iframe: HTMLIFrameElement | null = null;
-  private boundHandleMessage: ((event: MessageEvent) => void) | null = null;
-  private messageId = 0;
-  private pendingMessages = new Map<
-    number,
-    {
-      resolve: (value: any) => void;
-      reject: (error: any) => void;
-      timeout: ReturnType<typeof setTimeout>;
-    }
-  >();
-  private blobURLManager: BlobURLManager;
-  // File-access context for the current transform run. Broker requests from the
-  // iframe are scoped against this; null means file access is unavailable.
-  private brokerContext: TransformBrokerContext | null = null;
-  // The scripts the iframe currently holds (a defensive copy of the last
-  // successful send), so a content-identical setTransformScripts — which the
-  // pipeline issues on every render — skips the message round-trip. The iframe
-  // lives for the whole app session, so this only resets on cleanup or a
-  // failed send (iframe state unknown).
-  private lastScriptsSent: TransformScripts | null = null;
+/** An extension library to load into the frame as a global. */
+interface LibraryScript {
+  name: string;
+  text: string;
+}
 
-  constructor(
-    blobURLManager: BlobURLManager,
-    private extensionManager?: ExtensionManager
-  ) {
-    this.blobURLManager = blobURLManager;
-  }
+interface PendingMessage {
+  resolve: (value: any) => void;
+  reject: (error: any) => void;
+  timeout: ReturnType<typeof setTimeout>;
+}
+
+/** One frame and everything that lives and dies with it. */
+interface TransformFrame {
+  element: HTMLIFrameElement;
+  /** The app's end of the channel. The frame only listens to its own end, so a
+   *  page the frame navigates to can neither hear the app nor answer it. */
+  port: MessagePort;
+  /** The book this frame serves; null until the first book claims it. */
+  workspaceId: string | null;
+  /** Settles once the frame answers and its book's libraries are loaded. */
+  ready: Promise<void>;
+  /** Fails `ready` for a frame discarded before it answered. */
+  abort: (error: Error) => void;
+  /** Why the frame was discarded; null while it is in use. */
+  discarded: string | null;
+  pending: Map<number, PendingMessage>;
+  /** The scripts the frame holds, so an identical set isn't sent again. */
+  scripts: TransformScripts | null;
+  /** File-access scope of the run in progress; null means no file access. */
+  brokerContext: TransformBrokerContext | null;
+}
+
+/**
+ * What the frame may load. No network and no remote files; `eval` and inline
+ * code are how transforms run, and libraries load from blob URLs the frame
+ * makes itself.
+ */
+const FRAME_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' 'unsafe-eval' blob:",
+  "style-src 'unsafe-inline'",
+  'img-src data: blob:',
+  'font-src data: blob:',
+  'media-src data: blob:',
+  'connect-src data: blob:',
+].join('; ');
+
+const READY_TIMEOUT_MS = 10000;
+/** Libraries run to megabytes, which a slow tablet takes seconds to parse. */
+const LIBRARIES_TIMEOUT_MS = 30000;
+
+export class TransformEngine {
+  private initialized = false;
+  private frame: TransformFrame | null = null;
+  private messageId = 0;
+  /** The last scripts set for each book, so a new frame gets them again. */
+  private bookScripts = new Map<string | null, TransformScripts>();
+
+  constructor(private extensionManager?: ExtensionManager) {}
 
   /**
    * Initialize the transform engine once at app startup
    */
   async initialize(): Promise<void> {
-    // Create iframe with transform scripts
-    this.iframe = this.createPersistentIframe();
-    document.body.appendChild(this.iframe);
-
-    // Setup message handling. The bound function is kept so cleanup() can
-    // remove the SAME reference — a fresh .bind() there would silently remove
-    // nothing and leak the listener.
-    this.boundHandleMessage = this.handleMessage.bind(this);
-    window.addEventListener('message', this.boundHandleMessage);
-
-    // Wait for iframe ready signal
-    await this.waitForReady();
+    this.initialized = true;
+    await this.openFrame(null).ready;
   }
 
   /**
-   * Update transform scripts (when switching spine items or loading new
-   * scripts). A no-op when the iframe already holds identical scripts.
+   * Set the scripts a book's transforms run (when switching spine items or
+   * loading new scripts). Costs nothing when the frame already holds them.
    */
-  async setTransformScripts(scripts: TransformScripts): Promise<void> {
-    if (!this.iframe) {
-      throw new Error('Transform engine not initialized');
-    }
-
-    if (this.lastScriptsSent && sameTransformScripts(this.lastScriptsSent, scripts)) {
-      return;
-    }
-
-    this.lastScriptsSent = null;
-    await this.sendMessage('SET_TRANSFORM_SCRIPTS', scripts);
-    this.lastScriptsSent = {
-      textTransform: scripts.textTransform,
+  async setTransformScripts(scripts: TransformScripts, workspaceId?: string): Promise<void> {
+    const frame = await this.frameFor(workspaceId);
+    this.bookScripts.set(frame.workspaceId, {
+      ...scripts,
       domTransforms: [...(scripts.domTransforms ?? [])],
-    };
+    });
+    await this.sendScripts(frame);
+  }
+
+  /** Bring the frame's scripts up to the ones last set for its book. */
+  private async sendScripts(frame: TransformFrame): Promise<void> {
+    const wanted = this.bookScripts.get(frame.workspaceId);
+    if (!wanted || (frame.scripts && sameTransformScripts(frame.scripts, wanted))) return;
+    frame.scripts = null;
+    await this.sendMessage(frame, 'SET_TRANSFORM_SCRIPTS', wanted);
+    frame.scripts = wanted;
   }
 
   /**
@@ -147,11 +174,10 @@ export class TransformEngine {
     idref?: string,
     brokerContext?: TransformBrokerContext
   ): Promise<TransformResult> {
-    if (!this.iframe) {
-      throw new Error('Transform engine not initialized');
-    }
+    const frame = await this.frameFor(brokerContext?.workspaceId);
+    await this.sendScripts(frame);
 
-    this.brokerContext = brokerContext ?? null;
+    frame.brokerContext = brokerContext ?? null;
     // The script-facing half of ctx (data only; the iframe attaches the async
     // capability methods). Sending the manifest lets scripts enumerate items.
     const transformCtx = brokerContext
@@ -181,12 +207,13 @@ export class TransformEngine {
     const messageTimeout = Math.max(5000, timeout + 5000);
     try {
       return await this.sendMessage(
+        frame,
         'EXECUTE_TRANSFORM',
         { plainText, timeout, idref, transformCtx },
         messageTimeout
       );
     } finally {
-      this.brokerContext = null;
+      frame.brokerContext = null;
     }
   }
 
@@ -205,11 +232,9 @@ export class TransformEngine {
     idref?: string,
     timeout = 5000
   ): Promise<GeneratorResult> {
-    if (!this.iframe) {
-      throw new Error('Transform engine not initialized');
-    }
+    const frame = await this.frameFor(brokerContext.workspaceId);
 
-    this.brokerContext = brokerContext;
+    frame.brokerContext = brokerContext;
     const transformCtx = {
       idref,
       basePath: brokerContext.basePath,
@@ -233,12 +258,13 @@ export class TransformEngine {
     const messageTimeout = Math.max(5000, timeout + 5000);
     try {
       return await this.sendMessage(
+        frame,
         'EXECUTE_GENERATOR',
         { script, options: plainOptions, timeout, idref, transformCtx },
         messageTimeout
       );
     } finally {
-      this.brokerContext = null;
+      frame.brokerContext = null;
     }
   }
 
@@ -246,36 +272,39 @@ export class TransformEngine {
    * Set debug mode for transform execution
    */
   async setDebugMode(enabled: boolean): Promise<void> {
-    if (!this.iframe) {
-      throw new Error('Transform engine not initialized');
-    }
-
-    await this.sendMessage('SET_DEBUG_MODE', enabled);
+    await this.sendMessage(await this.frameFor(), 'SET_DEBUG_MODE', enabled);
   }
 
   /**
    * Ping transform engine for connectivity testing
    */
   async ping(payload: any): Promise<any> {
-    if (!this.iframe) {
-      throw new Error('Transform engine not initialized');
-    }
-
-    return await this.sendMessage('PING', payload);
+    return await this.sendMessage(await this.frameFor(), 'PING', payload);
   }
 
   /**
-   * Set workspace extensions for transform execution
+   * Load a book's extension libraries, on opening the book or after its
+   * extensions changed. Another book's frame is replaced.
    */
   async setWorkspaceExtensions(workspaceId: string): Promise<void> {
-    if (!this.extensionManager) {
-      // No extension manager available, skip extension loading
-      return;
+    const current = this.frame;
+    if (current?.workspaceId === workspaceId) {
+      // Runs that arrive meanwhile wait for the new set.
+      this.whenReady(current, () => this.loadLibraries(current, workspaceId));
     }
-
     try {
-      const extensionScripts = await this.loadExtensionScripts(workspaceId);
-      await this.sendMessage('SET_EXTENSION_SCRIPTS', extensionScripts);
+      await this.frameFor(workspaceId);
+    } catch (error) {
+      console.error('Failed to load workspace extensions:', error);
+    }
+  }
+
+  /** Load the book's libraries into its frame. A failure leaves them out. */
+  private async loadLibraries(frame: TransformFrame, workspaceId: string): Promise<void> {
+    if (!this.extensionManager) return;
+    try {
+      const scripts = await this.loadExtensionScripts(workspaceId);
+      await this.sendMessage(frame, 'SET_EXTENSION_SCRIPTS', scripts, LIBRARIES_TIMEOUT_MS);
     } catch (error) {
       console.error('Failed to load workspace extensions:', error);
       // Continue without extensions rather than breaking transforms
@@ -283,17 +312,16 @@ export class TransformEngine {
   }
 
   /**
-   * Load workspace extension scripts as blob URLs for iframe loading
+   * Read the text of a workspace's extension libraries. Text, not blob URLs:
+   * the frame's origin is not the app's, and can't load the app's.
    */
-  private async loadExtensionScripts(
-    workspaceId: string
-  ): Promise<Array<{ name: string; blobUrl: string }>> {
+  private async loadExtensionScripts(workspaceId: string): Promise<LibraryScript[]> {
     if (!this.extensionManager) {
       return [];
     }
 
     const extensions = await this.extensionManager.listWorkspaceExtensions(workspaceId);
-    const scripts: Array<{ name: string; blobUrl: string }> = [];
+    const scripts: LibraryScript[] = [];
     const fileStorage = FileStorageAPI.getInstance();
 
     for (const extension of extensions) {
@@ -332,11 +360,9 @@ export class TransformEngine {
         }
 
         for (const filename of libFilenames) {
-          const content = await fileStorage.readFile(workspaceId, `${prefix}${filename}`);
-          const blob = new Blob([content], { type: 'application/javascript' });
           scripts.push({
             name: `${extension.name}/${filename}`,
-            blobUrl: URL.createObjectURL(blob),
+            text: await fileStorage.readTextFile(workspaceId, `${prefix}${filename}`),
           });
         }
       } catch (error) {
@@ -352,53 +378,133 @@ export class TransformEngine {
    * Clean up resources (only on app shutdown)
    */
   cleanup(): void {
-    // Clear all pending messages
-    for (const pending of this.pendingMessages.values()) {
-      clearTimeout(pending.timeout);
-      pending.reject(new Error('Transform engine shutting down'));
-    }
-    this.pendingMessages.clear();
-    this.lastScriptsSent = null;
-
-    // Remove iframe
-    if (this.iframe) {
-      this.iframe.remove();
-      this.iframe = null;
-    }
-
-    // Remove message listener (the reference registered in initialize)
-    if (this.boundHandleMessage) {
-      window.removeEventListener('message', this.boundHandleMessage);
-      this.boundHandleMessage = null;
-    }
+    this.initialized = false;
+    this.bookScripts.clear();
+    if (this.frame) this.discard(this.frame, 'Transform engine shutting down');
   }
 
   /**
-   * Create persistent iframe with blob URL content (working CSP-compatible approach)
+   * The frame serving `workspaceId`, ready to use. Without an id (a run with no
+   * file access), whichever frame there is.
    */
-  private createPersistentIframe(): HTMLIFrameElement {
+  private async frameFor(workspaceId?: string): Promise<TransformFrame> {
+    if (!this.initialized) throw new Error('Transform engine not initialized');
+
+    let frame = this.frame;
+    if (!frame) {
+      frame = this.openFrame(workspaceId ?? null);
+    } else if (workspaceId !== undefined && frame.workspaceId !== workspaceId) {
+      if (frame.workspaceId === null) {
+        // The frame made at startup, which has run nothing yet.
+        const first = frame;
+        first.workspaceId = workspaceId;
+        this.whenReady(first, () => this.loadLibraries(first, workspaceId));
+      } else {
+        this.discard(frame, 'Another book was opened');
+        frame = this.openFrame(workspaceId);
+      }
+    }
+    await frame.ready;
+    if (frame.discarded !== null) throw new Error(frame.discarded);
+    return frame;
+  }
+
+  /** Add a step that every later run waits for. */
+  private whenReady(frame: TransformFrame, step: () => Promise<void>): void {
+    frame.ready = frame.ready.then(step);
+    // Whoever is waiting gets the failure; nobody may be.
+    frame.ready.catch(() => {});
+  }
+
+  /** Make the frame current and start it, with its book's libraries. */
+  private openFrame(workspaceId: string | null): TransformFrame {
+    const element = this.createFrameElement();
+    const { port1, port2 } = new MessageChannel();
+    const frame: TransformFrame = {
+      element,
+      port: port1,
+      workspaceId,
+      ready: Promise.resolve(),
+      abort: () => {},
+      discarded: null,
+      pending: new Map(),
+      scripts: null,
+      brokerContext: null,
+    };
+    this.frame = frame;
+    frame.ready = this.connect(frame, port2);
+    this.whenReady(frame, async () => {
+      if (workspaceId !== null) await this.loadLibraries(frame, workspaceId);
+    });
+    document.body.appendChild(element);
+    return frame;
+  }
+
+  /** Hand the frame its end of the channel, and wait for it to answer. */
+  private connect(frame: TransformFrame, framePort: MessagePort): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => this.discard(frame, 'Transform engine initialization timeout'),
+        READY_TIMEOUT_MS
+      );
+      frame.abort = error => {
+        clearTimeout(timeout);
+        reject(error);
+      };
+
+      frame.port.onmessage = event => {
+        if (event.data?.type === 'IFRAME_READY') {
+          clearTimeout(timeout);
+          resolve();
+          return;
+        }
+        this.handleMessage(frame, event.data);
+      };
+
+      let loaded = false;
+      frame.element.addEventListener('load', () => {
+        if (loaded) {
+          // Only a script in the frame can have sent it to another page.
+          console.warn('A transform script navigated its frame; the frame was replaced.');
+          this.discard(frame, 'A transform script left its page');
+          return;
+        }
+        loaded = true;
+        URL.revokeObjectURL(frame.element.src);
+        // No book code has run in the frame yet, so its own page is listening.
+        frame.element.contentWindow?.postMessage({ type: 'CONNECT' }, '*', [framePort]);
+      });
+    });
+  }
+
+  /** Remove a frame and fail what was waiting on it. The next run opens another. */
+  private discard(frame: TransformFrame, reason: string): void {
+    if (frame.discarded !== null) return;
+    frame.discarded = reason;
+    if (this.frame === frame) this.frame = null;
+    frame.abort(new Error(reason));
+    frame.port.close();
+    frame.element.remove();
+    for (const pending of frame.pending.values()) {
+      clearTimeout(pending.timeout);
+      pending.reject(new Error(reason));
+    }
+    frame.pending.clear();
+  }
+
+  /** The hidden frame: off screen, but laid out, since transforms measure in it. */
+  private createFrameElement(): HTMLIFrameElement {
     const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
     iframe.style.visibility = 'hidden';
     iframe.style.position = 'absolute';
     iframe.style.left = '-9999px';
     iframe.style.top = '0px';
     iframe.style.width = '800px';
     iframe.style.height = '600px';
-
-    // No sandbox restrictions - iframe needs full access for transform scripts and blob URLs
-
-    // Create iframe document using blob URL (CSP-compatible)
-    const iframeDocument = this.createIframeDocument();
-    const blob = new Blob([iframeDocument], { type: 'text/html' });
-    const blobUrl = URL.createObjectURL(blob);
-
-    iframe.src = blobUrl;
-
-    // Clean up blob URL after iframe loads
-    iframe.onload = () => {
-      URL.revokeObjectURL(blobUrl);
-    };
-
+    iframe.src = URL.createObjectURL(
+      new Blob([this.createIframeDocument()], { type: 'text/html' })
+    );
     return iframe;
   }
 
@@ -410,6 +516,7 @@ export class TransformEngine {
 <html>
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="${FRAME_POLICY}">
   <title>Transform Engine</title>
   <style>
 ${editorCss}
@@ -425,67 +532,48 @@ ${editorJs}
   }
 
   /**
-   * Send message to iframe and wait for response
+   * Send message to iframe and wait for response. A frame that doesn't answer
+   * is replaced: a script stuck in a loop would hold up every later run.
    */
-  private async sendMessage(type: string, payload: any, timeoutMs = 5000): Promise<any> {
+  private sendMessage(
+    frame: TransformFrame,
+    type: string,
+    payload: any,
+    timeoutMs = 5000
+  ): Promise<any> {
     const id = ++this.messageId;
 
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        this.pendingMessages.delete(id);
-        reject(new Error(`Message timeout: ${type}`));
-      }, timeoutMs);
-
-      this.pendingMessages.set(id, {
-        resolve: (result: any) => {
-          clearTimeout(timeout);
-          resolve(result);
-        },
-        reject: (error: any) => {
-          clearTimeout(timeout);
-          reject(error);
-        },
-        timeout,
-      });
-
-      // Send message to iframe
-      if (this.iframe?.contentWindow) {
-        this.iframe.contentWindow.postMessage(
-          {
-            type,
-            payload,
-            messageId: id,
-          },
-          '*'
-        );
-      } else {
-        this.pendingMessages.delete(id);
-        clearTimeout(timeout);
-        reject(new Error('Iframe not available'));
+      if (frame.discarded !== null) {
+        reject(new Error(frame.discarded));
+        return;
       }
+      const timeout = setTimeout(() => {
+        frame.pending.delete(id);
+        reject(new Error(`Message timeout: ${type}`));
+        this.discard(frame, 'The transform frame stopped answering');
+      }, timeoutMs);
+      frame.pending.set(id, { resolve, reject, timeout });
+      frame.port.postMessage({ type, payload, messageId: id });
     });
   }
 
   /**
    * Handle messages from iframe
    */
-  private handleMessage(event: MessageEvent): void {
-    // Only handle messages from our iframe
-    if (event.source !== this.iframe?.contentWindow) {
-      return;
-    }
-
-    const { type, messageId, payload } = event.data;
+  private handleMessage(frame: TransformFrame, data: any): void {
+    const { type, messageId, payload } = data ?? {};
 
     if (type === 'BROKER_REQUEST') {
-      void this.handleBrokerRequest(event.data);
+      void this.handleBrokerRequest(frame, data);
       return;
     }
 
     if (type === 'TRANSFORM_RESULT' && messageId) {
-      const pending = this.pendingMessages.get(messageId);
+      const pending = frame.pending.get(messageId);
       if (pending) {
-        this.pendingMessages.delete(messageId);
+        frame.pending.delete(messageId);
+        clearTimeout(pending.timeout);
 
         if (payload?.result?.success) {
           pending.resolve(payload.result);
@@ -501,8 +589,6 @@ ${editorJs}
           pending.reject(transformError);
         }
       }
-    } else if (type === 'IFRAME_READY') {
-      // Handle ready signal in waitForReady method
     } else if (type === 'GLOBAL_ERROR' || type === 'UNHANDLED_REJECTION') {
       // Log global errors from iframe but don't reject pending messages
       console.error(`Transform engine ${type.toLowerCase()}:`, payload);
@@ -513,22 +599,22 @@ ${editorJs}
    * Serve a file-access request from a transform script (the brokered capability
    * API). All I/O goes through the path-based FileStorageAPI and is scoped by
    * `transform-broker` helpers; the request's claimed workspace is ignored — only
-   * `this.brokerContext` (set by executeTransform) is trusted.
+   * the frame's `brokerContext` (set by executeTransform) is trusted.
    */
-  private async handleBrokerRequest(message: {
-    requestId?: number;
-    op?: string;
-    args?: { href?: string; path?: string; text?: string };
-  }): Promise<void> {
+  private async handleBrokerRequest(
+    frame: TransformFrame,
+    message: {
+      requestId?: number;
+      op?: string;
+      args?: { href?: string; path?: string; text?: string };
+    }
+  ): Promise<void> {
     const { requestId, op, args = {} } = message;
     const respond = (ok: boolean, result?: unknown, error?: string) => {
-      this.iframe?.contentWindow?.postMessage(
-        { type: 'BROKER_RESPONSE', requestId, ok, result, error },
-        '*'
-      );
+      frame.port.postMessage({ type: 'BROKER_RESPONSE', requestId, ok, result, error });
     };
 
-    const ctx = this.brokerContext;
+    const ctx = frame.brokerContext;
     if (!ctx) {
       respond(false, undefined, 'File access is unavailable for this transform');
       return;
@@ -573,34 +659,13 @@ ${editorJs}
     }
   }
 
-  /** Encode bytes as a data: URL (parent context has FileReader; the sandbox doesn't). */
+  /** Encode bytes as a data: URL (done here: only the app reads the file). */
   private bytesToDataURL(bytes: ArrayBuffer, mime: string): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
       reader.onerror = () => reject(reader.error ?? new Error('Failed to encode data URL'));
       reader.readAsDataURL(new Blob([bytes], { type: mime || 'application/octet-stream' }));
-    });
-  }
-
-  /**
-   * Wait for iframe ready signal
-   */
-  private waitForReady(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Transform engine initialization timeout'));
-      }, 10000); // 10 second timeout for initialization
-
-      const handler = (event: MessageEvent) => {
-        if (event.source === this.iframe?.contentWindow && event.data.type === 'IFRAME_READY') {
-          clearTimeout(timeout);
-          window.removeEventListener('message', handler);
-          resolve();
-        }
-      };
-
-      window.addEventListener('message', handler);
     });
   }
 }

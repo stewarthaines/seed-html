@@ -4,15 +4,18 @@
  * Provides sandboxed execution of text and DOM transform scripts
  * with timeout protection and comprehensive error handling.
  *
- * This script runs inside the iframe and communicates with the parent
- * window via postMessage for security and isolation.
+ * This script runs inside the fenced iframe made by TransformEngine
+ * (src/lib/infrastructure/transform-engine.ts), which has its own origin and no
+ * network. It talks to the app only over the MessagePort the app hands it.
  */
 
 /**
  * Transform execution environment with sandboxing and error handling
  */
 class TransformExecutionEngine {
-  constructor() {
+  /** @param {MessagePort} port - the frame's end of the channel to the app */
+  constructor(port) {
+    this.port = port;
     this.textTransformScript = '';
     this.domTransformScripts = [];
     this.textTransformName = '';
@@ -46,17 +49,14 @@ class TransformExecutionEngine {
    * Set up message handling from parent window
    */
   setupMessageHandling() {
-    window.addEventListener('message', event => {
-      this.handleParentMessage(event.data);
-    });
-
-    // Register message handlers
     this.messageHandlers.set('SET_TRANSFORM_SCRIPTS', this.setTransformScripts.bind(this));
     this.messageHandlers.set('SET_EXTENSION_SCRIPTS', this.setExtensionScripts.bind(this));
     this.messageHandlers.set('EXECUTE_TRANSFORM', this.executeTransform.bind(this));
     this.messageHandlers.set('EXECUTE_GENERATOR', this.executeGenerator.bind(this));
     this.messageHandlers.set('SET_DEBUG_MODE', this.setDebugMode.bind(this));
     this.messageHandlers.set('PING', this.handlePing.bind(this));
+
+    this.port.onmessage = event => this.handleParentMessage(event.data);
   }
 
   /**
@@ -189,7 +189,7 @@ class TransformExecutionEngine {
 
       // Load each script sequentially to avoid race conditions
       for (const script of scripts) {
-        await this.loadExtensionScript(script.name, script.blobUrl);
+        await this.loadExtensionScript(script.name, script.text);
       }
 
       this.updateStatus(`Successfully loaded ${scriptCount} extension libraries`, 'success');
@@ -217,7 +217,8 @@ class TransformExecutionEngine {
   /**
    * Load a single extension script
    */
-  async loadExtensionScript(name, blobUrl) {
+  async loadExtensionScript(name, text) {
+    const blobUrl = URL.createObjectURL(new Blob([text], { type: 'application/javascript' }));
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = blobUrl;
@@ -273,12 +274,7 @@ class TransformExecutionEngine {
     return new Promise((resolve, reject) => {
       const requestId = ++this.brokerRequestId;
       this.brokerPending.set(requestId, { resolve, reject });
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'BROKER_REQUEST', requestId, op, args }, '*');
-      } else {
-        this.brokerPending.delete(requestId);
-        reject(new Error('File access is unavailable (no parent window)'));
-      }
+      this.port.postMessage({ type: 'BROKER_REQUEST', requestId, op, args });
     });
   }
 
@@ -462,12 +458,12 @@ class TransformExecutionEngine {
       return plainText;
     }
 
-    // Create sandboxed execution environment
-    const globals = this.createSafeExecutionEnvironment(this.textTransformName || 'text transform');
+    // The script's globals
+    const globals = this.createScriptGlobals(this.textTransformName || 'text transform');
     const globalNames = Object.keys(globals);
     const globalValues = Object.values(globals);
 
-    // Wrap script in function with restricted globals
+    // Wrap script in a function that takes them
     const wrappedScript = `(function(${globalNames.join(', ')}) {
       ${this.textTransformScript}
 
@@ -567,7 +563,7 @@ class TransformExecutionEngine {
       throw new Error('Generator script is empty');
     }
 
-    const globals = this.createSafeExecutionEnvironment();
+    const globals = this.createScriptGlobals();
     const globalNames = Object.keys(globals);
     const globalValues = Object.values(globals);
 
@@ -849,14 +845,14 @@ class TransformExecutionEngine {
    * @param {any} idref
    */
   async executeSingleDOMTransform(document, script, index, idref, ctx) {
-    // Create sandboxed execution environment
-    const globals = this.createSafeExecutionEnvironment(
+    // The script's globals
+    const globals = this.createScriptGlobals(
       this.domTransformNames[index] || `dom-transform-${index}`
     );
     const globalNames = Object.keys(globals);
     const globalValues = Object.values(globals);
 
-    // Wrap script in function with restricted globals
+    // Wrap script in a function that takes them
     const wrappedScript = `(function(${globalNames.join(', ')}) {
       ${script}
 
@@ -933,15 +929,15 @@ class TransformExecutionEngine {
   }
 
   /**
-   * Create safe execution environment with restricted globals
+   * The names passed to a script as parameters. Every other global in the frame
+   * is reachable too; the frame's sandbox and policy are what limit a script.
    * @param {string} [consoleTag] - when set, the script's console.error/warn
    *   are captured under this tag (see createCapturingConsole); omitted for
    *   generators, which run outside the render path.
    */
-  createSafeExecutionEnvironment(consoleTag) {
-    // Start with safe browser APIs
-    const safeGlobals = {
-      // Safe JavaScript built-ins
+  createScriptGlobals(consoleTag) {
+    const globals = {
+      // JavaScript built-ins
       console: consoleTag ? this.createCapturingConsole(consoleTag) : console,
       JSON,
       Math,
@@ -957,7 +953,7 @@ class TransformExecutionEngine {
       isNaN,
       isFinite,
 
-      // Safe DOM APIs (document is special-cased for transforms)
+      // DOM APIs (document is special-cased for transforms)
       document: typeof document !== 'undefined' ? document : undefined,
       DOMParser: typeof DOMParser !== 'undefined' ? DOMParser : undefined,
 
@@ -967,46 +963,7 @@ class TransformExecutionEngine {
       // Extension libraries are available as native window globals after dynamic loading
     };
 
-    // Explicitly remove dangerous globals that could break sandbox
-    const dangerousGlobals = [
-      'eval',
-      'Function',
-      'setTimeout',
-      'setInterval',
-      'clearTimeout',
-      'clearInterval',
-      'setImmediate',
-      'clearImmediate',
-      'requestAnimationFrame',
-      'XMLHttpRequest',
-      'fetch',
-      'WebSocket',
-      'EventSource',
-      'import',
-      'require',
-      'process',
-      'global',
-      'globalThis',
-      'window',
-      'self',
-      'parent',
-      'top',
-      'frames',
-      'location',
-      'history',
-      'navigator',
-      'localStorage',
-      'sessionStorage',
-      'indexedDB',
-      'Worker',
-      'SharedWorker',
-    ];
-
-    dangerousGlobals.forEach(dangerous => {
-      delete safeGlobals[dangerous];
-    });
-
-    return safeGlobals;
+    return globals;
   }
 
   /**
@@ -1163,9 +1120,7 @@ class TransformExecutionEngine {
    * @param {any} payload
    */
   notifyParent(type, payload = {}) {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type, payload }, '*');
-    }
+    this.port.postMessage({ type, payload });
   }
 
   /**
@@ -1174,18 +1129,7 @@ class TransformExecutionEngine {
    * @param {any} result
    */
   respondToParent(messageId, result) {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage(
-        {
-          type: 'TRANSFORM_RESULT',
-          messageId,
-          payload: {
-            result: result,
-          },
-        },
-        '*'
-      );
-    }
+    this.port.postMessage({ type: 'TRANSFORM_RESULT', messageId, payload: { result } });
   }
 
   /**
@@ -1201,11 +1145,17 @@ class TransformExecutionEngine {
   }
 }
 
-// Initialize the transform execution engine when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    new TransformExecutionEngine();
-  });
-} else {
-  new TransformExecutionEngine();
-}
+// Chromium runs no animation frames in an off-screen frame of another origin, and
+// some libraries (mermaid) wait on one.
+window.requestAnimationFrame = callback =>
+  window.setTimeout(() => callback(performance.now()), 16);
+window.cancelAnimationFrame = handle => window.clearTimeout(handle);
+
+// The app connects once this page has loaded, before any book code is here.
+window.addEventListener(
+  'message',
+  event => {
+    new TransformExecutionEngine(event.ports[0]);
+  },
+  { once: true }
+);

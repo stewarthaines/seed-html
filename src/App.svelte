@@ -2391,7 +2391,7 @@
         });
 
         // Initialize transform engine
-        transformEngine = new TransformEngine(blobURLManager, extensionManager);
+        transformEngine = new TransformEngine(extensionManager);
         await transformEngine.initialize();
         transformEngineReady = true;
         // transformEngine.setDebugMode(true);

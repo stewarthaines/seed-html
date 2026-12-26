@@ -1,6 +1,6 @@
 # Closing the script exposure
 
-Status: plan for the author's review, 2026-12-26. Reviewed by Fable the same day and revised. Nothing built. Written against `c7d00e2` (0.38.0). This is step 1 of `BOOK_INVITES.md`, which asks for its own plan and release before invites.
+Status: plan for the author's review, 2026-12-26. Reviewed by Fable the same day and revised. Phase 1 built on the `fence-transforms` branch; the rest is not. Written against `c7d00e2` (0.38.0). This is step 1 of `BOOK_INVITES.md`, which asks for its own plan and release before invites.
 
 ## The problem
 
@@ -75,6 +75,8 @@ This is a question, not a fence. **Once someone allows a book's scripts, those s
 7. Correct what the docs claim: `TRANSFORM_CONTEXT.md`, `transform-broker.ts`, `transform-executor.ts`, both transform `API.md` files, and the lines in `docs/EXTENSIONS.md`, `docs/AGENT_AUTHORING.md` and `docs/COMPARISON.md` that already promise no storage or network.
 
 A book whose own transform fetches from the network stops working. The docs already say it can't, and `ctx` is the way to reach files. A hostile transform can still leak its own book's text by sending the frame to another address. It cannot reach other books or keys, and with step 3 it gets nothing more after that.
+
+**Built 2026-12-26.** A run names its book, and the engine puts the right frame, libraries and scripts in place first, instead of refusing a mismatch. A frame that stops answering is replaced too. The harness supplies `requestAnimationFrame` from a timer. Compared with `main` in Chromium, Firefox and WebKit, 77 outputs were identical once Mermaid's random numbers were fixed: every extension's transforms and generators, and 21 kinds of Mermaid diagram.
 
 Ships alone. It closes one route and does not make a stranger's book safe, so the changelog must not say that it does.
 
