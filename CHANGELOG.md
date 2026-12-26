@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-26
+
 ### Added
 
 - In READ.html's scrolled view with the contents pinned, a chapter's sections are listed beside the text on a wide enough screen.
