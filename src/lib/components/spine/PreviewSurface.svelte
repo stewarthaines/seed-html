@@ -898,7 +898,9 @@
   const RENDER_STAMP = 'data-seed-render';
 
   /** Mark the just-written document as ours. Re-reads contentDocument rather
-   *  than trusting a pre-open() reference (see preview-iframe realm notes). */
+   *  than trusting a pre-open() reference (see preview-iframe realm notes).
+   *  Called before close() as well as after it: the frame's `load` can fire
+   *  inside close(), and must not find a document that looks like another's. */
   function stampWrittenDoc(): void {
     previewIframe?.contentDocument?.documentElement?.setAttribute(RENDER_STAMP, '');
   }
@@ -972,6 +974,7 @@
       onContentEvent?.('will-rewrite');
       iframeDoc.open();
       iframeDoc.write(content);
+      stampWrittenDoc();
       iframeDoc.close();
       recordFullWrite(content, iframeDoc);
       stampWrittenDoc();
@@ -1223,6 +1226,7 @@
     onContentEvent?.('will-rewrite');
     iframeDoc.open();
     iframeDoc.write(doc);
+    stampWrittenDoc();
     iframeDoc.close();
     stampWrittenDoc();
     scheduleWriteSettleCheck();
@@ -1404,6 +1408,7 @@
     readPages = 0;
     iframeDoc.open();
     iframeDoc.write(doc);
+    stampWrittenDoc();
     iframeDoc.close();
     stampWrittenDoc();
     scheduleWriteSettleCheck();
