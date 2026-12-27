@@ -5,6 +5,7 @@ import {
   parseBookRoute,
   serveDocument,
   BOOK_ROUTE,
+  type BookFileReader,
 } from './book-server';
 
 describe('book route', () => {
@@ -49,29 +50,41 @@ describe('answering a request', () => {
   };
 
   it('replies with the bytes and a media type from the extension', async () => {
-    const reply = await answerBookFile(reader, {
-      type: 'book-file',
-      workspaceId: 'ws',
-      path: 'EPUB/css/base.css',
-    });
-    expect(reply).toEqual({ ok: true, bytes, contentType: 'text/css' });
+    const reply = await answerBookFile(
+      reader,
+      {
+        type: 'book-file',
+        workspaceId: 'ws',
+        path: 'EPUB/css/base.css',
+      },
+      () => false
+    );
+    expect(reply).toEqual({ ok: true, bytes, contentType: 'text/css', open: true });
   });
 
   it('replies not found when the workspace is here but the file is not', async () => {
-    const reply = await answerBookFile(reader, {
-      type: 'book-file',
-      workspaceId: 'ws',
-      path: 'EPUB/js/missing.js',
-    });
+    const reply = await answerBookFile(
+      reader,
+      {
+        type: 'book-file',
+        workspaceId: 'ws',
+        path: 'EPUB/js/missing.js',
+      },
+      () => false
+    );
     expect(reply).toEqual({ ok: false, reason: 'not-found' });
   });
 
   it('replies not mine when the workspace is not here, so another page may answer', async () => {
-    const reply = await answerBookFile(reader, {
-      type: 'book-file',
-      workspaceId: 'a-readers-book',
-      path: 'EPUB/video/clip.mp4',
-    });
+    const reply = await answerBookFile(
+      reader,
+      {
+        type: 'book-file',
+        workspaceId: 'a-readers-book',
+        path: 'EPUB/video/clip.mp4',
+      },
+      () => false
+    );
     expect(reply).toEqual({ ok: false, reason: 'not-mine' });
   });
 });
@@ -87,7 +100,7 @@ describe('a prepared document', () => {
   };
   const ask = { type: 'book-file' as const, workspaceId: 'ws', path: 'EPUB/text/ch1.xhtml' };
   const text = async () => {
-    const reply = await answerBookFile(reader, ask);
+    const reply = await answerBookFile(reader, ask, () => false);
     if (!reply.ok) throw new Error('expected ok');
     return { body: new TextDecoder().decode(reply.bytes), type: reply.contentType };
   };
@@ -106,5 +119,32 @@ describe('a prepared document', () => {
     expect((await text()).body).toBe('<p>second</p>');
     second();
     expect((await text()).body).toBe('<p>stored</p>');
+  });
+});
+
+describe('a held book', () => {
+  const bytes = new TextEncoder().encode('<html/>').buffer as ArrayBuffer;
+  const reader: BookFileReader = {
+    readFile: async () => bytes,
+    listWorkspaces: async () => ['ws'],
+  };
+  const ask = (path: string, policies?: boolean) =>
+    answerBookFile(reader, { type: 'book-file', workspaceId: 'ws', path, policies }, () => true);
+
+  it('is never said to be open', async () => {
+    expect(await ask('OEBPS/a.xhtml', true)).toMatchObject({ ok: true, open: false });
+  });
+
+  it('gives an older worker no file that could run script', async () => {
+    for (const path of ['OEBPS/a.xhtml', 'OEBPS/a.html', 'OEBPS/a.svg', 'OEBPS/a.xml']) {
+      expect(await ask(path)).toEqual({ ok: false, reason: 'not-found' });
+    }
+    expect(await ask('OEBPS/a.css')).toMatchObject({ ok: true });
+  });
+
+  it('sends a prepared chapter with its own policy', async () => {
+    const release = serveDocument('ws', 'OEBPS/a.xhtml', '<p/>', { policy: "script-src 'x'" });
+    expect(await ask('OEBPS/a.xhtml', true)).toMatchObject({ policy: "script-src 'x'" });
+    release();
   });
 });

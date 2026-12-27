@@ -43,7 +43,9 @@ const MOUNT_TIMEOUT_MS = 20000;
 // from 0.24.0 (1265KB) to 0.35.0 (1361KB) shipped over budget unnoticed; see
 // sizes.app in metrics.jsonl. Validate now runs build + smoke before a merge,
 // and the growth is to be looked at separately.
-const SIZE_BUDGET_KB = 1375;
+// Raised 1375→1400 on 2026-12-27 for holding a received book's scripts
+// (process/SCRIPT_EXPOSURE.md), 11KB.
+const SIZE_BUDGET_KB = 1400;
 
 // Console errors that are noise, not boot failures.
 const IGNORED_CONSOLE = [/favicon\.ico/i, /Failed to load resource.*favicon/i];

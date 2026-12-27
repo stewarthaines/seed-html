@@ -10,7 +10,7 @@
  * reference a script builds at runtime resolves to a served file, as EPUB
  * says it should. Over `file:` there is no worker and no base.
  */
-import { getMimeType } from '../utils/mime-types.js';
+import { canCarryScript, getMimeType } from '../utils/mime-types.js';
 
 /** The route the worker reserves; workspace id and container path follow. */
 export const BOOK_ROUTE = '/__book/';
@@ -23,11 +23,22 @@ export const BOOK_ROUTE = '/__book/';
  */
 export const BOOK_FRAME_PATH = `${BOOK_ROUTE}_/frame.html`;
 
+/**
+ * The same, for a held book (process/SCRIPT_EXPOSURE.md): the worker sends the
+ * page with a policy header and puts the nonce it chose on the root element,
+ * for the app to read before it writes the chapter in. A worker from before
+ * this answers with the plain page, and the policy then goes in the document.
+ */
+export const HELD_FRAME_PATH = `${BOOK_FRAME_PATH}?held`;
+export const FRAME_NONCE_ATTR = 'data-seed-nonce';
+
 /** Message the worker posts to ask for a file; the reply goes back on the port. */
 export interface BookFileRequest {
   type: 'book-file';
   workspaceId: string;
   path: string;
+  /** The worker applies `open` and `policy` below. An older one doesn't. */
+  policies?: boolean;
 }
 
 /**
@@ -38,7 +49,16 @@ export interface BookFileRequest {
  * it has open.
  */
 export type BookFileReply =
-  | { ok: true; bytes: ArrayBuffer; contentType: string }
+  | {
+      ok: true;
+      bytes: ArrayBuffer;
+      contentType: string;
+      /** The book's scripts may run. Without it the worker sends the file with
+       *  a policy that runs none. */
+      open?: boolean;
+      /** The policy to send instead: a prepared chapter of a held book. */
+      policy?: string;
+    }
   | { ok: false; reason: 'not-found' | 'not-mine' };
 
 /** What the page needs from storage to answer. */
@@ -46,6 +66,9 @@ export interface BookFileReader {
   readFile(workspaceId: string, path: string): Promise<ArrayBuffer>;
   listWorkspaces(): Promise<string[]>;
 }
+
+/** Whether a book's scripts are held; `BookScripts` in the app. */
+export type IsHeld = (workspaceId: string) => boolean;
 
 /** Whether a base under the route means anything here: HTTP with a worker in control. */
 export function isBookServingAvailable(): boolean {
@@ -92,7 +115,10 @@ export function parseBookRoute(pathname: string): { workspaceId: string; path: s
  * while they are registered: the reader-engine preview's rendered chapter,
  * which its section frame navigates to (`process/PREVIEW_SERVED_BOOK.md`).
  */
-const preparedDocuments = new Map<string, { markup: string; contentType: string }>();
+const preparedDocuments = new Map<
+  string,
+  { markup: string; contentType: string; policy?: string }
+>();
 
 function preparedKey(workspaceId: string, path: string): string {
   return `${workspaceId}\n${path}`;
@@ -107,10 +133,10 @@ export function serveDocument(
   workspaceId: string,
   path: string,
   markup: string,
-  contentType = 'text/html'
+  { contentType = 'text/html', policy }: { contentType?: string; policy?: string } = {}
 ): () => void {
   const key = preparedKey(workspaceId, path);
-  const entry = { markup, contentType };
+  const entry = { markup, contentType, policy };
   preparedDocuments.set(key, entry);
   return () => {
     if (preparedDocuments.get(key) === entry) preparedDocuments.delete(key);
@@ -120,19 +146,28 @@ export function serveDocument(
 /** Answer one request from storage. Exported for tests; `startBookServer` wires it. */
 export async function answerBookFile(
   reader: BookFileReader,
-  request: BookFileRequest
+  request: BookFileRequest,
+  isHeld: IsHeld
 ): Promise<BookFileReply> {
+  const held = isHeld(request.workspaceId);
   const prepared = preparedDocuments.get(preparedKey(request.workspaceId, request.path));
   if (prepared) {
     return {
       ok: true,
       bytes: new TextEncoder().encode(prepared.markup).buffer as ArrayBuffer,
       contentType: prepared.contentType,
+      open: !held,
+      policy: prepared.policy,
     };
+  }
+  const contentType = getMimeType(request.path);
+  // An older worker would send a held book's page with nothing to stop its scripts.
+  if (held && !request.policies && canCarryScript(contentType)) {
+    return { ok: false, reason: 'not-found' };
   }
   try {
     const bytes = await reader.readFile(request.workspaceId, request.path);
-    return { ok: true, bytes, contentType: getMimeType(request.path) };
+    return { ok: true, bytes, contentType, open: !held };
   } catch {
     // Only the failure path pays for the listing: a missing file in a
     // workspace this page holds is final, a workspace it does not hold is not.
@@ -159,13 +194,13 @@ function isBookFileRequest(value: unknown): value is BookFileRequest {
  * function. Safe to call where there is no worker: it simply never hears
  * anything.
  */
-export function startBookServer(reader: BookFileReader): () => void {
+export function startBookServer(reader: BookFileReader, isHeld: IsHeld): () => void {
   if (typeof navigator === 'undefined' || !navigator.serviceWorker) return () => {};
   const onMessage = (event: MessageEvent) => {
     if (!isBookFileRequest(event.data)) return;
     const port = event.ports[0];
     if (!port) return;
-    void answerBookFile(reader, event.data).then(reply => {
+    void answerBookFile(reader, event.data, isHeld).then(reply => {
       if (reply.ok) port.postMessage(reply, [reply.bytes]);
       else port.postMessage(reply);
     });

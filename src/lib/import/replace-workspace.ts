@@ -30,7 +30,9 @@ export async function replaceWorkspaceContents(
   unpack: Unpack,
   workspaceId: string,
   file: File,
-  stagingId: string
+  stagingId: string,
+  /** Called once the newer copy has unpacked, before the first file changes. */
+  beforeReplace: () => Promise<void>
 ): Promise<void> {
   const unpacked = await unpack(file, stagingId);
   if (!unpacked.success) {
@@ -43,6 +45,7 @@ export async function replaceWorkspaceContents(
   const outgoing = (await storage.listFiles(workspaceId)).filter(
     path => !LOCAL_ONLY_FILES.includes(path)
   );
+  await beforeReplace();
   for (const path of outgoing) await storage.deleteFile(workspaceId, path);
   for (const path of incoming) {
     await storage.writeFile(workspaceId, path, await storage.readFile(stagingId, path));

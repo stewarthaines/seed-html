@@ -20,7 +20,21 @@
   } from '$lib/preview/patch-rules';
   import { writable } from 'svelte/store';
   import type { TransformError } from '$lib/types/spine-editor.js';
-  import { BOOK_FRAME_PATH, parseBookRoute, serveDocument } from '$lib/book-server/book-server.js';
+  import {
+    BOOK_FRAME_PATH,
+    FRAME_NONCE_ATTR,
+    HELD_FRAME_PATH,
+    parseBookRoute,
+    serveDocument,
+  } from '$lib/book-server/book-server.js';
+  import {
+    heldPolicy,
+    holdScripts,
+    newNonce,
+    OPEN_PREVIEW,
+    OWN_SCRIPT_ATTR,
+    type PreviewScripts,
+  } from '$lib/preview/script-policy.js';
   import { t } from '$lib/i18n';
   import { snippetAroundClick } from './preview-click.js';
   import { isHttpContext } from '$lib/reader/open-in-reader.js';
@@ -85,6 +99,8 @@
     onGeneratePdf = undefined,
     previewHead = '',
     baseUrl = null,
+    scripts = OPEN_PREVIEW,
+    onScriptsHeld = undefined,
     extensionPreviewHead = '',
     previewPatchRules = NO_PATCH_RULES,
     previewAutoUpdate = DEFAULT_PREVIEW.autoUpdate,
@@ -96,6 +112,10 @@
   }: {
     /** The device preset id this surface renders. */
     device: string;
+    /** Whether the book's scripts are held, and which of them may run. */
+    scripts?: PreviewScripts;
+    /** Something in the rendered chapter was held back. */
+    onScriptsHeld?: () => void;
     /** Human label for the device, as shown in the view dropdown, qualified by
      *  its group (e.g. "Commute (phone): Plus") — shown in the hover stats. */
     deviceLabel?: string;
@@ -273,6 +293,7 @@
   // The head fragment actually injected last render (''=none), so toggling
   // include/editing head.xml marks the preview stale when auto-update is off.
   let renderedHead = '';
+  let renderedScriptsKey = '';
   let printSafetyTimer: ReturnType<typeof setTimeout> | undefined;
   // Page index to restore after Paged.js finishes repaginating (same-chapter
   // re-render only); consumed by the PAGED_DONE handler.
@@ -286,15 +307,17 @@
    * Resolved fresh per use — each foliate re-render replaces the doc. The
    * parent's checks (axe, screen reader) run against this target.
    */
-  export function getCheckTarget(): { doc: Document; win: Window } | null {
+  export function getCheckTarget(): { doc: Document; win: Window; nonce?: string } | null {
+    const wrapper = previewIframe?.contentDocument;
+    const nonce = scripts.held && wrapper ? policyOf(wrapper).nonce : undefined;
     if (usesFoliate(device)) {
       const doc = liveFoliateView()?.renderer?.getContents?.()[0]?.doc;
       const win = doc?.defaultView;
-      return doc && win ? { doc, win } : null;
+      if (!doc || !win) return null;
+      return { doc, win, nonce: nonce && baseUrl ? scripts.sectionNonce : nonce };
     }
-    const doc = previewIframe?.contentDocument;
     const win = previewIframe?.contentWindow;
-    return doc && win ? { doc, win } : null;
+    return wrapper && win ? { doc: wrapper, win, nonce } : null;
   }
 
   /**
@@ -555,6 +578,7 @@
       !renderedContent ||
       chapter !== renderedChapterId ||
       device !== renderedDevice ||
+      scriptsKey !== renderedScriptsKey ||
       type !== renderedType ||
       engine !== renderedEngine;
     if (firstOrSwitch || auto) {
@@ -573,7 +597,15 @@
   // the rendered pages to the pane width, and restore the pre-render page.
   $effect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== previewIframe?.contentWindow) return;
+      const frameWindow = previewIframe?.contentWindow;
+      if (
+        (event.data as { type?: string } | null)?.type === SECTION_SCRIPT_HELD &&
+        (event.source as Window | null)?.parent === frameWindow
+      ) {
+        onScriptsHeld?.();
+        return;
+      }
+      if (event.source !== frameWindow) return;
       // A preview head.xml script persisting per-chapter data via window.seed.
       // The bridge stamped the idref into the realm at render time and the
       // message echoes it; acceptPreviewSaveData drops anything whose echo
@@ -807,7 +839,54 @@
   // too (Chromium does not treat an about:blank frame as a controlled
   // client; a frame that began at a served URL stays controlled through
   // document.write). Without one, about:blank as before.
-  const frameSrc = $derived(baseUrl ? new URL(BOOK_FRAME_PATH, baseUrl).href : undefined);
+  const frameSrc = $derived(
+    baseUrl ? new URL(scripts.held ? HELD_FRAME_PATH : BOOK_FRAME_PATH, baseUrl).href : undefined
+  );
+
+  // A policy lasts as long as its document, through document.open() too, so
+  // holding a book's scripts or letting them run takes a new frame.
+  const scriptsKey = $derived(scripts.held ? `held-${scripts.revision}` : 'open');
+
+  /** The policy each document of the frame was given. Kept by document and not
+   *  by frame: a chapter can send its frame to another page, which has none of
+   *  its own, and the next write there must bring the policy again. */
+  const policies = new WeakMap<Document, { nonce: string; meta: boolean }>();
+
+  function policyOf(doc: Document): { nonce: string; meta: boolean } {
+    const known = policies.get(doc);
+    if (known) return known;
+    // The worker's empty page for a held book: its policy came as a header.
+    const nonce =
+      new URL(doc.URL).pathname === BOOK_FRAME_PATH
+        ? doc.documentElement?.getAttribute(FRAME_NONCE_ATTR)
+        : null;
+    const policy = nonce ? { nonce, meta: false } : { nonce: newNonce(), meta: true };
+    policies.set(doc, policy);
+    return policy;
+  }
+
+  /**
+   * A whole document about to be written into the frame, with a held book's
+   * scripts held. `own` marks the scripts the app put in it.
+   */
+  function withScriptsHeld(html: string, own?: string): string {
+    const doc = previewIframe?.contentDocument;
+    if (!scripts.held || !doc) return html;
+    const held = holdScripts(html, { ...policyOf(doc), allowed: scripts.allowed, own });
+    if (held.found) onScriptsHeld?.();
+    return held.html;
+  }
+
+  /** Hear of scripts the markup didn't show, made while the page ran. */
+  function watchHeldScripts(doc: Document | null | undefined): void {
+    if (scripts.held) doc?.addEventListener('securitypolicyviolation', () => onScriptsHeld?.());
+  }
+
+  const SECTION_SCRIPT_HELD = 'preview-script-held';
+
+  /** Written after the frame's own first page has arrived: a write before it
+   *  would lose the policy that comes with it. */
+  const awaitingHeldFrame = (): boolean => scripts.held && !!frameSrc && !frameLoaded;
 
   // Whether the served starting document has committed. Writing before it
   // has would abort that navigation (document.open cancels a pending
@@ -898,7 +977,9 @@
   const RENDER_STAMP = 'data-seed-render';
 
   /** Mark the just-written document as ours. Re-reads contentDocument rather
-   *  than trusting a pre-open() reference (see preview-iframe realm notes). */
+   *  than trusting a pre-open() reference (see preview-iframe realm notes).
+   *  Called before close() as well as after it: the frame's `load` can fire
+   *  inside close(), and must not find a document that looks like another's. */
   function stampWrittenDoc(): void {
     previewIframe?.contentDocument?.documentElement?.setAttribute(RENDER_STAMP, '');
   }
@@ -972,7 +1053,9 @@
       onContentEvent?.('will-rewrite');
       iframeDoc.open();
       iframeDoc.write(content);
+      stampWrittenDoc();
       iframeDoc.close();
+      watchHeldScripts(previewIframe.contentDocument);
       recordFullWrite(content, iframeDoc);
       stampWrittenDoc();
       scheduleWriteSettleCheck();
@@ -1118,7 +1201,7 @@
         ? writePagedDoc(content)
         : usesFoliate(device)
           ? writeFoliateDoc(content)
-          : writeBuiltIn(withPreviewHead(withBase(content)));
+          : writeBuiltIn(withScriptsHeld(withPreviewHead(withBase(content))));
     // A skipped write (iframe not ready) must stay eligible for re-render:
     // recording it would satisfy the auto-update effect and freeze a blank
     // frame with no error anywhere. The stamp heal re-enters here on the
@@ -1130,6 +1213,7 @@
     renderedEngine = engineOfDevice(device);
     renderedDevice = device;
     renderedHead = currentWantHead();
+    renderedScriptsKey = scriptsKey;
     previewStale = false;
   }
 
@@ -1172,13 +1256,14 @@
    * spinner and fits the pages to the pane width.
    */
   function writePagedDoc(content: string): boolean {
-    if (!previewIframe || !content) return false;
+    if (!previewIframe || !content || awaitingHeldFrame()) return false;
     const wrapped = chapterToSection(content, chapterId ?? undefined);
     if (!wrapped) {
       // Malformed / no <body>: fall back to the plain render rather than a blank
       // paginated frame.
-      return updatePreviewContent(content);
+      return updatePreviewContent(withScriptsHeld(content));
     }
+    const own = scripts.held ? newNonce() : undefined;
     const doc = buildPagedDocument([wrapped.section], {
       title: 'Print preview',
       doneMessage: PAGED_DONE,
@@ -1192,6 +1277,7 @@
       // Install the window.seed bridge + fire the `paginated` hook for the
       // project's head.xml (process/PREVIEW_BRIDGE.md). Keyed to this chapter.
       previewBridge: chapterId ? { idref: chapterId } : undefined,
+      own,
     });
 
     const iframeDoc = previewIframe.contentDocument;
@@ -1221,9 +1307,12 @@
     pausePreviewMedia(iframeDoc);
     // The parent stops any screen-reader walk over the dying document.
     onContentEvent?.('will-rewrite');
+    const written = withScriptsHeld(doc, own);
     iframeDoc.open();
-    iframeDoc.write(doc);
+    iframeDoc.write(written);
+    stampWrittenDoc();
     iframeDoc.close();
+    watchHeldScripts(previewIframe.contentDocument);
     stampWrittenDoc();
     scheduleWriteSettleCheck();
 
@@ -1326,6 +1415,35 @@
   }
 
   /**
+   * The chapter as the reader engine's section frame gets it. Served, the frame
+   * is a document of its own and takes the policy it is sent with, or one in
+   * the markup from a worker too old to send it. As srcdoc it inherits the
+   * wrapper's policy, so it must use the wrapper's nonce.
+   */
+  function heldSection(
+    html: string,
+    wrapper: Document,
+    served: boolean
+  ): { html: string; policy?: string } {
+    if (!scripts.held) return { html };
+    const frame = policyOf(wrapper);
+    const nonce = served ? scripts.sectionNonce : frame.nonce;
+    const own = newNonce();
+    // Said from inside: what a script makes while the page loads is stopped
+    // before the pane can reach the section.
+    const report =
+      `<script ${OWN_SCRIPT_ATTR}="${own}">document.addEventListener('securitypolicyviolation',` +
+      `function(){parent.parent.postMessage({type:'${SECTION_SCRIPT_HELD}'},'*');});</scr` +
+      `ipt>`;
+    const held = holdScripts(
+      html.replace(/<head(\s[^>]*)?>/i, match => `${match}${report}`),
+      { nonce, allowed: scripts.allowed, own, meta: frame.meta }
+    );
+    if (held.found) onScriptsHeld?.();
+    return { html: held.html, policy: frame.meta ? undefined : heldPolicy(nonce) };
+  }
+
+  /**
    * Render the current chapter with the foliate renderer — the READ.html entry
    * and (on http, reflowable) the device presets. The wrapper (read-preview.ts)
    * imports the vendored modules from the app origin and opens a one-section
@@ -1334,13 +1452,15 @@
    * The READ_DONE ping (message effect) clears the spinner.
    */
   function writeFoliateDoc(content: string): boolean {
-    if (!previewIframe || !content) return false;
+    if (!previewIframe || !content || awaitingHeldFrame()) return false;
     const iframeDoc = previewIframe.contentDocument;
     if (!iframeDoc) return false;
+    const served = baseUrl ? parseBookRoute(new URL(baseUrl).pathname) : null;
 
     // The chapter document itself is the section; the preview-head fragment
     // (when the READ.html includeHead toggle is on) rides inside it.
-    const sectionContent = withPreviewHead(content);
+    const section = heldSection(withPreviewHead(content), iframeDoc, served !== null);
+    const sectionContent = section.html;
     // Language for foliate's metadata + page-progression direction.
     const lang = chapterToSection(content, chapterId ?? undefined)?.lang ?? undefined;
 
@@ -1361,9 +1481,10 @@
     // its scripts build at runtime. Without one the engine loads srcdoc.
     releaseReadDocument?.();
     releaseReadDocument = null;
-    const served = baseUrl ? parseBookRoute(new URL(baseUrl).pathname) : null;
     if (served) {
-      releaseReadDocument = serveDocument(served.workspaceId, served.path, sectionContent);
+      releaseReadDocument = serveDocument(served.workspaceId, served.path, sectionContent, {
+        policy: section.policy,
+      });
     }
 
     const doc = buildReadDocument({
@@ -1379,6 +1500,7 @@
       relocateMessage: READ_RELOCATE,
       // Reader simulation from the first paint (theme, device base font).
       styles: currentReaderSimCss(),
+      nonce: scripts.held ? policyOf(iframeDoc).nonce : undefined,
     });
 
     readRendering = true;
@@ -1403,7 +1525,17 @@
     readPage = 0;
     readPages = 0;
     iframeDoc.open();
-    iframeDoc.write(doc);
+    // The wrapper holds none of the book's markup, only the app's one script.
+    const policy = scripts.held ? policyOf(iframeDoc) : null;
+    iframeDoc.write(
+      policy?.meta
+        ? doc.replace(
+            '<head>',
+            `<head><meta http-equiv="Content-Security-Policy" content="${heldPolicy(policy.nonce)}">`
+          )
+        : doc
+    );
+    stampWrittenDoc();
     iframeDoc.close();
     stampWrittenDoc();
     scheduleWriteSettleCheck();
@@ -2197,7 +2329,7 @@
                    centers the scaled box; transforms don't affect layout, so
                    flex-centering can't). Undefined bindings fall back to the
                    100%×100% CSS for reflowable/fill modes. -->
-              {#key `${device}|${frameSrc ?? ''}`}
+              {#key `${device}|${frameSrc ?? ''}|${scriptsKey}`}
                 <iframe
                   bind:this={previewIframe}
                   src={frameSrc}

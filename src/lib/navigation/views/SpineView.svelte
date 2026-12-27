@@ -56,7 +56,6 @@
   } from '../../stores/text-editor-store.js';
   import { createPendingSaves } from '$lib/editor/pending-saves';
   import { manifestHrefToPath } from '$lib/epub/path-utils.js';
-  import { stripScripts } from '$lib/preview/script-policy.js';
   import type { TextEditorStore } from '../../stores/index.js';
   import { Lock } from 'phosphor-svelte';
 
@@ -73,7 +72,7 @@
     selectedItemId = null,
     transformEngine = null as any,
     readOnly = false,
-    runScripts = false,
+    scriptsHeld = false,
     audioPluginUrl = null,
     photoPluginUrl = null,
     placeMapsPluginUrl = null,
@@ -93,9 +92,8 @@
     transformEngine: TransformEngine;
     /** Read-only EPUB: preview the stored XHTML, no editor, no writes. */
     readOnly?: boolean;
-    /** A book made elsewhere previews with its scripts only when this is on
-     *  for the book (process/PREVIEW_SERVED_BOOK.md). */
-    runScripts?: boolean;
+    /** The book's scripts wait for the author (process/SCRIPT_EXPOSURE.md). */
+    scriptsHeld?: boolean;
     /** Resolved iframe src for the audio clip panel plugin (supersedes the
         built-in audio clip editor when set). */
     audioPluginUrl?: string | null;
@@ -441,6 +439,7 @@
           console.warn('Blob URL capacity reached - consider cleanup');
         },
       });
+      blobURLManager.setHoldDocuments(scriptsHeld);
 
       // Initialize settings service with real implementations
       settingsService = new SettingsService(fileStorage, extensionManager, themeStore, i18nService);
@@ -1317,14 +1316,19 @@
     };
   });
 
-  // Turning a book's scripts on or off re-renders the read-only preview:
-  // the stripped and the unstripped document are different documents.
-  let lastRunScripts = untrack(() => runScripts);
+  // Holding a book's scripts, or letting them run, renders the chapter again:
+  // a held render leaves out the addresses of files that could run script.
+  let lastHeld = untrack(() => ({ id: workspace?.id, held: scriptsHeld }));
   $effect(() => {
-    const on = runScripts;
-    if (on === lastRunScripts) return;
-    lastRunScripts = on;
-    if (readOnly && selectedItemId) untrack(() => renderReadOnlyChapter());
+    const now = { id: workspace?.id, held: scriptsHeld };
+    const changed = now.id === lastHeld.id && now.held !== lastHeld.held;
+    lastHeld = now;
+    if (!changed || !selectedItemId) return;
+    untrack(() => (readOnly ? renderReadOnlyChapter() : forcePreviewUpdate()));
+  });
+  $effect.pre(() => {
+    const held = scriptsHeld;
+    blobURLManager?.setHoldDocuments(held);
   });
 
   // Single entry point for loading the selected chapter: a read-only EPUB
@@ -1373,9 +1377,6 @@
         } finally {
           blobURLManager.setDocumentPath(null);
         }
-        // A book made elsewhere runs its scripts only when the reader has
-        // said so for this book.
-        if (!runScripts) xhtmlContent = stripScripts(xhtmlContent);
         persistedXhtml = stored;
       }
 

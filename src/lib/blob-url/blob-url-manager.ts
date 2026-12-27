@@ -11,7 +11,7 @@
  * naturally serializes calls by iterating through DOM elements.
  */
 
-import { getMimeType } from '../utils/mime-types.js';
+import { canCarryScript, getMimeType } from '../utils/mime-types.js';
 import {
   convertXHTMLPathToManifestPath,
   dirOfPath,
@@ -35,6 +35,10 @@ function xlinkHref(element: Element): string | null {
   if (typeof element.getAttributeNS !== 'function') return null;
   return element.getAttributeNS(XLINK_NS, 'href');
 }
+
+/** Elements that load a file as an image, media, script or stylesheet, where a
+ *  page or SVG runs nothing. */
+const SHOWN_AS_RESOURCE = new Set(['img', 'image', 'video', 'audio', 'script', 'link']);
 
 export class BlobURLManager {
   private activeWorkspaceId: string | null = null;
@@ -96,6 +100,24 @@ export class BlobURLManager {
 
   setDocumentPath(path: string | null): void {
     this.documentPath = path;
+  }
+
+  /**
+   * For a book whose scripts are held (process/SCRIPT_EXPOSURE.md): a page or
+   * SVG of the book gets no blob address where it would open as a document of
+   * its own. Such a document has the app's origin, and WebKit runs its scripts
+   * whatever the policy of the page that shows it.
+   */
+  private holdDocuments = false;
+
+  setHoldDocuments(hold: boolean): void {
+    this.holdDocuments = hold;
+  }
+
+  /** Whether this attribute would open the file as a document that can run script. */
+  private opensHeldDocument(element: Element, attr: string, manifestPath: string): boolean {
+    if (!this.holdDocuments || !canCarryScript(this.getMimeType(manifestPath))) return false;
+    return attr === 'data-src' || !SHOWN_AS_RESOURCE.has(element.localName.toLowerCase());
   }
 
   /**
@@ -453,6 +475,7 @@ export class BlobURLManager {
 
       // The reference as a manifest path, resolved against the document.
       const manifestPath = this.manifestPathFor(href);
+      if (this.opensHeldDocument(element, attr, manifestPath)) return;
       const blobURL = await this.createBlobURL(manifestPath);
       if (xlink) element.setAttributeNS(XLINK_NS, 'xlink:href', blobURL);
       else element.setAttribute(attr, blobURL);
