@@ -67,7 +67,8 @@ export class SpineTransformPipeline {
     try {
       const scripts = await this.loadTransformScripts();
       await this.transformEngine.setTransformScripts(
-        options.textOnly ? { ...scripts, domTransforms: [], domTransformNames: [] } : scripts
+        options.textOnly ? { ...scripts, domTransforms: [], domTransformNames: [] } : scripts,
+        this.workspaceId
       );
     } catch (error) {
       return {

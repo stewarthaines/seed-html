@@ -1,101 +1,24 @@
 /**
- * TransformEngine contract tests. The engine's iframe is a seam that cannot
- * exist in the unit env (happy-dom loads no blob: documents and runs no iframe
- * scripts), so the tests drive the engine's public API and simulate the iframe
- * side of the postMessage protocol: `document.body.appendChild` is stubbed so
- * the real iframe never connects, and after initialize() the engine's iframe is
- * swapped for a recording channel whose replies are dispatched as window
- * `message` events with a matching `source`.
- *
- * First block — setTransformScripts send-dedup: the pipeline calls it on every
- * render, so a content-identical bundle must not cost an iframe message
- * round-trip — but changed scripts, failed sends, and cleanup must all
- * re-send. The engine is not initialized there; the iframe is faked and
- * sendMessage stubbed.
+ * TransformEngine contract tests. The engine's frame cannot exist in the unit
+ * env (happy-dom loads no blob: documents and runs no iframe scripts), so the
+ * tests drive the engine's public API and play the frame's side: `appendChild`
+ * is stubbed, the frame's `load` is dispatched by hand, and MessageChannel is a
+ * fake whose app-side port records what the engine posts. What a real frame
+ * lets a script reach is tested in transform-engine.browser.test.ts.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TransformEngine, type TransformBrokerContext } from './transform-engine.js';
-import type { BlobURLManager } from '../blob-url/blob-url-manager.js';
 import type { ExtensionManager } from '../extensions/extension-manager.js';
 import type { ExtensionInfo } from '../extensions/types.js';
 import type { ManifestItem } from '../epub/opf-utils.js';
 import { FileStorageAPI } from '../storage/index.js';
 import { createVitestMockFileStorage } from '../test/mocks/file-storage-vitest.mock.js';
 
-function makeEngine() {
-  const engine = new TransformEngine({} as any);
-  (engine as any).iframe = { remove: () => {} };
-  const sendMessage = vi.fn(async () => undefined);
-  (engine as any).sendMessage = sendMessage;
-  return { engine, sendMessage };
-}
-
 const SCRIPTS = {
   textTransform: 'function transformText(t){return t;}',
   domTransforms: ['function transformDOM(d){return d;}'],
 };
-
-describe('TransformEngine.setTransformScripts dedup', () => {
-  let engine: TransformEngine;
-  let sendMessage: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    ({ engine, sendMessage } = makeEngine());
-  });
-
-  it('skips the round-trip when the scripts are content-identical', async () => {
-    await engine.setTransformScripts(SCRIPTS);
-    // Same content, fresh objects — the render path rebuilds the bundle.
-    await engine.setTransformScripts({
-      textTransform: SCRIPTS.textTransform,
-      domTransforms: [...SCRIPTS.domTransforms],
-    });
-
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-  });
-
-  it('re-sends when any script content changes', async () => {
-    await engine.setTransformScripts(SCRIPTS);
-    await engine.setTransformScripts({
-      ...SCRIPTS,
-      domTransforms: ['function transformDOM(d){/*v2*/return d;}'],
-    });
-    await engine.setTransformScripts({ ...SCRIPTS, domTransforms: [] });
-
-    expect(sendMessage).toHaveBeenCalledTimes(3);
-  });
-
-  it('is immune to caller mutation of the sent bundle', async () => {
-    const bundle = { textTransform: 'a', domTransforms: ['b'] };
-    await engine.setTransformScripts(bundle);
-    bundle.domTransforms.push('c');
-
-    await engine.setTransformScripts({ textTransform: 'a', domTransforms: ['b', 'c'] });
-
-    // The mutated array must not be mistaken for what the iframe holds.
-    expect(sendMessage).toHaveBeenCalledTimes(2);
-  });
-
-  it('a failed send is not recorded — the retry goes through', async () => {
-    sendMessage.mockRejectedValueOnce(new Error('iframe gone'));
-
-    await expect(engine.setTransformScripts(SCRIPTS)).rejects.toThrow('iframe gone');
-    await engine.setTransformScripts(SCRIPTS);
-
-    expect(sendMessage).toHaveBeenCalledTimes(2);
-  });
-
-  it('cleanup drops the record, so a re-initialized engine re-sends', async () => {
-    await engine.setTransformScripts(SCRIPTS);
-    engine.cleanup();
-
-    (engine as any).iframe = { remove: () => {} };
-    await engine.setTransformScripts(SCRIPTS);
-
-    expect(sendMessage).toHaveBeenCalledTimes(2);
-  });
-});
 
 /* ------------------------------------------------------------------------- */
 /* Full-protocol harness                                                     */
@@ -109,68 +32,104 @@ interface PostedMessage {
   [key: string]: unknown;
 }
 
+/** One frame the engine opened, with the test playing the frame's side. */
+interface FakeFrame {
+  element: HTMLIFrameElement;
+  /** Everything the engine posted to this frame, in order. */
+  posted: PostedMessage[];
+  reply: (data: unknown) => void;
+  /** The frame's page loads and answers. */
+  start: () => void;
+  removed: ReturnType<typeof vi.fn>;
+}
+
 interface EngineHarness {
   engine: TransformEngine;
-  /** Everything the engine posted to the iframe, in order. */
+  frames: FakeFrame[];
+  /** What the engine posted to its first frame. */
   posted: PostedMessage[];
-  /** Dispatch `data` to the engine as if the iframe sent it. */
   replyFromIframe: (data: unknown) => void;
-  removeIframe: ReturnType<typeof vi.fn>;
 }
 
-const blobURLManager = {} as unknown as BlobURLManager;
+/** An engine whose frames the test plays; `autoStart` answers for each new one. */
+function makeEngine(extensionManager?: ExtensionManager, autoStart = true) {
+  const frames: FakeFrame[] = [];
+  const ports: { posted: PostedMessage[]; port: { onmessage: ((e: unknown) => void) | null } }[] =
+    [];
+  vi.stubGlobal(
+    'MessageChannel',
+    class {
+      port1: unknown;
+      port2 = {};
+      constructor() {
+        const posted: PostedMessage[] = [];
+        const port = {
+          onmessage: null,
+          postMessage: (message: PostedMessage) => posted.push(message),
+          close: () => undefined,
+        };
+        this.port1 = port;
+        ports.push({ posted, port });
+      }
+    }
+  );
+  vi.spyOn(document.body, 'appendChild').mockImplementation(<T extends Node>(node: T): T => {
+    const element = node as unknown as HTMLIFrameElement;
+    const { posted, port } = ports[frames.length];
+    const reply = (data: unknown) => port.onmessage?.({ data });
+    const frame: FakeFrame = {
+      element,
+      posted,
+      reply,
+      start: () => {
+        element.dispatchEvent(new Event('load'));
+        reply({ type: 'IFRAME_READY' });
+      },
+      removed: vi.fn(),
+    };
+    element.remove = frame.removed;
+    frames.push(frame);
+    if (autoStart) queueMicrotask(frame.start);
+    return node;
+  });
+  return { engine: new TransformEngine(extensionManager), frames };
+}
 
-/**
- * Initialize an engine for real (covering iframe creation and the ready
- * handshake), then swap the engine's iframe for a recording channel the test
- * controls. appendChild is stubbed so happy-dom never tries to load the blob:
- * document.
- */
 async function makeInitializedEngine(extensionManager?: ExtensionManager): Promise<EngineHarness> {
-  const appendSpy = vi
-    .spyOn(document.body, 'appendChild')
-    .mockImplementation(<T extends Node>(node: T): T => node);
-  try {
-    const engine = new TransformEngine(blobURLManager, extensionManager);
-    const initPromise = engine.initialize();
-
-    const iframe = appendSpy.mock.calls[0]?.[0] as HTMLIFrameElement;
-    expect(iframe?.tagName).toBe('IFRAME');
-    // Simulate the iframe's ready signal (source must match the engine's iframe).
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        data: { type: 'IFRAME_READY' },
-        source: iframe.contentWindow as unknown as MessageEventSource,
-      })
-    );
-    await initPromise;
-    // Cover the load-time blob URL cleanup hook.
-    iframe.dispatchEvent(new Event('load'));
-
-    const posted: PostedMessage[] = [];
-    const contentWindow = {
-      postMessage: vi.fn((message: PostedMessage) => {
-        posted.push(message);
-      }),
-    };
-    const removeIframe = vi.fn();
-    (engine as unknown as { iframe: unknown }).iframe = {
-      contentWindow,
-      remove: removeIframe,
-    };
-    const replyFromIframe = (data: unknown) => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          data,
-          source: contentWindow as unknown as MessageEventSource,
-        })
-      );
-    };
-    return { engine, posted, replyFromIframe, removeIframe };
-  } finally {
-    appendSpy.mockRestore();
-  }
+  const { engine, frames } = makeEngine(extensionManager);
+  await engine.initialize();
+  return { engine, frames, posted: frames[0].posted, replyFromIframe: frames[0].reply };
 }
+
+/** Wait until the engine has posted `count` messages to a frame. */
+async function untilPosted(posted: PostedMessage[], count = 1): Promise<void> {
+  await vi.waitFor(() => expect(posted).toHaveLength(count), { interval: 1 });
+}
+
+/** Answer every request on every frame with success, until the promise settles. */
+async function answering<T>(harness: { frames: FakeFrame[] }, promise: Promise<T>): Promise<T> {
+  let done = false;
+  const settled = promise.finally(() => (done = true));
+  settled.catch(() => undefined);
+  const answered = new Set<unknown>();
+  while (!done) {
+    for (const frame of harness.frames) {
+      for (const message of frame.posted) {
+        if (!message.messageId || answered.has(message)) continue;
+        answered.add(message);
+        frame.reply({
+          type: 'TRANSFORM_RESULT',
+          messageId: message.messageId,
+          payload: { result: { success: true } },
+        });
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  return settled;
+}
+
+const types = (frame: FakeFrame) => frame.posted.map(m => m.type);
 
 /** Reply success for the engine's most recent request message. */
 function resolveLastRequest(harness: EngineHarness, result: Record<string, unknown>): void {
@@ -184,6 +143,7 @@ function resolveLastRequest(harness: EngineHarness, result: Record<string, unkno
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -192,36 +152,174 @@ afterEach(() => {
 /* ------------------------------------------------------------------------- */
 
 describe('TransformEngine initialization', () => {
-  it('appends a hidden blob-backed iframe and resolves on IFRAME_READY', async () => {
-    const appendSpy = vi
-      .spyOn(document.body, 'appendChild')
-      .mockImplementation(<T extends Node>(node: T): T => node);
-    const engine = new TransformEngine(blobURLManager);
+  it('opens a hidden, sandboxed frame and resolves once it answers', async () => {
+    const { engine, frames } = makeEngine(undefined, false);
     const initPromise = engine.initialize();
 
-    const iframe = appendSpy.mock.calls[0]?.[0] as HTMLIFrameElement;
-    expect(iframe.tagName).toBe('IFRAME');
-    expect(iframe.src.startsWith('blob:')).toBe(true);
-    expect(iframe.style.visibility).toBe('hidden');
+    const { element, start } = frames[0];
+    expect(element.tagName).toBe('IFRAME');
+    expect(element.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(element.src.startsWith('blob:')).toBe(true);
+    expect(element.style.visibility).toBe('hidden');
 
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        data: { type: 'IFRAME_READY' },
-        source: iframe.contentWindow as unknown as MessageEventSource,
-      })
-    );
+    start();
     await expect(initPromise).resolves.toBeUndefined();
   });
 
-  it('rejects when the iframe never signals ready', async () => {
+  it('rejects when the frame never answers', async () => {
     vi.useFakeTimers();
-    vi.spyOn(document.body, 'appendChild').mockImplementation(<T extends Node>(node: T): T => node);
-    const engine = new TransformEngine(blobURLManager);
-
-    const promise = engine.initialize();
-    const assertion = expect(promise).rejects.toThrow('Transform engine initialization timeout');
+    const { engine } = makeEngine(undefined, false);
+    const assertion = expect(engine.initialize()).rejects.toThrow(
+      'Transform engine initialization timeout'
+    );
     await vi.advanceTimersByTimeAsync(10_000);
     await assertion;
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* setTransformScripts                                                       */
+/* ------------------------------------------------------------------------- */
+
+describe('setTransformScripts', () => {
+  it('skips the round-trip when the scripts are content-identical', async () => {
+    const h = await makeInitializedEngine();
+    await answering(h, h.engine.setTransformScripts(SCRIPTS));
+    // Same content, fresh objects — the render path rebuilds the bundle.
+    await answering(
+      h,
+      h.engine.setTransformScripts({ ...SCRIPTS, domTransforms: [...SCRIPTS.domTransforms] })
+    );
+    expect(h.posted).toHaveLength(1);
+  });
+
+  it('re-sends when any script content changes', async () => {
+    const h = await makeInitializedEngine();
+    await answering(h, h.engine.setTransformScripts(SCRIPTS));
+    await answering(h, h.engine.setTransformScripts({ ...SCRIPTS, domTransforms: ['v2'] }));
+    await answering(h, h.engine.setTransformScripts({ ...SCRIPTS, domTransforms: [] }));
+    expect(h.posted).toHaveLength(3);
+  });
+
+  it('is immune to caller mutation of the sent bundle', async () => {
+    const h = await makeInitializedEngine();
+    const bundle = { textTransform: 'a', domTransforms: ['b'] };
+    await answering(h, h.engine.setTransformScripts(bundle));
+    bundle.domTransforms.push('c');
+    await answering(
+      h,
+      h.engine.setTransformScripts({ textTransform: 'a', domTransforms: ['b', 'c'] })
+    );
+    expect(h.posted).toHaveLength(2);
+  });
+
+  it('a failed send is not recorded — the retry goes through', async () => {
+    const h = await makeInitializedEngine();
+    const failed = h.engine.setTransformScripts(SCRIPTS);
+    await untilPosted(h.posted);
+    resolveLastRequest(h, { success: false, error: { message: 'no' } });
+    await expect(failed).rejects.toMatchObject({ message: 'no' });
+
+    const retry = h.engine.setTransformScripts(SCRIPTS);
+    await untilPosted(h.posted, 2);
+    resolveLastRequest(h, { success: true });
+    await retry;
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* One frame for each book                                                   */
+/* ------------------------------------------------------------------------- */
+
+describe('one frame for each book', () => {
+  const manager = { listWorkspaceExtensions: async () => [] } as unknown as ExtensionManager;
+  const ctx = (workspaceId: string): TransformBrokerContext => ({
+    workspaceId,
+    basePath: '',
+    manifest: [],
+  });
+
+  it('gives the startup frame to the first book, and another book a new one', async () => {
+    const h = await makeInitializedEngine(manager);
+    await answering(h, h.engine.setWorkspaceExtensions('one'));
+    await answering(h, h.engine.setWorkspaceExtensions('one'));
+    expect(h.frames).toHaveLength(1);
+
+    await answering(h, h.engine.setWorkspaceExtensions('two'));
+    expect(h.frames).toHaveLength(2);
+    expect(h.frames[0].removed).toHaveBeenCalled();
+  });
+
+  it('a run names its book: libraries and scripts are there before the text', async () => {
+    const h = await makeInitializedEngine(manager);
+    await answering(h, h.engine.setTransformScripts(SCRIPTS, 'one'));
+    await answering(h, h.engine.setTransformScripts(SCRIPTS, 'two'));
+    // Another book has taken the frame since; its own scripts must not run here.
+    await answering(h, h.engine.executeTransform('text', 1000, 'ch1', ctx('one')));
+
+    expect(h.frames).toHaveLength(3);
+    expect(types(h.frames[2])).toEqual([
+      'SET_EXTENSION_SCRIPTS',
+      'SET_TRANSFORM_SCRIPTS',
+      'EXECUTE_TRANSFORM',
+    ]);
+  });
+
+  it('opening another book fails the run in progress', async () => {
+    const h = await makeInitializedEngine(manager);
+    await answering(h, h.engine.setWorkspaceExtensions('one'));
+    const run = h.engine.executeTransform('text', 1000, 'ch1', ctx('one'));
+    const assertion = expect(run).rejects.toThrow('Another book was opened');
+    await untilPosted(h.posted, 2);
+    await answering(h, h.engine.setWorkspaceExtensions('two'));
+    await assertion;
+  });
+
+  it('a frame discarded before it answers fails its waiters at once', async () => {
+    const { engine, frames } = makeEngine(manager, false);
+    const init = engine.initialize();
+    frames[0].start();
+    await init;
+    await answering({ frames }, engine.setWorkspaceExtensions('one'));
+
+    const waiting = engine.setTransformScripts(SCRIPTS, 'two');
+    const assertion = expect(waiting).rejects.toThrow('Another book was opened');
+    void engine.setTransformScripts(SCRIPTS, 'three').catch(() => undefined);
+    await assertion;
+    engine.cleanup();
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* A frame that leaves its page, or stops answering                          */
+/* ------------------------------------------------------------------------- */
+
+describe('a frame that goes wrong', () => {
+  it('is replaced when it navigates, and the next run gets its scripts', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const h = await makeInitializedEngine();
+    await answering(h, h.engine.setTransformScripts(SCRIPTS));
+    const run = h.engine.executeTransform('text');
+    const assertion = expect(run).rejects.toThrow('left its page');
+    await untilPosted(h.posted, 2);
+    h.frames[0].element.dispatchEvent(new Event('load'));
+    await assertion;
+    expect(h.frames[0].removed).toHaveBeenCalled();
+
+    await answering(h, h.engine.executeTransform('text'));
+    expect(types(h.frames[1])).toEqual(['SET_TRANSFORM_SCRIPTS', 'EXECUTE_TRANSFORM']);
+  });
+
+  it('is replaced after a message times out', async () => {
+    vi.useFakeTimers();
+    const h = await makeInitializedEngine();
+    const assertion = expect(h.engine.executeTransform('text', 1000)).rejects.toThrow(
+      'Message timeout: EXECUTE_TRANSFORM'
+    );
+    // messageTimeout = max(5000, timeout + 5000) = 6000
+    await vi.advanceTimersByTimeAsync(6000);
+    await assertion;
+    expect(h.frames[0].removed).toHaveBeenCalled();
   });
 });
 
@@ -233,7 +331,7 @@ describe('uninitialized engine guards', () => {
   const ctx: TransformBrokerContext = { workspaceId: 'ws', basePath: '', manifest: [] };
 
   it('every iframe-backed method throws before initialize()', async () => {
-    const engine = new TransformEngine(blobURLManager);
+    const engine = new TransformEngine();
     const notInitialized = 'Transform engine not initialized';
 
     await expect(engine.setTransformScripts(SCRIPTS)).rejects.toThrow(notInitialized);
@@ -266,6 +364,7 @@ describe('executeTransform', () => {
   it('posts EXECUTE_TRANSFORM with an empty ctx and resolves with the iframe result', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.executeTransform('hello world');
+    await untilPosted(harness.posted);
 
     expect(harness.posted).toHaveLength(1);
     expect(harness.posted[0].type).toBe('EXECUTE_TRANSFORM');
@@ -292,6 +391,7 @@ describe('executeTransform', () => {
   it('forwards the broker context as the script-facing ctx', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.executeTransform('text', 2000, 'ch1', BROKER_CONTEXT);
+    await untilPosted(harness.posted);
 
     expect(harness.posted[0].payload).toEqual({
       plainText: 'text',
@@ -319,6 +419,7 @@ describe('executeTransform', () => {
       ...BROKER_CONTEXT,
       viewport: { width: 320, height: 460 },
     });
+    await untilPosted(harness.posted);
     const payload = harness.posted[0].payload as {
       transformCtx: { viewport: unknown };
     };
@@ -333,6 +434,7 @@ describe('executeTransform', () => {
       ...BROKER_CONTEXT,
       frontmatter: { display: 'Thomas Pattenden', birth: 1821 },
     });
+    await untilPosted(harness.posted);
 
     const payload = harness.posted[0].payload as {
       plainText: string;
@@ -348,6 +450,7 @@ describe('executeTransform', () => {
   it('rejects with the normalized TransformError from the iframe', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.executeTransform('text');
+    await untilPosted(harness.posted);
 
     resolveLastRequest(harness, {
       success: false,
@@ -366,6 +469,7 @@ describe('executeTransform', () => {
   it('normalizes a failure without error details to an unknown-stage error', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.executeTransform('text');
+    await untilPosted(harness.posted);
 
     resolveLastRequest(harness, { success: false });
 
@@ -373,27 +477,6 @@ describe('executeTransform', () => {
       stage: 'unknown',
       message: 'Unknown transform error',
     });
-  });
-
-  it('times out when the iframe never responds', async () => {
-    vi.useFakeTimers();
-    const harness = await makeInitializedEngine();
-
-    const promise = harness.engine.executeTransform('text', 1000);
-    const assertion = expect(promise).rejects.toThrow('Message timeout: EXECUTE_TRANSFORM');
-    // messageTimeout = max(5000, timeout + 5000) = 6000
-    await vi.advanceTimersByTimeAsync(6000);
-    await assertion;
-  });
-
-  it('rejects immediately when the iframe window is gone', async () => {
-    const harness = await makeInitializedEngine();
-    (harness.engine as unknown as { iframe: unknown }).iframe = {
-      contentWindow: null,
-      remove: () => undefined,
-    };
-
-    await expect(harness.engine.executeTransform('text')).rejects.toThrow('Iframe not available');
   });
 });
 
@@ -411,6 +494,7 @@ describe('executeGenerator', () => {
       BROKER_CONTEXT,
       'ch1'
     );
+    await untilPosted(harness.posted);
 
     expect(harness.posted[0].type).toBe('EXECUTE_GENERATOR');
     const payload = harness.posted[0].payload as {
@@ -441,6 +525,7 @@ describe('setDebugMode and ping', () => {
   it('setDebugMode posts SET_DEBUG_MODE with the flag', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.setDebugMode(true);
+    await untilPosted(harness.posted);
 
     expect(harness.posted[0]).toMatchObject({ type: 'SET_DEBUG_MODE', payload: true });
     resolveLastRequest(harness, { success: true });
@@ -450,6 +535,7 @@ describe('setDebugMode and ping', () => {
   it('ping posts PING and resolves with the iframe result', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.ping({ probe: 1 });
+    await untilPosted(harness.posted);
 
     expect(harness.posted[0]).toMatchObject({ type: 'PING', payload: { probe: 1 } });
     resolveLastRequest(harness, { success: true, echoed: { probe: 1 } });
@@ -462,12 +548,13 @@ describe('setDebugMode and ping', () => {
 /* ------------------------------------------------------------------------- */
 
 describe('iframe message handling', () => {
-  it('ignores replies that do not come from the engine iframe', async () => {
+  it('ignores replies that do not come over the channel', async () => {
     const harness = await makeInitializedEngine();
     const promise = harness.engine.executeTransform('text');
+    await untilPosted(harness.posted);
     const messageId = harness.posted[0].messageId;
 
-    // A matching messageId from a foreign source must not resolve the call.
+    // A page the frame went to could still post to the window: never heard.
     window.dispatchEvent(
       new MessageEvent('message', {
         data: {
@@ -475,7 +562,7 @@ describe('iframe message handling', () => {
           messageId,
           payload: { result: { success: true, html: 'forged' } },
         },
-        source: { postMessage: () => undefined } as unknown as MessageEventSource,
+        source: harness.frames[0].element.contentWindow as unknown as MessageEventSource,
       })
     );
     resolveLastRequest(harness, { success: true, html: 'genuine' });
@@ -487,6 +574,7 @@ describe('iframe message handling', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const harness = await makeInitializedEngine();
     const promise = harness.engine.executeTransform('text');
+    await untilPosted(harness.posted);
 
     harness.replyFromIframe({ type: 'GLOBAL_ERROR', payload: { message: 'script blew up' } });
     harness.replyFromIframe({ type: 'UNHANDLED_REJECTION', payload: { message: 'late failure' } });
@@ -523,6 +611,7 @@ describe('broker requests', () => {
   ): Promise<PostedMessage> {
     const harness = await makeInitializedEngine();
     const transform = harness.engine.executeTransform('text', 3000, 'ch1', BROKER_CONTEXT);
+    await untilPosted(harness.posted);
 
     harness.replyFromIframe({ type: 'BROKER_REQUEST', requestId: 42, op, args });
     await vi.waitFor(() => {
@@ -606,6 +695,7 @@ describe('broker requests', () => {
     const harness = await makeInitializedEngine();
     // Run one transform WITH a context to completion…
     const transform = harness.engine.executeTransform('text', 3000, 'ch1', BROKER_CONTEXT);
+    await untilPosted(harness.posted);
     resolveLastRequest(harness, { success: true });
     await transform;
 
@@ -668,7 +758,7 @@ describe('setWorkspaceExtensions', () => {
     expect(harness.posted).toHaveLength(0);
   });
 
-  it('loads only the manifest-declared lib scripts as blob URLs', async () => {
+  it('sends the text of only the manifest-declared lib scripts', async () => {
     await mockStorage.addTestFiles('ws1', {
       'SOURCE/extensions/yaml/extension.json': JSON.stringify({
         scripts: [{ file: 'js-yaml.min.js' }, 'helper.js'],
@@ -688,8 +778,8 @@ describe('setWorkspaceExtensions', () => {
     });
     expect(harness.posted[0].type).toBe('SET_EXTENSION_SCRIPTS');
     expect(harness.posted[0].payload).toEqual([
-      { name: 'yaml/js-yaml.min.js', blobUrl: expect.stringMatching(/^blob:/) },
-      { name: 'yaml/helper.js', blobUrl: expect.stringMatching(/^blob:/) },
+      { name: 'yaml/js-yaml.min.js', text: 'lib code' },
+      { name: 'yaml/helper.js', text: 'helper code' },
     ]);
 
     resolveLastRequest(harness, { success: true });
@@ -711,7 +801,7 @@ describe('setWorkspaceExtensions', () => {
       expect(harness.posted).toHaveLength(1);
     });
     expect(harness.posted[0].payload).toEqual([
-      { name: 'md/markdown-it.min.js', blobUrl: expect.stringMatching(/^blob:/) },
+      { name: 'md/markdown-it.min.js', text: 'lib code' },
     ]);
 
     resolveLastRequest(harness, { success: true });
@@ -734,9 +824,7 @@ describe('setWorkspaceExtensions', () => {
     await vi.waitFor(() => {
       expect(harness.posted).toHaveLength(1);
     });
-    expect(harness.posted[0].payload).toEqual([
-      { name: 'good/lib.js', blobUrl: expect.stringMatching(/^blob:/) },
-    ]);
+    expect(harness.posted[0].payload).toEqual([{ name: 'good/lib.js', text: 'good lib' }]);
     expect(warnSpy).toHaveBeenCalled();
 
     resolveLastRequest(harness, { success: true });
@@ -770,7 +858,7 @@ describe('cleanup', () => {
     harness.engine.cleanup();
 
     await assertion;
-    expect(harness.removeIframe).toHaveBeenCalledTimes(1);
+    expect(harness.frames[0].removed).toHaveBeenCalledTimes(1);
     await expect(harness.engine.ping('x')).rejects.toThrow('Transform engine not initialized');
   });
 });

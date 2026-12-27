@@ -35,6 +35,11 @@ This document provides comprehensive guidance for writing tests in the seed-html
 - **Why both**: the browser run certifies the fakes; any fidelity gap shows up as a unit-vs-browser diff
 - **Patterns**: per-file `import 'fake-indexeddb/auto'` + fresh `IDBFactory` per test; `import 'opfs-mock'` + `resetMockOPFS()`; the real `opfs-worker.js` script evaluated in-process by `opfs-worker-harness.ts`
 
+#### Transform Frame Tests (real browser)
+
+- **Purpose**: What a book's transform, generator or library can reach (`src/lib/infrastructure/transform-engine.browser.test.ts`): storage, the app's page, the network and other books must all be refused
+- **Mechanism**: the real engine in headless Chromium, in the same `npm run test:storage` run. Run it after any change to `transform-engine.ts` or `src/assets/iframe/editor.js`; unit tests cannot show it
+
 #### Storybook Tests (Real Browser)
 
 - **Purpose**: Visual verification and full browser API testing

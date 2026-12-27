@@ -2,8 +2,8 @@
  * Transform broker — path scoping for the capability API exposed to transform
  * scripts (see TransformEngine's BROKER_REQUEST handling).
  *
- * Transform scripts run sandboxed in the iframe and cannot touch storage
- * directly; instead they call the `ctx.readManifest…`/`ctx.readSource…`/
+ * Transform scripts run in a frame with an origin of its own and cannot touch
+ * storage; instead they call the `ctx.readManifest…`/`ctx.readSource…`/
  * `ctx.writeSource…` methods, which post a request to the parent. The parent
  * performs the I/O through the path-based FileStorageAPI — but ONLY after these
  * helpers have scoped the request:
