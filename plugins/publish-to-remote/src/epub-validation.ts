@@ -147,32 +147,66 @@ export function clearLatestReport(filename: string): void {
   }
 }
 
-export async function saveValidationReport(
-  report: ValidationReport,
-): Promise<void> {
-  const reportName = `${report.filename}.json`;
-  await writeOpfsFile(['validations', reportName], JSON.stringify(report, null, 2));
+// Report files are read and written one operation at a time. A file exists,
+// empty, from the moment a save creates it until the save closes it, and a
+// stale-report check that overlapped a save could delete the newer report.
+let lastAccess: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(operation: () => Promise<T>): Promise<T> {
+  const result = lastAccess.then(operation);
+  lastAccess = result.catch(() => {});
+  return result;
 }
 
-export async function loadValidationReport(
+export function saveValidationReport(report: ValidationReport): Promise<void> {
+  return inTurn(() =>
+    writeOpfsFile(
+      ['validations', `${report.filename}.json`],
+      JSON.stringify(report, null, 2),
+    ),
+  );
+}
+
+/**
+ * The saved report for the package `filename`, last modified at
+ * `packageModified`, or null when it has none. A report older than the package
+ * is about a package that no longer exists, so it is deleted, mirror included.
+ */
+export function loadReportForPackage(
   filename: string,
+  packageModified: number,
 ): Promise<ValidationReport | null> {
+  return inTurn(async () => {
+    const report = await readReport(filename);
+    if (!report || packageModified <= report.timestamp) return report;
+    await deleteReport(filename);
+    clearLatestReport(filename);
+    return null;
+  });
+}
+
+async function readReport(filename: string): Promise<ValidationReport | null> {
   try {
     const root = await navigator.storage.getDirectory();
     const validationDir = await root.getDirectoryHandle('validations');
-    const reportName = `${filename}.json`;
-    const fileHandle = await validationDir.getFileHandle(reportName);
+    const fileHandle = await validationDir.getFileHandle(`${filename}.json`);
     const file = await fileHandle.getFile();
     return JSON.parse(await file.text());
   } catch (error) {
     if (error instanceof DOMException && error.name === 'NotFoundError') {
       return null;
     }
+    // A tab closed partway through a save leaves an empty file. The package
+    // counts as not validated; validating it again replaces the file.
+    if (error instanceof SyntaxError) {
+      console.warn(`Unreadable validation report for ${filename}:`, error);
+      return null;
+    }
     throw error;
   }
 }
 
-export async function deleteValidationReport(filename: string): Promise<void> {
+async function deleteReport(filename: string): Promise<void> {
   try {
     const root = await navigator.storage.getDirectory();
     const validationDir = await root.getDirectoryHandle('validations');

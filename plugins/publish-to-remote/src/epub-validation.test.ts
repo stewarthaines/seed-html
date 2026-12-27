@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@likecoin/epubcheck-ts', () => ({
   EpubCheck: { validate: vi.fn() },
@@ -9,6 +9,8 @@ import {
   validateEpub,
   publishLatestReport,
   clearLatestReport,
+  saveValidationReport,
+  loadReportForPackage,
   summarizeReport,
   type ValidationReport,
 } from './epub-validation.js';
@@ -150,5 +152,145 @@ describe('latest-report mirror (localStorage)', () => {
     expect(localStorage.getItem(KEY)).not.toBeNull();
     clearLatestReport('book.epub');
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('saved reports (OPFS)', () => {
+  const MIRROR = 'seedhtml_validation_report';
+  const NAME = 'book.epub';
+  const PATH = `${NAME}.json`;
+  const reportAt = (timestamp: number): ValidationReport => ({
+    filename: NAME,
+    isValid: true,
+    timestamp,
+    errorCount: 0,
+    warningCount: 0,
+    messages: [],
+  });
+
+  // Like the browser's: a created file exists, empty, until its writable closes.
+  let files: Map<string, string>;
+  /** Awaited before a write commits and before a read returns. */
+  let beforeClose: () => Promise<void>;
+  let beforeRead: () => Promise<void>;
+
+  /** Long enough for every operation that isn't held to finish. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+  function gate() {
+    let open = () => {};
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { opened, open };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    files = new Map();
+    beforeClose = async () => {};
+    beforeRead = async () => {};
+    const dir = {
+      getDirectoryHandle: async () => dir,
+      getFileHandle: async (name: string, options?: { create?: boolean }) => {
+        if (!files.has(name)) {
+          if (!options?.create) throw new DOMException('', 'NotFoundError');
+          files.set(name, '');
+        }
+        return {
+          getFile: async () => {
+            const content = files.get(name) ?? '';
+            return {
+              text: async () => {
+                await beforeRead();
+                return content;
+              },
+            };
+          },
+          createWritable: async () => {
+            let pending = '';
+            return {
+              write: async (data: string) => void (pending += data),
+              close: async () => {
+                await beforeClose();
+                files.set(name, pending);
+              },
+            };
+          },
+        };
+      },
+      removeEntry: async (name: string) => {
+        if (!files.delete(name)) throw new DOMException('', 'NotFoundError');
+      },
+    };
+    vi.stubGlobal('navigator', { storage: { getDirectory: async () => dir } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('gives back a saved report, and null when there is none', async () => {
+    expect(await loadReportForPackage(NAME, 1)).toBeNull();
+    await saveValidationReport(reportAt(2));
+    expect(await loadReportForPackage(NAME, 1)).toEqual(reportAt(2));
+  });
+
+  it('deletes a report older than the package, with its mirror', async () => {
+    await saveValidationReport(reportAt(1));
+    publishLatestReport(reportAt(1));
+    expect(await loadReportForPackage(NAME, 2)).toBeNull();
+    expect(files.has(PATH)).toBe(false);
+    expect(localStorage.getItem(MIRROR)).toBeNull();
+  });
+
+  it('treats an empty report file as not validated, with a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    files.set(PATH, '');
+    expect(await loadReportForPackage(NAME, 1)).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('passes other failures on, and still runs the next operation', async () => {
+    files.set(PATH, '{}');
+    beforeRead = async () => {
+      throw new DOMException('', 'NotReadableError');
+    };
+    await expect(loadReportForPackage(NAME, 1)).rejects.toThrow(DOMException);
+    beforeRead = async () => {};
+    await saveValidationReport(reportAt(2));
+    expect(await loadReportForPackage(NAME, 1)).toEqual(reportAt(2));
+  });
+
+  it('a load during a save waits for the whole report', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { opened, open } = gate();
+    beforeClose = () => opened;
+    const saving = saveValidationReport(reportAt(2));
+    await settle();
+    expect(files.get(PATH)).toBe(''); // the window the load must not see
+    const loading = loadReportForPackage(NAME, 1);
+    await settle();
+    open();
+    await saving;
+    expect(await loading).toEqual(reportAt(2));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('dropping an old report leaves one saved meanwhile', async () => {
+    await saveValidationReport(reportAt(1));
+    const { opened, open } = gate();
+    beforeRead = () => opened;
+    const loading = loadReportForPackage(NAME, 2);
+    await settle();
+    const saving = saveValidationReport(reportAt(3)).then(() =>
+      publishLatestReport(reportAt(3)),
+    );
+    await settle();
+    open();
+    await Promise.all([loading, saving]);
+    expect(JSON.parse(files.get(PATH) ?? 'null')).toEqual(reportAt(3));
+    expect(JSON.parse(localStorage.getItem(MIRROR) ?? 'null')).toEqual(
+      reportAt(3),
+    );
   });
 });
