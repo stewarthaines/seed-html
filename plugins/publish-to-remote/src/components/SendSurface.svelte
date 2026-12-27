@@ -50,10 +50,8 @@
   import {
     validateEpub,
     saveValidationReport,
-    loadValidationReport,
-    deleteValidationReport,
+    loadReportForPackage,
     publishLatestReport,
-    clearLatestReport,
     summarizeReport,
     type ValidationReport,
   } from '../epub-validation.js';
@@ -96,19 +94,26 @@
   let showReport = $state(false);
   const summary = $derived(report ? summarizeReport(report) : null);
 
+  // Counts finished validations, so a load that started before one finished
+  // doesn't replace its report. Not reactive: only compared, never shown.
+  let validationsDone = 0;
+
   $effect(() => {
     const current = latest;
     report = null;
     if (!current) return;
+    const doneAtStart = validationsDone;
     void (async () => {
-      let saved = await loadValidationReport(current.name);
-      // A report older than the file is about a package that no longer exists.
-      if (saved && current.lastModified > saved.timestamp) {
-        await deleteValidationReport(current.name);
-        clearLatestReport(current.name);
-        saved = null;
+      try {
+        const saved = await loadReportForPackage(
+          current.name,
+          current.lastModified,
+        );
+        if (latest === current && validationsDone === doneAtStart)
+          report = saved;
+      } catch (error) {
+        console.error('Failed to load the validation report:', error);
       }
-      if (latest === current) report = saved;
     })();
   });
 
@@ -124,6 +129,7 @@
       const result = await validateEpub(pkg.file, pkg.identifier);
       await saveValidationReport(result);
       publishLatestReport(result);
+      validationsDone += 1;
       report = result;
       const opens =
         openOn === 'warnings'
