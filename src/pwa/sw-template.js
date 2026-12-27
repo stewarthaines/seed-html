@@ -137,18 +137,33 @@ self.addEventListener('fetch', event => {
   // The served book, in every mode. The `_` workspace holds the empty frame
   // document the preview starts its iframe on (see book-server.ts).
   const book = parseBookRoute(url.pathname, BOOK_ROUTE);
+  // For a held book it comes with a policy that lasts for the frame's life,
+  // and its nonce for the app to read.
   if (book && book.workspaceId === '_') {
+    const headers = { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' };
+    let root = '<html>';
+    if (url.searchParams.has('held')) {
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+        byte.toString(16).padStart(2, '0')
+      ).join('');
+      headers['Content-Security-Policy'] = `script-src 'nonce-${nonce}'; object-src 'none'`;
+      root = `<html data-seed-nonce="${nonce}">`;
+    }
     event.respondWith(
-      new Response('<!DOCTYPE html><html><head></head><body></body></html>', {
-        headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' },
-      })
+      new Response(`<!DOCTYPE html>${root}<head></head><body></body></html>`, { headers })
     );
     return;
   }
   if (book) {
     event.respondWith(
       askPageForBookFile(book.workspaceId, book.path, '/').then(reply =>
-        bookFileResponse(request, reply)
+        // A book's own page opened as a document has the app's origin, so its
+        // scripts run only when the page that answered says the book is open.
+        bookFileResponse(
+          request,
+          reply,
+          reply.policy || (reply.open ? null : "script-src 'none'; object-src 'none'")
+        )
       )
     );
     return;

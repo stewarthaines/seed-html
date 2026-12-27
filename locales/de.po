@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24\n"
-"PO-Revision-Date: 2026-12-24\n"
+"POT-Creation-Date: 2026-12-27\n"
+"PO-Revision-Date: 2026-12-27\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -306,6 +306,10 @@ msgstr "Ein Name ist erforderlich."
 
 #: src/App.svelte
 msgid "A package is already being made."
+msgstr ""
+
+#: src/lib/components/preview/ScriptQuestion.svelte
+msgid "A PDF is made without them."
 msgstr ""
 
 #: src/lib/components/shell/AboutDialog.svelte
@@ -4686,9 +4690,9 @@ msgstr "Zeilengruppe"
 msgid "row header"
 msgstr "Zeilenüberschrift"
 
-#: src/App.svelte
-msgid "Run this book’s scripts"
-msgstr "Skripte dieses Buchs ausführen"
+#: src/lib/components/preview/ScriptQuestion.svelte
+msgid "Run scripts"
+msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Run top-to-bottom over the generated DOM."
@@ -5421,6 +5425,10 @@ msgstr "Dieses Buch"
 #: src/App.svelte
 #: src/lib/navigation/views/PublishView.svelte
 msgid "This book cannot be packaged."
+msgstr ""
+
+#: src/lib/components/preview/ScriptQuestion.svelte
+msgid "This book has scripts that are new to this browser. They could read your other books and storage sign-ins."
 msgstr ""
 
 #: plugins/midi-note-entry/src/App.svelte

@@ -53,3 +53,8 @@ export function getMimeType(fileName: string): string {
   const ext = fileName.split('.').pop()?.toLowerCase();
   return MIME_TYPES[ext || ''] || 'application/octet-stream';
 }
+
+/** Whether a file of this type, opened as a document, can run script. */
+export function canCarryScript(mimeType: string): boolean {
+  return /html|xml/i.test(mimeType);
+}

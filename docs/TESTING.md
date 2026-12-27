@@ -40,6 +40,11 @@ This document provides comprehensive guidance for writing tests in the seed-html
 - **Purpose**: What a book's transform, generator or library can reach (`src/lib/infrastructure/transform-engine.browser.test.ts`): storage, the app's page, the network and other books must all be refused
 - **Mechanism**: the real engine in headless Chromium, in the same `npm run test:storage` run. Run it after any change to `transform-engine.ts` or `src/assets/iframe/editor.js`; unit tests cannot show it
 
+#### Held Book Tests (real browser)
+
+- **Purpose**: A book from elsewhere runs no script this browser doesn't know until the author allows it (`process/SCRIPT_EXPOSURE.md`)
+- **Mechanism**: `src/lib/preview/script-policy.browser.test.ts` tries each way to run a script against the policy, in the `npm run test:storage` run. `npm run check:held-book` opens a hostile book in the built app (after `npm run build`) in three browsers, in each preview and the PDF window; it takes about two minutes. Run both after changing how a preview or PDF document is written, or the service worker
+
 #### Storybook Tests (Real Browser)
 
 - **Purpose**: Visual verification and full browser API testing

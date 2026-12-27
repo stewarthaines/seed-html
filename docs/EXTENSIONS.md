@@ -66,6 +66,8 @@ A PDF can only use fonts it has the files of. Every PDF path lays the book out w
 
 ## Checking an extension
 
+After changing a script in `assets[]` or an inline script in `previewHead`, run `npm run build:known-scripts` and commit the list it writes. A book from someone else runs scripts on that list without asking, and asks about any other; a unit test fails while a changed script is missing.
+
 - Unit-test a transform in `src/lib/transform/test/<name>.test.ts` (see `score-player.test.ts`), rendering a source and asserting on the markup it writes.
 - A reading-system script is checked where it runs: in SEED.html's preview, in READ.html opening the packaged EPUB from a file (the `srcdoc` route, where a wrong address shows first), and on a device for Apple Books. Package a small book that uses the extension, and enable its scripts in READ.html.
 - A change to the book-facing contract (attributes the script reads, the files it ships) is a change for every book that installed the extension: say so in the commit, and in the changelog when a reader will notice.

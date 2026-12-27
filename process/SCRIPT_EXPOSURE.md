@@ -1,6 +1,6 @@
 # Closing the script exposure
 
-Status: plan for the author's review, 2026-12-26. Reviewed by Fable the same day and revised. Phase 1 built on the `fence-transforms` branch; the rest is not. Written against `c7d00e2` (0.38.0). This is step 1 of `BOOK_INVITES.md`, which asks for its own plan and release before invites.
+Status: plan for the author's review, 2026-12-26. Reviewed by Fable the same day and revised. Phase 1 merged 2026-12-27. Phases 2 and 3 built on the `book-script-consent` branch 2026-12-27; phase 4 is not. Written against `c7d00e2` (0.38.0). This is step 1 of `BOOK_INVITES.md`, which asks for its own plan and release before invites.
 
 ## The problem
 
@@ -117,6 +117,19 @@ Event-handler attributes can't carry a nonce, so a held book with any always ask
 An extension added from a `.js` file in Settings is the author's own choice, and does not change the book's record.
 
 An EPUB packaged with the editor inside it opens as its own file, with no destinations or sign-ins. Its book is treated as made here.
+
+### As built, 2026-12-27 (phases 2 and 3)
+
+Where it differs from the plan above, or adds to it:
+
+- The hashes of released extension scripts are built into the app (`src/lib/preview/known-scripts.json`), not served in the catalog, so the `file://` build knows them too. They cover every version in git's history, since some deploys were never tagged. `npm run build:known-scripts` adds a changed script, and a unit test fails without it.
+- The service worker chooses the nonce and puts it on the frame's empty first page for the app to read. A worker from before this sends a plain page, and the policy then goes in the document.
+- The policy is tracked by document, not by frame. A chapter can use `<meta http-equiv="refresh">` to send its frame to a page with no policy, and the preview's self-repair would have written the chapter in there without one.
+- `<noscript>` is removed from a held document. The app's parser reads its contents as elements and the frame reads them as text, which could move a nonce onto a script of the book's. As a second guard the document is read back, and if a nonce has moved, nothing gets one.
+- Books with no `SOURCE/` keep the answer their own switch had when the records are first made: held, unless the author had turned scripts on. The rule that books already here stay open would have loosened them.
+- Allowing a book's scripts can't be undone for that book, except by an update or a fresh import.
+
+**Checked** with a hostile book in the built app (`npm run check:held-book`), over HTTP in Chromium, Firefox and WebKit and from disk in Chromium: nothing reached a planted key in the built-in, reader-engine, device or print previews or the PDF window until Run scripts was chosen, and the scripts ran after that. A Bricks book ran its scenes unasked, and the accessibility check and screen reader worked on it while held. Not yet checked: real Safari, iPad, and an update from a destination end to end.
 
 ## Phase 4: READ.html
 

@@ -114,6 +114,8 @@ export interface ReadDocumentOptions {
    * re-apply through the live view global.
    */
   styles?: string;
+  /** For a held book: the nonce of the frame's policy, for the module below. */
+  nonce?: string;
 }
 
 /** Inputs for the reader-simulation CSS (theme + text size + force colors). */
@@ -169,6 +171,7 @@ export function buildReadDocument(opts: ReadDocumentOptions): string {
     doneMessage,
     relocateMessage,
     styles,
+    nonce,
   } = opts;
   // Resolves under any base path the app is served from (same pattern as the
   // Paged.js polyfill src in pdf-export).
@@ -189,7 +192,7 @@ export function buildReadDocument(opts: ReadDocumentOptions): string {
 </head>
 <body>
 <div id="seed-read-root"></div>
-<script type="module">
+<script type="module"${nonce ? ` nonce="${nonce}"` : ''}>
 import ${JSON.stringify(moduleSrc)};
 const view = document.createElement('foliate-view');
 document.getElementById('seed-read-root').append(view);

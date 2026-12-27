@@ -71,7 +71,9 @@ async function askPageForBookFile(workspaceId, path, scopePath) {
         }
       };
       try {
-        client.postMessage({ type: 'book-file', workspaceId, path }, [channel.port2]);
+        client.postMessage({ type: 'book-file', workspaceId, path, policies: true }, [
+          channel.port2,
+        ]);
       } catch {
         // A client that cannot be reached is one that will not answer.
       }
@@ -81,7 +83,8 @@ async function askPageForBookFile(workspaceId, path, scopePath) {
 
 // A Range request (media) gets the slice with a 206; anything else the whole
 // file. WebKit refuses to play media from a server that ignores Range.
-function bookFileResponse(request, reply) {
+// `policy` is a Content-Security-Policy to send with it, or nothing.
+function bookFileResponse(request, reply, policy) {
   if (!reply.ok)
     return new Response('', {
       status: reply.status,
@@ -94,6 +97,7 @@ function bookFileResponse(request, reply) {
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'no-store',
   };
+  if (policy) headers['Content-Security-Policy'] = policy;
   const range = request.headers.get('Range');
   const match = range && /^bytes=(\d*)-(\d*)$/.exec(range);
   if (match && (match[1] !== '' || match[2] !== '')) {

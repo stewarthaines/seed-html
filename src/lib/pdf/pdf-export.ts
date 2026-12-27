@@ -19,6 +19,12 @@ import type { WorkspaceService, WorkspaceState } from '../services/workspace/wor
 import type { PrintSettings } from '../services/settings/settings.service.js';
 import type { ManifestItem } from '../epub/opf-utils.js';
 import { isRtlLanguage } from '../epub/language-direction.js';
+import {
+  applyRules,
+  newNonce,
+  OWN_SCRIPT_ATTR,
+  type ScriptRules,
+} from '../preview/script-policy.js';
 import { translate } from '../i18n/index.js';
 import printCss from '../../assets/universal/print.css?raw';
 import { pdfFontCss } from './pdf-fonts.js';
@@ -334,6 +340,9 @@ export function buildPagedDocument(
      * is not the preview pane). Carries the `idref` of the previewed chapter.
      */
     previewBridge?: { idref: string };
+    /** Marks this builder's own scripts, so a held book's policy lets them run
+     *  and not the book's (`OWN_SCRIPT_ATTR`, script-policy.ts). */
+    own?: string;
   } = {}
 ): string {
   const {
@@ -346,7 +355,9 @@ export function buildPagedDocument(
     headExtra = '',
     afterMode = 'message',
     previewBridge,
+    own,
   } = opts;
+  const ownAttr = own ? ` ${OWN_SCRIPT_ATTR}="${own}"` : '';
   // Escape hrefs: getAttribute returns the DECODED value, so a chapter linking
   // "a&b.css" would otherwise embed a raw & and abort the XHTML re-parse.
   const links = stylesheetHrefs
@@ -408,10 +419,10 @@ export function buildPagedDocument(
       `_h.paginated({idref:${jsonForXhtml(previewBridge.idref)},document:document});}catch(e){}`
     : '';
   const inject =
-    `<script>window.PagedConfig={auto:true,after:function(){` +
+    `<script${ownAttr}>window.PagedConfig={auto:true,after:function(){` +
     `try{document.querySelectorAll('.pagedjs_margin').forEach(function(el){el.setAttribute('aria-hidden','true');});}catch(e){}` +
     `${paginatedCall}${afterTail}}};</script>` +
-    `<script src="${pagedSrc}"></script>`;
+    `<script${ownAttr} src="${pagedSrc}"></script>`;
   // The `window.seed` preview bridge (process/PREVIEW_BRIDGE.md): a scoped writer
   // to SOURCE/data/ plus a `hooks` bag the project's head.xml assigns. The
   // chapter idref is stamped into the realm here, at injection time, and every
@@ -421,7 +432,7 @@ export function buildPagedDocument(
   // BEFORE headExtra so head.xml can use it as soon as it runs. Preview only —
   // omitted from the export.
   const seedBridge = previewBridge
-    ? `<script>(function(){var idref=${jsonForXhtml(previewBridge.idref)};` +
+    ? `<script${ownAttr}>(function(){var idref=${jsonForXhtml(previewBridge.idref)};` +
       `window.seed={idref:idref,saveData:function(slot,text){` +
       `try{parent.postMessage({type:'seed-save-data',idref:idref,slot:slot,text:text},'*');}catch(e){}},` +
       `hooks:{}};})();</script>`
@@ -482,18 +493,29 @@ function openPdfWindow(): Window {
 async function writePaginatedDocument(
   win: Window,
   master: string,
-  ctx: { fileStorage: FileStorageAPI; basePath: string; workspaceId: string }
-): Promise<void> {
+  ctx: {
+    fileStorage: FileStorageAPI;
+    basePath: string;
+    workspaceId: string;
+    rules: ScriptRules;
+    own: string;
+  }
+): Promise<{ scriptsHeld: boolean }> {
   let blobManager: BlobURLManager | undefined = new BlobURLManager({
     fileStorage: ctx.fileStorage,
     basePath: ctx.basePath,
     maxBlobURLs: 2000,
   });
   blobManager.setActiveWorkspace(ctx.workspaceId);
+  blobManager.setHoldDocuments(ctx.rules.held);
   try {
-    const finalDoc = await blobManager.processXHTMLForPreview(master);
+    const finalDoc = await applyRules(
+      await blobManager.processXHTMLForPreview(master),
+      ctx.rules,
+      ctx.own
+    );
     win.document.open();
-    win.document.write(finalDoc);
+    win.document.write(finalDoc.html);
     win.document.close();
     // Ownership passes to the close-watcher only once it exists. Clearing
     // blobManager any earlier meant a throw during the write above (e.g. the
@@ -507,6 +529,7 @@ async function writePaginatedDocument(
         manager.cleanup();
       }
     }, 1000);
+    return { scriptsHeld: finalDoc.found };
   } finally {
     // Only fires on the error path; a successful hand-off transfers ownership of the
     // blob URLs to the close-watcher (blobManager is undefined by then).
@@ -525,7 +548,9 @@ export async function buildBookDocument(
   workspace: WorkspaceState,
   workspaceService: WorkspaceService,
   print: PrintSettings | undefined,
-  after: { afterMode: 'message'; doneMessage: string } | { afterMode: 'print-button' }
+  after: ({ afterMode: 'message'; doneMessage: string } | { afterMode: 'print-button' }) & {
+    own: string;
+  }
 ): Promise<{
   master: string;
   skippedChapterIds: string[];
@@ -614,23 +639,27 @@ export async function exportPdf(
   workspace: WorkspaceState,
   fileStorage: FileStorageAPI,
   workspaceService: WorkspaceService,
+  rules: ScriptRules,
   print?: PrintSettings
-): Promise<{ skippedChapterIds: string[] }> {
+): Promise<{ skippedChapterIds: string[]; scriptsHeld: boolean }> {
   const win = openPdfWindow();
+  const own = newNonce();
   try {
     const { master, skippedChapterIds } = await buildBookDocument(
       workspace,
       workspaceService,
       print,
-      { afterMode: 'print-button' }
+      { afterMode: 'print-button', own }
     );
 
-    await writePaginatedDocument(win, master, {
+    const { scriptsHeld } = await writePaginatedDocument(win, master, {
       fileStorage,
       basePath: workspace.pathInfo.basePath,
       workspaceId: workspace.id,
+      rules,
+      own,
     });
-    return { skippedChapterIds };
+    return { skippedChapterIds, scriptsHeld };
   } catch (error) {
     try {
       win.close();
@@ -652,9 +681,11 @@ export async function exportChapterPdf(
   fileStorage: FileStorageAPI,
   workspaceService: WorkspaceService,
   chapterId: string,
+  rules: ScriptRules,
   print?: PrintSettings
 ): Promise<void> {
   const win = openPdfWindow();
+  const own = newNonce();
   try {
     const [chapter] = await workspaceService.loadChapterContents(workspace, [chapterId]);
     if (!chapter) throw new Error(translate('Chapter not found.'));
@@ -671,12 +702,15 @@ export async function exportChapterPdf(
       lang: wrapped.lang ?? meta.language?.[0],
       print,
       afterMode: 'print-button',
+      own,
     });
 
     await writePaginatedDocument(win, master, {
       fileStorage,
       basePath: workspace.pathInfo.basePath,
       workspaceId: workspace.id,
+      rules,
+      own,
     });
   } catch (error) {
     try {

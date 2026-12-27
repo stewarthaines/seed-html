@@ -35,6 +35,15 @@
   import ChapterStrip from './lib/components/shell/ChapterStrip.svelte';
   import { viewport } from './lib/stores/viewport.svelte.js';
   import { persisted, asEnum, asJSON } from './lib/state/persisted.svelte.js';
+  import { BookScripts } from './lib/preview/book-scripts.svelte.js';
+  import {
+    allowedScripts,
+    holdScripts,
+    identifyScripts,
+    newNonce,
+    type PreviewScripts,
+  } from './lib/preview/script-policy.js';
+  import ScriptQuestion from './lib/components/preview/ScriptQuestion.svelte';
   import { startBookServer, bookRoutePath } from './lib/book-server/book-server.js';
   import { BOOK_SECTIONS, lastBookSection } from './lib/stores/book-section.js';
   import BooksView from './lib/navigation/views/BooksView.svelte';
@@ -156,6 +165,8 @@
   const publishService = new PublishService(fileStorage);
   const epubPackager = new EPUBPackager();
   const epubUnpacker = new EPUBUnpacker();
+  // Which books may run their scripts here (process/SCRIPT_EXPOSURE.md).
+  const bookScripts = new BookScripts(fileStorage);
 
   // BlobURLManager will be created after FileStorageAPI is initialized
   let blobURLManager = $state<BlobURLManager>();
@@ -240,7 +251,9 @@
       (epub, id) => epubUnpacker.unpackEPUB(epub, id),
       workspaceId,
       file,
-      'workspace-' + randomUUID()
+      'workspace-' + randomUUID(),
+      // Its scripts may have changed: only those that ran before still run.
+      () => bookScripts.hold(workspaceId)
     );
     if (workspaceId === currentWorkspaceId) await appState.loadWorkspace(workspaceId);
     await refreshKnownIdentifiers();
@@ -814,7 +827,8 @@
   });
 
   // Handle spine preview update
-  const handleSpinePreviewUpdate = (detail: {
+  let previewUpdate = 0;
+  const handleSpinePreviewUpdate = async (detail: {
     xhtmlContent: string;
     persistedXhtml?: string;
     isTransforming: boolean;
@@ -828,6 +842,22 @@
     previewPatchRules?: PreviewPatchRules;
     documentPath?: string;
   }) => {
+    const markup = [detail.xhtmlContent, detail.previewHead, detail.extensionPreviewHead].filter(
+      (part): part is string => !!part
+    );
+    // Only the newest render may be shown; a held one waits for its scripts to
+    // be looked up.
+    const update = ++previewUpdate;
+    if (bookScripts.isHeld(detail.workspaceId)) {
+      const allowed = await allowedScripts(markup, bookScripts.rulesFor(detail.workspaceId));
+      if (update !== previewUpdate) return;
+      allowedInPreview = allowed;
+    } else {
+      void identifyScripts(markup).then(hashes =>
+        bookScripts.remember(detail.workspaceId, hashes.values())
+      );
+    }
+    if (detail.spineItemId !== spinePreviewStore.spineItemId) questionFor = null;
     spinePreviewStore = {
       xhtmlContent: detail.xhtmlContent,
       persistedXhtml: detail.persistedXhtml,
@@ -865,21 +895,56 @@
       : null
   );
 
-  // A book made elsewhere runs its scripts in the preview only once the
-  // reader has said so for that book; remembered in this browser, per book.
-  const scriptsAllowedBooks = persisted<string[]>(
-    'seedhtml_scripts_allowed_books',
-    [],
-    asJSON<string[]>()
-  );
-  let runScripts = $derived(
-    !!currentWorkspaceId && scriptsAllowedBooks.current.includes(currentWorkspaceId)
-  );
-  function setRunScripts(on: boolean): void {
-    if (!currentWorkspaceId) return;
-    const rest = scriptsAllowedBooks.current.filter(id => id !== currentWorkspaceId);
-    scriptsAllowedBooks.current = on ? [...rest, currentWorkspaceId] : rest;
+  // Whether the open book's scripts wait for the author. The records replaced a
+  // per-book switch for books with no SOURCE/, whose answers are carried over.
+  let scriptsHeld = $derived(bookScripts.isHeld(currentWorkspaceId));
+  function allowedReadOnlyBooks(): string[] {
+    return persisted<string[]>('seedhtml_scripts_allowed_books', [], asJSON<string[]>()).current;
   }
+
+  // What a preview surface needs to hold this book's scripts, or not to.
+  let allowedInPreview = $state.raw<ReadonlySet<string>>(new Set());
+  let sectionNonce = $derived(sectionNonceFor(bookScripts.revision));
+  let previewScripts = $derived<PreviewScripts>({
+    held: scriptsHeld,
+    allowed: allowedInPreview,
+    revision: bookScripts.revision,
+    sectionNonce,
+  });
+  function sectionNonceFor(_revision: number): string {
+    return newNonce();
+  }
+
+  // The book in which something was held back: there is a question to ask.
+  let questionFor = $state<string | null>(null);
+  let askAboutScripts = $derived(
+    scriptsHeld && currentWorkspaceId !== null && questionFor === currentWorkspaceId
+  );
+  function noteHeldScripts(): void {
+    questionFor = currentWorkspaceId ?? null;
+  }
+  async function runBookScripts(): Promise<void> {
+    if (currentWorkspaceId) await bookScripts.open(currentWorkspaceId);
+  }
+
+  // The contents page is the app's own work from the book's headings, so no
+  // script in it is one the app knows.
+  let heldNavigation = $derived(
+    scriptsHeld && navigationPreviewContent
+      ? holdScripts(navigationPreviewContent, {
+          nonce: newNonce(),
+          allowed: new Set(),
+          meta: true,
+        })
+      : null
+  );
+  $effect(() => {
+    if (heldNavigation?.found) noteHeldScripts();
+  });
+  $effect.pre(() => {
+    const held = scriptsHeld;
+    blobURLManager?.setHoldDocuments(held);
+  });
 
   // Handle preview click for text selection in editor
   const handlePreviewClick = (detail: {
@@ -1438,7 +1503,11 @@
 
   // Handle EPUB import (unified handler for local files and remote URLs)
   // Resolves true when the EPUB became a book here.
-  const handleEpubImport = async (file?: File, sourceUrl?: string): Promise<boolean> => {
+  const handleEpubImport = async (
+    file?: File,
+    sourceUrl?: string,
+    madeHere = false
+  ): Promise<boolean> => {
     if (!appState) {
       console.error('AppState not initialized');
       return false;
@@ -1472,11 +1541,15 @@
 
       // Generate unique workspace ID
       const workspaceId = 'workspace-' + randomUUID();
+      // It came from elsewhere, so its scripts wait for the author.
+      if (madeHere) await bookScripts.open(workspaceId);
+      else await bookScripts.hold(workspaceId);
 
       // Unpack EPUB to workspace
       const result = await epubUnpacker.unpackEPUB(epubFile, workspaceId);
 
       if (!result.success) {
+        await bookScripts.forget(workspaceId);
         throw new Error(result.error || 'Failed to unpack EPUB');
       }
 
@@ -1933,12 +2006,14 @@
     if (!currentWorkspaceState || pdfGenerating) return;
     pdfGenerating = true;
     try {
-      const { skippedChapterIds } = await exportPdf(
+      const { skippedChapterIds, scriptsHeld: held } = await exportPdf(
         currentWorkspaceState,
         fileStorage,
         workspaceService,
+        bookScripts.rulesFor(currentWorkspaceState.id),
         appState?.epubSettings?.print
       );
+      if (held) noteHeldScripts();
       // The PDF opened, but unparseable chapters were left out — say so, or
       // the user ships a PDF silently missing content.
       if (skippedChapterIds.length > 0 && appState) {
@@ -1960,14 +2035,17 @@
 
   // Lay out and measure the whole book for the accessible-pdf plugin, which
   // writes the PDF itself (process/ACCESSIBLE_PDF_PDFKIT.md).
-  const describeBookForPdf = () => {
-    if (!currentWorkspaceState) return Promise.reject(new Error($t('No book is open.')));
-    return describeBook(
+  const describeBookForPdf = async () => {
+    if (!currentWorkspaceState) throw new Error($t('No book is open.'));
+    const { scriptsHeld: held, ...book } = await describeBook(
       currentWorkspaceState,
       fileStorage,
       workspaceService,
+      bookScripts.rulesFor(currentWorkspaceState.id),
       appState?.epubSettings?.print
     );
+    if (held) noteHeldScripts();
+    return book;
   };
 
   // Generate a PDF of just the currently-previewed chapter (spine preview's PDF
@@ -1983,6 +2061,7 @@
         fileStorage,
         workspaceService,
         chapterId,
+        bookScripts.rulesFor(currentWorkspaceState.id),
         appState?.epubSettings?.print
       );
     } catch (error) {
@@ -2278,7 +2357,9 @@
   const importOrReopenEpub = async (
     payload: Uint8Array,
     filename: string,
-    notice?: string
+    // The book this copy of the editor was packaged with: the file is its own
+    // place, with no other books or sign-ins, and running it was the choice.
+    embedded?: { notice: string }
   ): Promise<{ outcome: ImportOutcome; identifier?: string }> => {
     if (!appState) return { outcome: 'failed' };
     const identity = await readEpubIdentity(payload);
@@ -2314,8 +2395,8 @@
     const file = new File([payload as BlobPart], filename, {
       type: 'application/epub+zip',
     });
-    const imported = await handleEpubImport(file);
-    if (notice) showToast(notice, 'info', 10000);
+    const imported = await handleEpubImport(file, undefined, embedded !== undefined);
+    if (embedded) showToast(embedded.notice, 'info', 10000);
     return { outcome: imported ? 'imported' : 'failed', identifier };
   };
 
@@ -2331,13 +2412,11 @@
     if (!payload || !appState) return false;
 
     try {
-      await importOrReopenEpub(
-        payload,
-        'embedded.epub',
-        $t(
+      await importOrReopenEpub(payload, 'embedded.epub', {
+        notice: $t(
           'Project imported — your edits live in this browser. Use the package buttons to save your work as files.'
-        )
-      );
+        ),
+      });
     } catch (error) {
       console.error('Embedded payload import failed:', error);
       alert($t('This file carries a book, but the book could not be read.'));
@@ -2375,7 +2454,7 @@
         // Initialize FileStorageAPI first
         await fileStorage.init();
         // Answer the service worker's requests for a book's files (http only).
-        startBookServer(fileStorage);
+        startBookServer(fileStorage, id => bookScripts.isHeld(id));
 
         // Create extension manager after FileStorageAPI is initialized
         extensionManager = new ExtensionManager(fileStorage);
@@ -2405,6 +2484,12 @@
           simpleThemeStore,
           simpleI18nStore,
           transformEngine
+        );
+
+        appState.bookScripts = bookScripts;
+        await bookScripts.settleExisting(
+          (await workspaceService.listWorkspaces()).map(workspace => workspace.id),
+          allowedReadOnlyBooks()
         );
 
         // Initialize app state (FileStorageAPI already initialized above)
@@ -2688,14 +2773,6 @@
           <span role="status">
             {$t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")}
           </span>
-          <label class="readonly-scripts">
-            <input
-              type="checkbox"
-              checked={runScripts}
-              onchange={e => setRunScripts((e.currentTarget as HTMLInputElement).checked)}
-            />
-            {$t('Run this book’s scripts')}
-          </label>
         </div>
       {/if}
       <!-- Main content area - switches based on current view -->
@@ -2803,7 +2880,7 @@
             contentService={appState.getContentService()}
             audioClipService={appState.getAudioClipService()}
             readOnly={isReadOnly}
-            {runScripts}
+            {scriptsHeld}
             {audioPluginUrl}
             {photoPluginUrl}
             {placeMapsPluginUrl}
@@ -2850,6 +2927,7 @@
           {pdfGenerating}
           {pdfPluginUrl}
           onDescribeBook={describeBookForPdf}
+          onRunScripts={askAboutScripts ? runBookScripts : undefined}
           onPackageWithoutSource={handleExportPlainEpub}
           packagingWithoutSource={plainEpubExporting}
           onPackageAsReadHtml={canPackageReadHtml ? handleExportReadHtml : undefined}
@@ -2904,9 +2982,12 @@
           <PaneHeader>
             <span class="pane-title">{$t('Contents preview')}</span>
           </PaneHeader>
+          {#if askAboutScripts}
+            <ScriptQuestion onRun={runBookScripts} />
+          {/if}
           {#if navigationPreviewContent}
             <ContentPreview
-              content={navigationPreviewContent}
+              content={heldNavigation?.html ?? navigationPreviewContent}
               onNavigate={handleNavigationClick}
               class="nav-preview-body"
             />
@@ -2942,6 +3023,9 @@
             extensionPreviewHead={spinePreviewData.extensionPreviewHead}
             previewPatchRules={spinePreviewData.previewPatchRules}
             baseUrl={previewBaseUrl}
+            scripts={previewScripts}
+            onScriptsHeld={noteHeldScripts}
+            onRunScripts={askAboutScripts ? runBookScripts : undefined}
             previewAutoUpdate={appState?.epubSettings?.preview?.autoUpdate}
             previewIncludeHead={appState?.epubSettings?.preview?.includeHead}
             isFixedLayout={currentWorkspaceState?.opf?.metadata?.renditionLayout ===
@@ -3180,12 +3264,5 @@
     border-block-end: 1px solid var(--color-warning, var(--color-border-default));
     font-size: var(--text-sm);
     text-align: center;
-  }
-
-  .readonly-scripts {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
   }
 </style>

@@ -12,6 +12,7 @@ import { buildBookDocument } from './pdf-export.js';
 import { describePages, type PageDescription } from './page-description.js';
 import { collectFontFaces, loadFontFiles } from './font-files.js';
 import { loadImageFiles } from './image-files.js';
+import { applyRules, newNonce, type ScriptRules } from '../preview/script-policy.js';
 import { translate } from '../i18n/index.js';
 
 const DONE_MESSAGE = 'accessible-pdf-paged';
@@ -43,13 +44,15 @@ export async function describeBook(
   workspace: WorkspaceState,
   fileStorage: FileStorageAPI,
   workspaceService: WorkspaceService,
+  rules: ScriptRules,
   print?: PrintSettings
-): Promise<BookDescription> {
+): Promise<BookDescription & { scriptsHeld: boolean }> {
+  const own = newNonce();
   const { master, skippedChapterIds, meta } = await buildBookDocument(
     workspace,
     workspaceService,
     print,
-    { afterMode: 'message', doneMessage: DONE_MESSAGE }
+    { afterMode: 'message', doneMessage: DONE_MESSAGE, own }
   );
 
   const blobManager = new BlobURLManager({
@@ -58,6 +61,7 @@ export async function describeBook(
     maxBlobURLs: 2000,
   });
   blobManager.setActiveWorkspace(workspace.id);
+  blobManager.setHoldDocuments(rules.held);
   // Laid out in the app's own document at its real size, on screen but unseen:
   // a hidden frame isn't laid out, and the measuring needs the layout; Firefox
   // gives a frame out of view (or `visibility: hidden`) about two animation
@@ -78,7 +82,7 @@ export async function describeBook(
   });
   document.body.appendChild(frame);
   try {
-    const finalDoc = await blobManager.processXHTMLForPreview(master);
+    const finalDoc = await applyRules(await blobManager.processXHTMLForPreview(master), rules, own);
     const frameWindow = frame.contentWindow;
     if (!frameWindow || !frame.contentDocument) {
       throw new Error(translate('The book could not be laid out.'));
@@ -87,7 +91,7 @@ export async function describeBook(
       const doc = frame.contentDocument;
       if (!doc) return;
       doc.open();
-      doc.write(finalDoc);
+      doc.write(finalDoc.html);
       doc.close();
       doc.documentElement?.setAttribute(WRITE_STAMP, '');
     };
@@ -130,6 +134,7 @@ export async function describeBook(
       author: meta.creator?.[0]?.name?.trim() || undefined,
       missingFonts: missing,
       skippedChapterIds,
+      scriptsHeld: finalDoc.found,
     };
   } finally {
     frame.remove();

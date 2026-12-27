@@ -14,10 +14,15 @@ export type { ManifestItem };
 // plugin, via a directory handle) reads them. Lives at /workspaces/publish/.
 export const PUBLISH_WORKSPACE_ID = 'publish';
 
+// Which books may run their scripts in this browser, one record for each book
+// (src/lib/preview/book-scripts.svelte.ts).
+export const BOOK_SCRIPTS_WORKSPACE_ID = 'book-scripts';
+
 // Reserved workspace IDs that should be excluded from user workspace lists
 export const RESERVED_WORKSPACE_IDS = new Set([
   'locales', // Used internally by the i18n system
   PUBLISH_WORKSPACE_ID, // Shared output directory for packaged epubs
+  BOOK_SCRIPTS_WORKSPACE_ID,
 ]);
 
 // Core workspace types

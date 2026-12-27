@@ -20,6 +20,7 @@ import type {
   ChapterContent,
 } from './services/workspace/workspace.service.js';
 import { creatorName, primaryLanguage } from './epub/opf-utils.js';
+import type { BookScripts } from './preview/book-scripts.svelte.js';
 import { workspaceIsReadOnly } from './source/source-utils.js';
 import { setReviewMode } from './track-changes/base-snapshot.js';
 import { recoverPendingSwap, swapMetadataUpdates } from './translations/editions.js';
@@ -89,6 +90,9 @@ export class EnhancedAppState {
   globalSettings = $state<GlobalSettings | null>(null);
   workspaceSettings = $state<WorkspaceSettings | null>(null);
   epubSettings = $state<EPUBSettings | null>(null);
+
+  /** Which books may run their scripts; set before `initialize()`. */
+  bookScripts: BookScripts | null = null;
 
   constructor(
     fileStorage: FileStorageAPI,
@@ -374,6 +378,10 @@ export class EnhancedAppState {
         sampleContentData
       );
 
+      // Made here, so its scripts run.
+      await this.bookScripts?.open(workspace.id);
+      await this.bookScripts?.load(workspace.id);
+
       // Set the newly created workspace
       this.workspace = populatedWorkspace;
       // A freshly created project always has SOURCE/ — it's editable.
@@ -394,6 +402,7 @@ export class EnhancedAppState {
       this.errorMessage = null;
 
       const copy = await this.workspaceService.duplicateWorkspace(srcId, title);
+      await this.bookScripts?.copy(srcId, copy.id);
       return copy.id;
     } catch (error) {
       this.errorMessage = `Failed to duplicate workspace: ${error instanceof Error ? error.message : 'Unknown error'}`;
@@ -408,7 +417,10 @@ export class EnhancedAppState {
       this.isLoading = true;
       this.errorMessage = null;
 
-      this.workspace = await this.workspaceService.loadWorkspace(workspaceId);
+      const workspace = await this.workspaceService.loadWorkspace(workspaceId);
+      // Before anything can show the book: whether its scripts may run.
+      await this.bookScripts?.load(workspaceId);
+      this.workspace = workspace;
 
       // Complete an interrupted language switch before the user can edit.
       // Failure is surfaced but doesn't block opening — the journal stays put
@@ -481,6 +493,7 @@ export class EnhancedAppState {
       this.errorMessage = null;
 
       await this.workspaceService.deleteWorkspace(workspaceId);
+      await this.bookScripts?.forget(workspaceId);
 
       // Clear current workspace if it was deleted
       if (this.workspace?.id === workspaceId) {

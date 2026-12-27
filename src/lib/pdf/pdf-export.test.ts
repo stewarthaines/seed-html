@@ -1,3 +1,4 @@
+import { OPEN_RULES } from '../preview/script-policy.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { coverImageHref, buildPagedDocument } from './pdf-export.js';
 import type { ManifestItem } from '../epub/opf-utils.js';
@@ -136,11 +137,16 @@ vi.mock('../i18n/index.js', () => ({
 }));
 
 // Capture BlobURLManager instances so ownership/cleanup can be asserted.
-const blobInstances: Array<{ processXHTMLForPreview: any; cleanup: any; setActiveWorkspace: any }> =
-  [];
+const blobInstances: Array<{
+  processXHTMLForPreview: any;
+  cleanup: any;
+  setActiveWorkspace: any;
+  setHoldDocuments: any;
+}> = [];
 vi.mock('../blob-url/blob-url-manager.js', () => ({
   BlobURLManager: vi.fn(function (this: any) {
     this.setActiveWorkspace = vi.fn();
+    this.setHoldDocuments = vi.fn();
     this.processXHTMLForPreview = vi.fn(async (master: string) => master);
     this.cleanup = vi.fn();
     blobInstances.push(this);
@@ -246,7 +252,8 @@ describe('exportPdf', () => {
           )
         ),
         chapter('other', CH_XHTML('<section id="sec-unique"><p>target</p></section>')),
-      ])
+      ]),
+      OPEN_RULES
     );
 
     const written = (win.document.write as any).mock.calls.at(-1)[0] as string;
@@ -270,7 +277,8 @@ describe('exportPdf', () => {
         chapter('toc', CH_XHTML('<a href="b.xhtml#Intro">to b</a>')),
         chapter('a', CH_XHTML('<section id="Intro"><a href="#Intro">self</a></section>')),
         chapter('b', CH_XHTML('<section id="Intro"><p>x</p></section>')),
-      ])
+      ]),
+      OPEN_RULES
     );
 
     const written = (win.document.write as any).mock.calls.at(-1)[0] as string;
@@ -291,7 +299,8 @@ describe('exportPdf', () => {
       service([
         chapter('good', CH_XHTML('<p>fine</p>')),
         chapter('broken', '<html><body><p>unclosed'),
-      ])
+      ]),
+      OPEN_RULES
     );
 
     expect(result.skippedChapterIds).toEqual(['broken']);
@@ -307,7 +316,7 @@ describe('exportPdf', () => {
     vi.spyOn(window, 'open').mockReturnValue(win);
 
     await expect(
-      exportPdf(workspace, {} as any, service([chapter('ch1', CH_XHTML('<p>x</p>'))]))
+      exportPdf(workspace, {} as any, service([chapter('ch1', CH_XHTML('<p>x</p>'))]), OPEN_RULES)
     ).rejects.toThrow('window gone');
 
     expect(blobInstances).toHaveLength(1);
@@ -318,7 +327,12 @@ describe('exportPdf', () => {
     const win = makeWin();
     vi.spyOn(window, 'open').mockReturnValue(win);
 
-    await exportPdf(workspace, {} as any, service([chapter('ch1', CH_XHTML('<p>x</p>'))]));
+    await exportPdf(
+      workspace,
+      {} as any,
+      service([chapter('ch1', CH_XHTML('<p>x</p>'))]),
+      OPEN_RULES
+    );
 
     expect(blobInstances).toHaveLength(1);
     expect(blobInstances[0].cleanup).not.toHaveBeenCalled();

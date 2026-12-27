@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A book's transform scripts and generators now run without access to your other books, your saved sign-ins or the network.
+- A book that comes from someone else asks before running scripts this browser doesn't know, and an update to a shared book asks again only when it brings a new one. Books already in your browser run theirs as before.
 
 ## [0.38.0] - 2026-12-26
 

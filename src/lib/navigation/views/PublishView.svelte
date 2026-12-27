@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import ScriptQuestion from '$lib/components/preview/ScriptQuestion.svelte';
   import { t, currentLocale } from '$lib/i18n';
   import { confirmDialog } from '$lib/components/confirm/confirm.svelte';
   import { saveBlob } from '$lib/zip/index.js';
@@ -38,6 +39,8 @@
     packageProgress?: number | null;
     /** The other outputs a book can be shared as; each is shown only when passed. */
     onGeneratePdf?: () => void;
+    /** Set while the book's scripts are held and there is a question to ask. */
+    onRunScripts?: () => void;
     pdfGenerating?: boolean;
     /**
      * The accessible-pdf plugin, which takes the Make a PDF card's place when on
@@ -67,6 +70,7 @@
     packaging = false,
     packageProgress = null,
     onGeneratePdf,
+    onRunScripts,
     pdfGenerating = false,
     pdfPluginUrl = null,
     onDescribeBook,
@@ -414,6 +418,9 @@
         {@render savePdfCard()}
       {/if}
     </div>
+    {#if onRunScripts && onGeneratePdf}
+      <ScriptQuestion onRun={onRunScripts} pdf />
+    {/if}
 
     {#if pluginUrl}
       <section class="publish-band" aria-labelledby="publish-web-title">

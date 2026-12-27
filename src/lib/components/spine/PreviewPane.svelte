@@ -13,6 +13,8 @@
 -->
 
 <script lang="ts">
+  import ScriptQuestion from '../preview/ScriptQuestion.svelte';
+  import { OPEN_PREVIEW, type PreviewScripts } from '$lib/preview/script-policy.js';
   import { dropPagedSplitFindings } from '$lib/checks/paged-splits.js';
   import { NO_PATCH_RULES, type PreviewPatchRules } from '$lib/preview/patch-rules';
   import { onMount } from 'svelte';
@@ -89,6 +91,9 @@
     onGeneratePdf = undefined,
     previewHead = '',
     baseUrl = null,
+    scripts = OPEN_PREVIEW,
+    onScriptsHeld = undefined,
+    onRunScripts = undefined,
     extensionPreviewHead = '',
     previewPatchRules = NO_PATCH_RULES,
     previewAutoUpdate = DEFAULT_PREVIEW.autoUpdate,
@@ -140,6 +145,12 @@
     previewHead?: string;
     /** The served URL of the chapter document, for `<base href>` (http only). */
     baseUrl?: string | null;
+    /** Whether the book's scripts are held, and which of them may run. */
+    scripts?: PreviewScripts;
+    /** Something in the rendered chapter was held back. */
+    onScriptsHeld?: () => void;
+    /** Set while there is a question to ask about the book's scripts. */
+    onRunScripts?: () => void;
     /** Preview-head fragments from installed extensions (process/PREVIEW_HEAD_EXTENSIONS.md).
      *  Injected into EVERY preview regardless of `includeHead` (fragments self-guard);
      *  authoring-time only, never packaged. */
@@ -302,10 +313,11 @@
   const impactRank = (impact: string | null): number =>
     impact && impact in IMPACT_RANK ? IMPACT_RANK[impact] : 4;
 
-  function loadAxe(doc: Document, win: AxeWindow): Promise<void> {
+  function loadAxe(doc: Document, win: AxeWindow, nonce?: string): Promise<void> {
     if (win.axe) return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
       const script = doc.createElement('script');
+      if (nonce) script.nonce = nonce;
       // Vendored axe.min.js served from the app origin (resolves under any base path).
       script.src = new URL('axe.min.js', document.baseURI).href;
       script.onload = () => resolve();
@@ -348,9 +360,9 @@
    * `allow-scripts` so the injected axe bundle runs), otherwise the preview
    * iframe. Resolved fresh per run — each foliate re-render replaces the doc.
    */
-  function a11yTarget(): { doc: Document; win: AxeWindow } | null {
+  function a11yTarget(): { doc: Document; win: AxeWindow; nonce?: string } | null {
     const target = surfaceFor(boundIndexA11y)?.getCheckTarget();
-    return target ? { doc: target.doc, win: target.win as AxeWindow } : null;
+    return target ? { ...target, win: target.win as AxeWindow } : null;
   }
 
   /** The device of the surface the accessibility check is bound to. */
@@ -375,10 +387,10 @@
   async function runA11yCheck(): Promise<void> {
     const target = a11yTarget();
     if (!target) return;
-    const { doc, win } = target;
+    const { doc, win, nonce } = target;
     a11yRunning = true;
     try {
-      await loadAxe(doc, win);
+      await loadAxe(doc, win, nonce);
       const results = await win.axe!.run(doc);
       const violations = forAuditedDocument(doc, results.violations)
         .slice()
@@ -414,7 +426,7 @@
       return { status: 'unavailable', reason: 'no rendered preview for the current chapter yet' };
     }
     try {
-      await loadAxe(target.doc, target.win);
+      await loadAxe(target.doc, target.win, target.nonce);
       const results = await target.win.axe!.run(target.doc);
       return buildA11ySection(engineOfDevice(a11yBoundDevice()), {
         ...results,
@@ -660,9 +672,9 @@
    * the injected instrumentation must be re-established (a flow/column change
    * reuses the same view, so they survive that — see paginator `render()`).
    */
-  function srTarget(): { doc: Document; win: VsrWindow } | null {
+  function srTarget(): { doc: Document; win: VsrWindow; nonce?: string } | null {
     const target = surfaceFor(boundIndexSr)?.getCheckTarget();
-    return target ? { doc: target.doc, win: target.win as VsrWindow } : null;
+    return target ? { ...target, win: target.win as VsrWindow } : null;
   }
 
   /** The window currently hosting the walk (section under foliate) — the signal
@@ -674,11 +686,12 @@
    * Window — the module global survives document.open() rewrites, same as
    * win.axe). The inline script publishes success/failure as Window globals.
    */
-  function loadVsr(doc: Document, win: VsrWindow): Promise<void> {
+  function loadVsr(doc: Document, win: VsrWindow, nonce?: string): Promise<void> {
     if (win.__seedVsr) return Promise.resolve();
     if (!doc.querySelector('[data-seed-sr-loader]')) {
       const script = doc.createElement('script');
       script.setAttribute('data-seed-sr-loader', '');
+      if (nonce) script.nonce = nonce;
       const url = new URL('sr-preview/virtual-screen-reader.js', document.baseURI).href;
       script.textContent =
         `import(${JSON.stringify(url)})` +
@@ -721,10 +734,10 @@
   async function ensureSrReady(): Promise<void> {
     const target = srTarget();
     if (!target) return;
-    const { doc, win } = target;
+    const { doc, win, nonce } = target;
     srLoadError = false;
     try {
-      await loadVsr(doc, win);
+      await loadVsr(doc, win, nonce);
     } catch (error) {
       // The load may have raced a preview rewrite or device re-key; it only
       // failed for real if the current Window still lacks the library (a
@@ -1280,6 +1293,8 @@
     extensionPreviewHead,
     previewPatchRules,
     baseUrl,
+    scripts,
+    onScriptsHeld,
     previewAutoUpdate,
     previewIncludeHead,
     isFixedLayout,
@@ -1411,6 +1426,9 @@
 </script>
 
 <div class="preview-pane-container">
+  {#if onRunScripts}
+    <ScriptQuestion onRun={onRunScripts} />
+  {/if}
   <!-- Header with controls -->
   <div class="preview-header">
     <!-- These wrappers are display:contents (structure/branching only): every
