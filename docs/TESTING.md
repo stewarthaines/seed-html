@@ -37,8 +37,8 @@ This document provides comprehensive guidance for writing tests in the seed-html
 
 #### Transform Frame Tests (real browser)
 
-- **Purpose**: What a book's transform, generator or library can reach (`src/lib/infrastructure/transform-engine.browser.test.ts`): storage, the app's page, the network and other books must all be refused
-- **Mechanism**: the real engine in headless Chromium, in the same `npm run test:storage` run. Run it after any change to `transform-engine.ts` or `src/assets/iframe/editor.js`; unit tests cannot show it
+- **Purpose**: What a book's transform, generator or library can reach (`src/lib/infrastructure/transform-engine.browser.test.ts`): storage, the app's page, the network and other books must all be refused. `transform-exits.browser.test.ts` tries to send a book's text to a real server on another origin, by navigation and by WebRTC
+- **Mechanism**: the real engine in headless Chromium, and the ways out in Firefox and WebKit too, in the same `npm run test:storage` run. Run it after any change to `transform-engine.ts`, `src/assets/iframe/editor.js` or `src/assets/iframe/fence.js`; unit tests cannot show it
 
 #### Held Book Tests (real browser)
 

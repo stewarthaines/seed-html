@@ -4,8 +4,13 @@
  * Runs a book's transforms, generators and extension libraries in a hidden
  * frame that is fenced off from the app (process/SCRIPT_EXPOSURE.md): the
  * sandbox gives it an origin of its own, so it can reach neither storage nor
- * the page, and its Content Security Policy allows no network. File access goes
- * through the broker below.
+ * the page. File access goes through the broker below.
+ *
+ * The network is blocked as far as browsers allow. The Content Security Policy
+ * stops requests, an outer frame stops the inner one going to another address,
+ * and editor.js removes WebRTC. What is left is WebKit's `preconnect` hint,
+ * which can send a server name a script made up: a hostile transform could leak
+ * its own book's text that way, in pieces.
  *
  * One frame serves one book. It stays for as long as that book's work does, and
  * another book gets a new one, so nothing a script leaves behind meets another
@@ -26,6 +31,8 @@ import {
 // Import iframe assets as raw text for blob URL creation
 import editorCss from '../../assets/iframe/editor.css?raw';
 import editorJs from '../../assets/iframe/editor.js?raw';
+import fenceJs from '../../assets/iframe/fence.js?raw';
+import { sha256Base64 } from '../utils/sha256.js';
 
 /**
  * Context the parent uses to broker file access for transform scripts. Built per
@@ -84,7 +91,10 @@ interface PendingMessage {
 
 /** One frame and everything that lives and dies with it. */
 interface TransformFrame {
+  /** The outer frame; the one that runs the book's scripts is inside it. */
   element: HTMLIFrameElement;
+  /** Stop listening for the outer frame's word that the inner one was left. */
+  unwatch: () => void;
   /** The app's end of the channel. The frame only listens to its own end, so a
    *  page the frame navigates to can neither hear the app nor answer it. */
   port: MessagePort;
@@ -104,13 +114,16 @@ interface TransformFrame {
 }
 
 /**
- * What the frame may load. No network and no remote files; `eval` and inline
- * code are how transforms run, and libraries load from blob URLs the frame
- * makes itself.
+ * What both frames may load. No network, no remote files and no other address
+ * for a frame inside. The only inline scripts are the engine's own two, by hash
+ * (not by nonce, which a script could read from a violation report), so a frame
+ * a script makes runs nothing. `eval` is how transforms run, and libraries load
+ * from blob URLs the frame makes itself.
  */
 const FRAME_POLICY = [
   "default-src 'none'",
-  "script-src 'unsafe-inline' 'unsafe-eval' blob:",
+  "frame-src 'none'",
+  `script-src 'sha256-${sha256Base64(editorJs)}' 'sha256-${sha256Base64(fenceJs)}' 'unsafe-eval' blob:`,
   "style-src 'unsafe-inline'",
   'img-src data: blob:',
   'font-src data: blob:',
@@ -422,6 +435,7 @@ export class TransformEngine {
     const { port1, port2 } = new MessageChannel();
     const frame: TransformFrame = {
       element,
+      unwatch: () => {},
       port: port1,
       workspaceId,
       ready: Promise.resolve(),
@@ -461,19 +475,25 @@ export class TransformEngine {
         this.handleMessage(frame, event.data);
       };
 
-      let loaded = false;
-      frame.element.addEventListener('load', () => {
-        if (loaded) {
-          // Only a script in the frame can have sent it to another page.
-          console.warn('A transform script navigated its frame; the frame was replaced.');
-          this.discard(frame, 'A transform script left its page');
-          return;
-        }
-        loaded = true;
-        URL.revokeObjectURL(frame.element.src);
-        // No book code has run in the frame yet, so its own page is listening.
-        frame.element.contentWindow?.postMessage({ type: 'CONNECT' }, '*', [framePort]);
-      });
+      const onMessage = (event: MessageEvent) => {
+        // Only from the outer frame: a script in the inner one can post here too.
+        if (event.source !== frame.element.contentWindow || event.data?.type !== 'LEFT') return;
+        console.warn('A transform script tried to leave its frame; the frame was replaced.');
+        this.discard(frame, 'A transform script left its page');
+      };
+      window.addEventListener('message', onMessage);
+      frame.unwatch = () => window.removeEventListener('message', onMessage);
+
+      frame.element.addEventListener(
+        'load',
+        () => {
+          URL.revokeObjectURL(frame.element.src);
+          frame.element.contentWindow?.postMessage({ page: this.createInnerDocument() }, '*', [
+            framePort,
+          ]);
+        },
+        { once: true }
+      );
     });
   }
 
@@ -484,6 +504,7 @@ export class TransformEngine {
     if (this.frame === frame) this.frame = null;
     frame.abort(new Error(reason));
     frame.port.close();
+    frame.unwatch();
     frame.element.remove();
     for (const pending of frame.pending.values()) {
       clearTimeout(pending.timeout);
@@ -502,16 +523,28 @@ export class TransformEngine {
     iframe.style.top = '0px';
     iframe.style.width = '800px';
     iframe.style.height = '600px';
-    iframe.src = URL.createObjectURL(
-      new Blob([this.createIframeDocument()], { type: 'text/html' })
-    );
+    iframe.src = URL.createObjectURL(new Blob([this.createOuterDocument()], { type: 'text/html' }));
     return iframe;
   }
 
-  /**
-   * Create iframe document HTML with embedded assets (blob URL compatible)
-   */
-  private createIframeDocument(): string {
+  /** The page that holds the inner frame and keeps it from leaving. */
+  private createOuterDocument(): string {
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="${FRAME_POLICY}">
+  <style>html, body { margin: 0; height: 100%; }</style>
+</head>
+<body>
+  <script>${fenceJs}</script>
+</body>
+</html>`;
+  }
+
+  /** The page that runs the book's scripts. The hashes cover the exact text
+   *  between the tags. */
+  private createInnerDocument(): string {
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -524,9 +557,7 @@ ${editorCss}
 </head>
 <body>
   <div id="status" class="transform-status">Transform engine initializing...</div>
-  <script>
-${editorJs}
-  </script>
+  <script>${editorJs}</script>
 </body>
 </html>`;
   }

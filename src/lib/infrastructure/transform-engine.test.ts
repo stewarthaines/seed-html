@@ -295,14 +295,18 @@ describe('one frame for each book', () => {
 /* ------------------------------------------------------------------------- */
 
 describe('a frame that goes wrong', () => {
-  it('is replaced when it navigates, and the next run gets its scripts', async () => {
+  it('is replaced when it tries to leave, and the next run gets its scripts', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const h = await makeInitializedEngine();
     await answering(h, h.engine.setTransformScripts(SCRIPTS));
     const run = h.engine.executeTransform('text');
     const assertion = expect(run).rejects.toThrow('left its page');
     await untilPosted(h.posted, 2);
-    h.frames[0].element.dispatchEvent(new Event('load'));
+    const left = (source: MessageEventSource | null) =>
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'LEFT' }, source }));
+    left(window);
+    expect(h.frames[0].removed).not.toHaveBeenCalled();
+    left(h.frames[0].element.contentWindow);
     await assertion;
     expect(h.frames[0].removed).toHaveBeenCalled();
 

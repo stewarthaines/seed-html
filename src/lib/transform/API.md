@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Transform Pipeline executes JavaScript transform scripts to convert plain text sources into XHTML spine items with error handling. Scripts run in a sandboxed frame with no storage or network ([TRANSFORM_CONTEXT.md](./TRANSFORM_CONTEXT.md)). It provides an extensible system for text and DOM transformations using user-defined scripts and 3rd party libraries.
+The Transform Pipeline executes JavaScript transform scripts to convert plain text sources into XHTML spine items with error handling. Scripts run in a sandboxed frame with no storage, and with the network blocked as far as browsers allow ([TRANSFORM_CONTEXT.md](./TRANSFORM_CONTEXT.md)). It provides an extensible system for text and DOM transformations using user-defined scripts and 3rd party libraries.
 
 > **Writing a transform for an extension?** This file documents the internal pipeline classes. For the author-facing contract — the `transformText`/`transformDOM`/`generateText` signatures and the `ctx` file-access capability API (manifest/source reads, the broker, and the sandbox limits) — see [TRANSFORM_CONTEXT.md](./TRANSFORM_CONTEXT.md).
 
