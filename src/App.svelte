@@ -200,7 +200,9 @@
   const importEpubFromPlugin: ImportEpubHandler = async (filename, bytes, replace) => {
     try {
       if (replace) return await updateBook(new Uint8Array(bytes), filename, replace);
-      return await importOrReopenEpub(new Uint8Array(bytes), filename);
+      // Going to the book closes the plugin's frame, which has still to record
+      // the get; Books goes there once the plugin has answered.
+      return await importOrReopenEpub(new Uint8Array(bytes), filename, { show: false });
     } catch (error) {
       console.error('Import from destination failed:', error);
       showToast(error instanceof Error ? error.message : $t('Failed to import EPUB'), 'error');
@@ -1501,12 +1503,24 @@
     manifestRefreshToken += 1;
   };
 
+  // Go to the open book's first chapter, or its details when it has none.
+  const showOpenBook = (): void => {
+    const firstSpineItem = appState?.workspace?.opf?.spine?.[0];
+    if (firstSpineItem) {
+      appState?.selectChapter(firstSpineItem.idref);
+      navigationStore.navigateTo('spine');
+    } else {
+      navigationStore.navigateTo('metadata');
+    }
+  };
+
   // Handle EPUB import (unified handler for local files and remote URLs)
-  // Resolves true when the EPUB became a book here.
+  // Resolves true when the EPUB became a book here. `show: false` leaves going
+  // to the book to the caller.
   const handleEpubImport = async (
     file?: File,
     sourceUrl?: string,
-    madeHere = false
+    { madeHere = false, show = true }: { madeHere?: boolean; show?: boolean } = {}
   ): Promise<boolean> => {
     if (!appState) {
       console.error('AppState not initialized');
@@ -1556,17 +1570,7 @@
       // Load the new workspace
       await appState.loadWorkspace(workspaceId);
 
-      // Navigate to first spine item if available
-      const firstSpineItem = appState.workspace?.opf?.spine?.[0];
-      if (firstSpineItem) {
-        // Select first spine item
-        appState.selectChapter(firstSpineItem.idref);
-        // Navigate to spine view
-        navigationStore.navigateTo('spine');
-      } else {
-        // Fallback to metadata view if no spine items
-        navigationStore.navigateTo('metadata');
-      }
+      if (show) showOpenBook();
 
       // Clear hash to clean up URL after successful import
       location.hash = '';
@@ -2359,7 +2363,7 @@
     filename: string,
     // The book this copy of the editor was packaged with: the file is its own
     // place, with no other books or sign-ins, and running it was the choice.
-    embedded?: { notice: string }
+    { embedded, show = true }: { embedded?: { notice: string }; show?: boolean } = {}
   ): Promise<{ outcome: ImportOutcome; identifier?: string }> => {
     if (!appState) return { outcome: 'failed' };
     const identity = await readEpubIdentity(payload);
@@ -2380,13 +2384,7 @@
         });
         if (openExisting) {
           await appState.loadWorkspace(existing);
-          const firstSpineItem = appState.workspace?.opf?.spine?.[0];
-          if (firstSpineItem) {
-            appState.selectChapter(firstSpineItem.idref);
-            navigationStore.navigateTo('spine');
-          } else {
-            navigationStore.navigateTo('metadata');
-          }
+          if (show) showOpenBook();
           return { outcome: 'opened', identifier };
         }
       }
@@ -2395,7 +2393,10 @@
     const file = new File([payload as BlobPart], filename, {
       type: 'application/epub+zip',
     });
-    const imported = await handleEpubImport(file, undefined, embedded !== undefined);
+    const imported = await handleEpubImport(file, undefined, {
+      madeHere: embedded !== undefined,
+      show,
+    });
     if (embedded) showToast(embedded.notice, 'info', 10000);
     return { outcome: imported ? 'imported' : 'failed', identifier };
   };
@@ -2413,9 +2414,11 @@
 
     try {
       await importOrReopenEpub(payload, 'embedded.epub', {
-        notice: $t(
-          'Project imported — your edits live in this browser. Use the package buttons to save your work as files.'
-        ),
+        embedded: {
+          notice: $t(
+            'Project imported — your edits live in this browser. Use the package buttons to save your work as files.'
+          ),
+        },
       });
     } catch (error) {
       console.error('Embedded payload import failed:', error);
@@ -2803,6 +2806,7 @@
           getPublishDirHandle={() => publishService.getOutputDirectoryHandle()}
           {workspaceIdentifiers}
           onImportEpub={importEpubFromPlugin}
+          onBookGot={showOpenBook}
         />
       {:else if contentView === 'cover'}
         {#if initialized && currentWorkspaceState && appState}
