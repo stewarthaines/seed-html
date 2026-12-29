@@ -16,10 +16,10 @@ There is one player, moved with left, right, up, down and jump. Everything else 
 
 Pick an idea that fits. These can't be done:
 
-- the player looking different while holding something. Carrying itself works: see "With and without"
+- the player looking different while holding something. Carrying itself works: see "With and without". Nor can a rule ask how many are held, only whether any are
 - two players, or two things the player controls
 - shooting, throwing or dropping anything
-- movers that chase, turn or react to the player, or that change path
+- movers that chase, turn or react to the player, or that change path. But several paths that begin alike look like one that hasn't decided yet: see "Which way will it go?"
 - lighting up the particular place that was reached: counters fill in order
 - winning. Games go on, getting faster, until the misses run out
 - anything but speed getting harder
@@ -81,20 +81,20 @@ Settings between `---` lines, then sections in capitals. One item to a line. Spa
 
 - `walk a0-a7, b0-b7`: places in order from left to right. `a0-a7` is a run; places can also be listed, `a0 a1 a2`. The left and right buttons move along these. The end of a walk stops the player.
 - `climb a7 l1 b7, b0 l2 c0`: places in order from the bottom up, for the up and down buttons. For a grid, where the player can go up from every column, give a climb for each column.
-- `jump`: gives the player a jump, straight up. A mover that would cost a miss as it `passes` goes underneath instead; add a `passes … jumping` rule to give points for it. It doesn't help with one that `meets`. There is a whole step to press it in, from when the mover arrives. The player can jump only from places on a `walk`.
+- `jump`: gives the player a jump, straight up. A mover that would cost a `miss` as it `passes` goes underneath instead; add a `passes … jumping` rule to give points for it. If what it does isn't a `miss`, such as stealing what is carried, a jump clears it only if there is a `passes … jumping` rule above. It doesn't help with one that `meets`. There is a whole step to press it in, from when the mover arrives. The player can jump only from places on a `walk`.
 - `start a0`
 - `restart c0 after a miss on c or d`: where the player goes after a miss on those rows. Without it, to `start`.
-- `covers h1: l1 r3, h2: l2 r2`: standing at `h1` counts as being at `l1` and at `r3` as well as at `h1`. For a player whose hands, or net, are in several places.
+- `covers h1: l1 r3, h2: l2 r2`: standing at `h1` counts as being at `l1` and at `r3` as well as at `h1`. For a player whose hands, or net, are in several places. Several places can cover the same one, which makes zones: see "Hide".
 
 ### MOVERS
 
 `robot  a6-a1, b1-b6  chance 45%, gap 3, blocks`
 
-First the paths, each a list of places in travelling order, with commas between paths. Then:
+First the paths, each a list of places in travelling order, with commas between paths. A path can come back to a place (`z1 z2 z1`), and paths can share places. Each time, one of a mover's paths is chosen by luck. Then:
 
 - `chance 45%`: how likely a new one is to enter, each step that it could, on each path separately.
 - `gap 3`: a new one enters only when the last on that path is at least 3 places in. Without `gap`, a path holds one at a time.
-- `gap 2 overall`: the same, counted across all of this mover's paths. The chance is then shared by all the paths. Use it when two arriving together couldn't both be dealt with. It spaces out when they enter, not when they arrive, so on paths of different lengths two can still arrive together.
+- `gap 2 overall`: the same, counted across all of this mover's paths. The chance is then shared by all the paths. Use it when two arriving together couldn't both be dealt with. It spaces out when they enter, not when they arrive, so on paths of different lengths two can still arrive together. One that has left no longer counts, and the next can enter on that same step; so with a gap as long as the longest path, and `chance 100%`, there is always exactly one.
 - `blocks`: the player can't walk through it, and has to jump and let it go under. Without `blocks`, a player who is quick can walk past a mover that `passes`, between its arriving and its moving on.
 Different movers can use the same place. They don't affect each other, and each has its own shape there, drawn side by side.
 
@@ -102,7 +102,7 @@ Different movers can use the same place. They don't affect each other, and each 
 
 ### COUNTERS
 
-- `cell 1-4`: a row of 4 shapes, lit one by one with `add cell`. A miss doesn't change them.
+- `cell 1-4`: a row of 4 shapes, lit one by one with `add cell`. They start dark, and a miss doesn't change them, so something carried is kept unless the rule also says `clear cell`.
 - `rack 1-6 counts rounds`: lit by itself. One is lit in the first round, two in the second, and all of them from the sixth on.
 
 ### CLOCK
@@ -120,7 +120,7 @@ Events:
 - `jumper misses crew at a3 or a5`
 - `apple ends`, and `sun ends` for a clock
 - `worker reaches d0`, `worker reaches a1 or a5`, `worker reaches row d`
-- `cell is full`: must include `clear cell`
+- `cell is full`: at once, when the last one is added. Must include `clear cell`
 - `every 10 points`
 
 Movers can be joined with `or`: `robot or drone passes worker`.
@@ -144,7 +144,7 @@ What to do:
 - `score 1`
 - `miss`: takes a life, pauses, empties the board and sends the player to the start or restart place
 - `say "Mind out!"`: a message, during the pause of a `miss` or `show` in the same rule
-- `show splat for 900ms`: lights a shape called `splat` and pauses the game. `show splat here for 900ms` uses the one at the place it happened, so there is a shape for each place. `show city in turn for 2s` lights `city-1`, `city-2` and so on, as many as the drawing has, then flashes them all: good for a reward. Add `hiding worker and sun` to darken things meanwhile.
+- `show splat for 900ms`: lights a shape called `splat` and pauses the game. `show splat here for 900ms` uses the one at the place it happened, so there is a shape for each place. That is where the mover is, which with `covers` may not be where the player stands; for `reaches`, it is the player's place. Everything else stays lit meanwhile, the movers too, even when a `miss` is about to clear them; so it needs room of its own. `show city in turn for 2s` lights `city-1`, `city-2` and so on, as many as the drawing has, then flashes them all: good for a reward. Add `hiding worker and sun` to darken things meanwhile.
 - `add cell`, `clear cell`, `restart sun`. Adding to a full counter, or clearing an empty one, does nothing.
 - `next round`: the pace shortens, and so does anything else that is `less each round`
 - `go to start`, `go to a3`
@@ -191,17 +191,18 @@ Everything is in the page's units, x to the right and y **down**.
 - `page`: width and height. 669 by 951 suits a phone, and is what the numbers here are for.
 - `screens`: the glass, one or two, each `[x, y, width, height]`. With two, one above the other, the case is drawn as two halves with a hinge. Leave about 60 above the first for the title, and 170 below the last for the buttons.
 - `score`: the top left corner of the four digits, which take up 115 by 36 on a page 669 wide, and grow with the page.
-- `places`: `[x, y]` for the first and last place of each row; the rest are spaced evenly between. Give any that aren't, by name: `"b3": [310, 640]`. Counters and `miss-1`… work the same way. A shape with no place, such as a flag, goes by its own name.
-- `pictures`: one SVG path for each thing, only what goes in the `d` attribute. Draw it around 0,0, which lands on the place; for something that stands on a floor, put its feet at 0,0. A list of paths is used by turns along the row, so two poses make a walk.
+- `places`: `[x, y]` for the first and last place of each row; the rest are spaced evenly between. Give any that aren't, by name: `"b3": [310, 640]`. Those between are then spaced from the nearest given on each side, so to raise one place alone, give its neighbours too, or use an `offsets` entry for it. Counters and `miss-1`… work the same way. A shape with no place, such as a flag, goes by its own name.
+- `pictures`: one SVG path for each thing, only what goes in the `d` attribute. Any path commands, curves and arcs included. Draw it around 0,0, which lands on the place; for something that stands on a floor, put its feet at 0,0. A list of paths is used by turns along the row, so two poses make a walk.
 - `offsets`: how far a thing stands from the middle of its place.
 - `mirror`: the rows where a thing faces left instead of right, such as `{"worker": "bd"}`. Draw it facing right. Its offset is mirrored too.
-- `scenery`: SVG elements for `printed` (floors, ladders, trees), `backdrop` (behind the glass) and `case` (extra words or decoration). The glass, title, message, best score, digits and buttons are made for you.
+- `shapes`: in the starter only, to tell you where each thing will be drawn. Leave it or remove it.
+- `scenery`: SVG elements for `printed` (floors, ladders, trees), `backdrop` (behind the glass) and `case` (extra words or decoration). The glass, title, message, best score, digits and buttons are made for you. The glass is a grey-green `#cdd2c3`, the case a warm white `#f0eee7`; the buttons take up most of the space below the last screen, so keep decoration there small.
 
-A picture or offset can be for one row or one place, and the closest name wins: `worker-b3`, then `worker-b`, then `worker`. For a jump: `worker-b-jump`, then `worker-jump`. So `worker-l` can be a climbing picture for the ladder row `l`. For something shown in turn, add as many as you like: `city-1`, `city-2`, `city-3`.
+A picture or offset can be for one row or one place, and the closest name wins: `worker-b3`, then `worker-b`, then `worker`. For a jump: `worker-b-jump`, then `worker-jump`. So `worker-l` can be a climbing picture for the ladder row `l`. For something shown `in turn` the starter lists only the first; add as many as you like, each with a picture and a place of its own: `city-1`, `city-2`, `city-3`.
 
-**Two things at one place mustn't overlap.** Both are on the glass at once, so give each its own half of the place: in Peak Load places are 73 apart, the worker stands 18 back from the middle and the robot 19 in front, each about 25 wide. A jumping player needs room above the standing one, here 47 up. Windfall's apples stop above the picker's head instead.
+**Two things at one place mustn't overlap.** Both are on the glass at once, so give each its own half of the place: in Peak Load places are 73 apart, the worker stands 18 back from the middle and the robot 19 in front, each about 25 wide. A jumping player can't overlap the standing one either, so it needs its whole height above, here 47; with a tall character and a jump, plan the screen around that. Windfall's apples stop above the picker's head instead.
 
-**Drawing at this size.** The outline is all there is, so exaggerate: a hat, a tail, a long nose. Leave gaps of 2 or 3 between parts, where a hat meets a face, as the old games did. A smaller path inside a larger one is a hole. Characters 45 to 120 tall work; under 25, a thing needs a very plain shape.
+**Drawing at this size.** The outline is all there is, so exaggerate: a hat, a tail, a long nose. Leave gaps of 2 or 3 between parts, where a hat meets a face, as the old games did. Where two parts of one picture overlap there is a **hole**: good for eyes and windows, but body parts must only meet, not overlap. Characters 45 to 120 tall work; under 25, a thing needs a very plain shape.
 
 The tool never overwrites a kit or a drawing.
 
@@ -292,6 +293,39 @@ sun ends                       miss, say "Too late", restart sun
 
 **Cross**: a grid with lanes of traffic. A climb for every column, `meets` for the traffic, a safe row at the bottom, and `reaches row d` for the far side. Don't `clear movers` when the player gets across: the lanes would be empty for the next crossing, and pressing up without looking would always work.
 
+**Which way will it go?** Paths of one mover that begin alike and then part. The player sees it coming, and can't know which side until it parts.
+
+```
+PLAYER porter
+walk     a0-a3
+start    a1
+MOVERS
+parcel   s1 t1 u0 v0 a0, s1 t1 u1 v1 a1, s2 t2 u2 v2 a2, s2 t2 u3 v3 a3    chance 45%, gap 3 overall
+RULES
+parcel passes porter    score 1
+parcel ends             miss, show crash here for 1s
+```
+
+**Hide** (stealth): a watcher whose path is asleep, stirring, awake. Each place in the open `covers` the look that sees it; hiding places cover nothing. `meets`, so a look catches the player the moment it falls on them, and stepping into view does too. Let it stir for a step or two first.
+
+```
+PLAYER mouse
+walk     a0-a5
+start    a0
+covers   a1: e1, a2: e1, a4: e2, a5: e2
+MOVERS
+cat      z1 z2 z1 y1 e1 e2, z1 z2 y1 e2 e1, z1 z2 z1 z2 y1 e2    chance 100%, gap 6 overall
+COUNTERS
+cheese   1-1
+CLOCK
+moon     1-6    over 60s, 5 less each round, never under 30, warns from 5
+RULES
+cat meets mouse                   miss, say "Spotted!", clear cheese
+mouse reaches a5 without cheese   score 1, add cheese
+mouse reaches a0 with cheese      score 4, clear cheese, next round, restart moon
+moon ends                         miss, say "Good morning!", clear cheese, restart moon
+```
+
 **Keep going** (juggling): movers with `starts`, on paths whose two ends the player can reach. `passes` scores and says `turn back`, `ends` misses. Paths of different even numbers of steps, such as 11, 9 and 7 places, leave room for the player to be in time for each. Some lengths can't be juggled at all, and the checker says so.
 
 ## What the engine does by itself
@@ -319,4 +353,6 @@ Reading the checker's table:
 - *Does nothing*, *only presses …* and *presses anything* don't look at the game. They should lose soon and score little. One that lasts a while has found a safe corner, and is waiting for the clock; that is fine if its score is low.
 - *Hurries* goes straight for the nearest place a `reaches` rule rewards, and is left out when there is none. It should do worse than the careful players.
 - *Careful* presses at most every 200ms (quick) or 450ms (slow), looks a few steps ahead and never tires, so it may never lose. If the quick one loses within half a minute, the game is probably unfair. If the slow one does much worse than the quick one, quick reactions matter a lot; ease the start.
+- *How often each rule happened* shows whether the careful players bother with a part of the game. If they ignore something meant to tempt, make it worth more.
+- Six games vary by luck. To compare two versions, use `--games 20`.
 - *What cost the lives* shows which rule to look at. If most come from one line, that danger may arrive too fast, or together with another.

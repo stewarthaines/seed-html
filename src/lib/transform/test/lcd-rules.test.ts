@@ -247,7 +247,7 @@ describe('SYNTAX.md', () => {
     const [, whole] = /``` lcd\n([\s\S]*?)\n```/.exec(doc) as string[];
     expect(whole.trim()).toBe(read('windfall').trim());
     const patterns = [...doc.matchAll(/\n```\n(PLAYER[\s\S]*?)\n```/g)].map(m => m[1]);
-    expect(patterns).toHaveLength(2);
+    expect(patterns).toHaveLength(4);
     for (const pattern of patterns) {
       const { problems, warnings } = check(
         `---\nmisses: 3\npace: 750ms, 30 less each round, never under 300\n---\n${pattern}`

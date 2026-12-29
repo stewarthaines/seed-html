@@ -374,7 +374,7 @@
         else if (r.on === 'reaches' || r.on === 'misses') for (const place of r.places) out.add(`${a.name}-${place}`);
         else for (const m of def.movers) {
           if (!r.movers.includes(m.name)) continue;
-          for (const place of r.on === 'ends' ? ends(m) : m.paths.flat().filter(q => p.walk.flat().some(w => [w, ...(p.covers[w] || [])].includes(q)))) out.add(`${a.name}-${place}`);
+          for (const place of r.on === 'ends' ? ends(m) : m.paths.flat().filter(q => [...p.walk, ...p.climb].flat().some(w => [w, ...(p.covers[w] || [])].includes(q)))) out.add(`${a.name}-${place}`);
         }
       }
     return out;

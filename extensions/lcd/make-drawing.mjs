@@ -18,7 +18,7 @@ const BARS = {
   a: 'M3 0 H19 L15 5 H7 Z', b: 'M20 2 V17 L15 14 V6 Z', c: 'M20 19 V34 L15 30 V22 Z', d: 'M3 36 H19 L15 31 H7 Z',
   e: 'M2 19 V34 L7 30 V22 Z', f: 'M2 2 V17 L7 14 V6 Z', g: 'M4 18 L7 15.5 H15 L18 18 L15 20.5 H7 Z',
 };
-const KEYS = ['help', 'page', 'screens', 'score', 'places', 'pictures', 'offsets', 'mirror', 'scenery'];
+const KEYS = ['help', 'shapes', 'page', 'screens', 'score', 'places', 'pictures', 'offsets', 'mirror', 'scenery'];
 const CROSS = 'M-20 -80 H20 Q28 -80 28 -72 V-28 H72 Q80 -28 80 -20 V20 Q80 28 72 28 H28 V72 Q28 80 20 80 H-20 Q-28 80 -28 72 V28 H-72 Q-80 28 -80 20 V-20 Q-80 -28 -72 -28 H-28 V-72 Q-28 -80 -20 -80 Z';
 const BAR = 'M-72 -28 H72 Q80 -28 80 -20 V20 Q80 28 72 28 H-72 Q-80 28 -80 20 V-20 Q-80 -28 -72 -28 Z';
 
@@ -55,8 +55,10 @@ export function starter(def) {
   const pictures = {};
   const offsets = {};
   const lines = new Map();
+  const where = {};
   for (const name of names) {
     const s = take(name);
+    if (s.place) (where[s.pose ? `${s.thing}-${s.pose}` : s.thing] ??= []).push(s.place);
     const inTurn = def.rules.some(r => r.actions.some(a => a.how === 'in turn' && a.name === s.thing));
     pictures[inTurn ? name : s.pose ? `${s.thing}-${s.pose}` : s.thing] = '';
     if (s.place) offsets[s.pose ? `${s.thing}-${s.pose}` : s.thing] = [0, 0];
@@ -72,6 +74,7 @@ export function starter(def) {
   }
   return {
     help: [
+      'shapes: where each thing is drawn. For your information; changing it does nothing.',
       'pictures: an SVG path (the d attribute) for each thing, drawn around 0,0, or a list of paths used by turns along a row. For feet on a floor, put the feet at 0,0.',
       'For one row or one place, add a picture or an offset with its name: "worker-l", "worker-b3", "worker-b-jump". For things shown in turn, add as many as you like: "city-2", "city-3".',
       'places: [x, y] of each place named. Others in the same row are spaced evenly between them; add any that are not, by name.',
@@ -79,6 +82,7 @@ export function starter(def) {
       'mirror: the rows where a thing faces the other way, such as {"robot": "bd"}. Its offset is mirrored too.',
       'scenery: SVG for what is behind the glass (backdrop), printed on it (printed) and on the case (case).',
     ],
+    shapes: Object.fromEntries(Object.entries(where).map(([thing, list]) => [thing, list.join(' ')])),
     page: [669, 951],
     screens: [[34, 62, 601, 382], [34, 508, 601, 262]],
     score: [506, 72],
@@ -116,13 +120,12 @@ function placer(places) {
 export function drawingFrom(def, kit) {
   const problems = [];
   const { page, screens, score, places = {}, pictures = {}, offsets = {}, mirror = {}, scenery = {} } = kit;
-  for (const key of Object.keys(kit)) if (!KEYS.includes(key)) problems.push(`The kit has no use for "${key}". It holds ${KEYS.slice(1).join(', ')}.`);
+  for (const key of Object.keys(kit)) if (!KEYS.includes(key)) problems.push(`The kit has no use for "${key}". It holds ${KEYS.slice(2).join(', ')}.`);
   if (!isPair(page)) problems.push('"page" needs a width and a height, such as [669, 951].');
   if (!Array.isArray(screens) || !screens.length || !screens.every(s => Array.isArray(s) && s.length === 4 && s.every(Number.isFinite))) problems.push('"screens" needs at least one [x, y, width, height].');
   if (!isPair(score)) problems.push('"score" needs [x, y], the top left corner of the score.');
   const names = wanted(def, kit);
   const at = placer(places);
-  const used = new Set();
   const placed = new Set();
   const missing = { pictures: new Set(), places: new Set() };
   const list = [];
@@ -130,7 +133,6 @@ export function drawingFrom(def, kit) {
     const s = take(name);
     const key = choices(s, name).find(k => pictures[k] && pictures[k].length);
     if (!key) missing.pictures.add(s.pose ? `${s.thing}-${s.pose}` : s.thing);
-    else used.add(key);
     let spot = isPair(places[name]) ? places[name] : null;
     if (spot) placed.add(name);
     else if (s.line !== null) spot = at(s.line, s.n);
@@ -144,20 +146,35 @@ export function drawingFrom(def, kit) {
   }
   if (missing.pictures.size) problems.push(`"pictures" needs: ${[...missing.pictures].join(', ')}.`);
   if (missing.places.size) problems.push(`"places" needs [x, y] for: ${[...missing.places].join(', ')}, or for places either side in the same row.`);
+  // A general picture that closer ones have made unneeded does no harm.
+  const known = new Set(names.flatMap(name => choices(take(name), name)));
+  const things = [...new Set(names.map(name => take(name).thing))];
+  // What to use instead of a name the game doesn't have.
+  const instead = key => {
+    const [thing] = key.split('-');
+    if (!things.includes(thing)) return ` It has ${things.join(', ')}.`;
+    if (/^[a-z]+-\d+$/.test(key)) return ` For pictures shown one after another, the rule must say "show ${thing} in turn".`;
+    const at = names.map(take).filter(s => s.thing === thing && s.place).map(s => s.place);
+    return at.length ? ` "${thing}" is drawn at ${[...new Set(at)].join(' ')}.` : ` Call it "${thing}".`;
+  };
+  const strange = new Map();
+  for (const key of Object.keys(pictures).filter(k => !known.has(k))) strange.set(instead(key), [...(strange.get(instead(key)) || []), key]);
+  for (const [more, keys] of strange) problems.push(`The game has no use for the picture${keys.length > 1 ? 's' : ''} ${keys.map(k => `"${k}"`).join(', ')}.${more}`);
   for (const key of Object.keys(pictures)) {
-    if (!used.has(key) && !missing.pictures.has(key)) problems.push(`The game has no use for the picture "${key}".`);
     for (const d of [].concat(pictures[key]))
       if (typeof d !== 'string' || (d.trim() && !/^\s*[Mm][\d\s,.eE+\-MmZzLlHhVvCcSsQqTtAa]*$/.test(d))) problems.push(`The picture "${key}" isn't an SVG path: only what goes in its d attribute, starting with M.`);
   }
   for (const key of Object.keys(offsets)) {
     if (!isPair(offsets[key])) problems.push(`The offset for "${key}" needs [x, y].`);
-    if (!names.some(name => choices(take(name), name).includes(key))) problems.push(`The game has nothing called "${key}" to offset.`);
+    if (!names.some(name => choices(take(name), name).includes(key))) problems.push(`The game has nothing called "${key}" to offset.${instead(key)}`);
   }
   for (const key of Object.keys(mirror)) if (!names.some(name => take(name).thing === key)) problems.push(`The game has nothing called "${key}" to mirror.`);
+  const lost = [];
   for (const [key, spot] of Object.entries(places)) {
     if (spot !== null && !isPair(spot)) problems.push(`The place "${key}" needs [x, y].`);
-    if (!placed.has(key) && !names.some(name => { const s = take(name); return s.place === key || `${s.line}${s.n}` === key; })) problems.push(`The game has no place called "${key}".`);
+    if (!placed.has(key) && !names.some(name => { const s = take(name); return s.place === key || `${s.line}${s.n}` === key; })) lost.push(key);
   }
+  if (lost.length) problems.push(`The game has no place called ${lost.map(k => `"${k}"`).join(', ')}.`);
   for (const key of Object.keys(scenery)) if (!['backdrop', 'printed', 'case'].includes(key)) problems.push(`"scenery" has backdrop, printed and case, not "${key}".`);
   if (problems.length) return { problems };
 

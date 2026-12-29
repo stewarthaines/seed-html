@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import {
   compare,
   load,
+  parse,
+  shapes,
   read,
   readKit,
   source,
@@ -107,7 +109,7 @@ describe('make-drawing', () => {
     [
       'a name the game lacks',
       (k: Kit) => (k.pictures.pear = 'M0 0 h9 Z'),
-      /no use for the picture "pear"/,
+      /no use for the picture "pear"\. It has picker, apple/,
     ],
     ['a place the game lacks', (k: Kit) => (k.places.z9 = [1, 1]), /no place called "z9"/],
     ['a bad offset', (k: Kit) => (k.offsets.apple = [1]), /offset for "apple" needs \[x, y\]/],
@@ -119,5 +121,27 @@ describe('make-drawing', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(expected);
     expect(svg).toBeUndefined();
+  });
+
+  it('takes a general picture that closer ones have made unneeded', () => {
+    const kit = readKit('windfall');
+    for (const row of 'stuva') kit.pictures[`apple-${row}`] = kit.pictures.apple;
+    expect(drawingFrom(load('windfall'), kit).problems).toEqual([]);
+  });
+
+  it('says how to have several pictures shown in turn', () => {
+    const kit = readKit('windfall');
+    Object.assign(kit.pictures, { 'splat-1': 'M0 0 h9 v9 Z', 'splat-2': 'M0 0 h9 v9 Z' });
+    const { problems } = drawingFrom(load('windfall'), kit);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/"splat-1", "splat-2".*"show splat in turn"/);
+  });
+
+  it('asks for what is shown where a mover meets a climbing player', () => {
+    const { def } = parse(
+      '---\nmisses: 3\npace: 700ms\n---\nPLAYER worker\nwalk a0-a1, b0-b1\nclimb a1 l1 b1\nstart a0\nMOVERS\ndrip d1 l1 a1 chance 40%\nRULES\ndrip meets worker   miss, show splash here for 1s\nworker reaches b0   score 1, go to start'
+    );
+    expect([...shapes(def)]).toContain('splash-l1');
+    expect(starter(def).shapes).toMatchObject({ splash: 'l1 a1' });
   });
 });

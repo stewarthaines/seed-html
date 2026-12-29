@@ -1,6 +1,7 @@
 // Checks a game's rules, then has simple players try it:
 //   node check-game.mjs game.lcd
 //   node check-game.mjs game.lcd game.svg --pictures folder
+//   node check-game.mjs game.lcd --games 20     steadier numbers, more slowly
 // Prints what is wrong, how each player got on, and warnings. Given a drawing, it
 // checks that too, and with --pictures shows it: the opening, and every shape lit.
 // The rules need only Node; a drawing needs Playwright (check-drawing.mjs).
@@ -157,6 +158,11 @@ function play(def, player, every, seed, longest) {
     return fire.call(this, rule, place);
   };
   game.press('start');
+  const times = new Map(); // how often each rule happened, by its line
+  game.happened.add = line => {
+    times.set(line, (times.get(line) || 0) + 1);
+    return Set.prototype.add.call(game.happened, line);
+  };
   let ms = 0;
   let wait = 0;
   for (; ms < longest * 1000 && game.state !== 'over'; ms += FRAME) {
@@ -170,7 +176,7 @@ function play(def, player, every, seed, longest) {
     stood.add(game.player.at);
   }
   for (const line of game.happened) happened.add(line);
-  return { seconds: ms / 1000, score: game.score, lost: game.state === 'over', round: game.round, happened, stood, costs };
+  return { seconds: ms / 1000, score: game.score, lost: game.state === 'over', round: game.round, happened, stood, costs, times };
 }
 
 const middle = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -198,6 +204,7 @@ export function check(text, { games: count = GAMES, share = 1 } = {}) {
       seconds1: Math.min(...games.map(g => g.seconds)),
       seconds2: Math.max(...games.map(g => g.seconds)),
       costs: games.reduce((all, g) => { for (const [line, n] of g.costs) all.set(line, (all.get(line) || 0) + n); return all; }, new Map()),
+      times: games.reduce((all, g) => { for (const [line, n] of g.times) all.set(line, (all.get(line) || 0) + n / count); return all; }, new Map()),
       survived: games.filter(g => !g.lost).length,
       happened: new Set(games.flatMap(g => [...g.happened])),
       stood: new Set(games.flatMap(g => [...g.stood])),
@@ -226,18 +233,21 @@ export function check(text, { games: count = GAMES, share = 1 } = {}) {
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const args = process.argv.slice(2);
   const usage = message => {
-    console.error(`${message ? `${message}\n` : ''}Usage: node check-game.mjs game.lcd [game.svg] [--pictures folder]`);
+    console.error(`${message ? `${message}\n` : ''}Usage: node check-game.mjs game.lcd [game.svg] [--pictures folder] [--games 6]`);
     process.exit(2);
   };
   const flag = args.indexOf('--pictures');
   const folder = flag < 0 ? null : args.splice(flag, 2)[1];
   if (flag >= 0 && !folder) usage('--pictures needs a folder to put them in.');
+  const many = args.indexOf('--games');
+  const games = many < 0 ? GAMES : Number(args.splice(many, 2)[1]);
+  if (!Number.isInteger(games) || games < 1 || games > 100) usage('--games needs a number from 1 to 100.');
   const [file, svg] = args;
   if (!file || args.length > 2 || args.some(a => a.startsWith('-'))) usage();
   for (const f of args) if (!existsSync(f)) usage(`There is no file ${f}.`);
   if (folder && !svg) usage('Pictures need a drawing.');
   const text = readFileSync(file, 'utf8');
-  const { def, problems, players, warnings, notes } = check(text);
+  const { def, problems, players, warnings, notes } = check(text, { games });
   if (problems.length) {
     console.log(`${problems.length} problem${problems.length > 1 ? 's' : ''}:`);
     for (const { line, message } of problems) console.log(line ? `  line ${line}: ${text.split('\n')[line - 1].trim()}\n    ${message}` : `  ${message}`);
@@ -253,16 +263,20 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     console.log('');
     if (seen.problems.length) process.exitCode = 1;
   }
-  console.log(`${def.title || 'Untitled'}: the rules read correctly. It needs at least ${shapes(def).size} shapes, and score digits.\n`);
-  console.log(`${GAMES} games each, at most ${LONGEST} s (${LONGEST_BLIND} s for the players who don't look); middle values.\n`);
+  console.log(`${def.title || 'Untitled'}: the rules read correctly.${svg ? '' : ` A drawing needs ${shapes(def).size} shapes or more, besides the score.`}\n`);
+  console.log(`${games} games each, at most ${LONGEST} s (${LONGEST_BLIND} s for the players who don't look); middle values.\n`);
   console.log('player                  lasts  (all games)     score  round  never lost');
-  for (const p of players) console.log(`${p.name.padEnd(22)} ${`${Math.round(p.seconds)} s`.padStart(6)}  ${`(${Math.round(p.seconds1)} to ${Math.round(p.seconds2)})`.padEnd(13)} ${String(p.score).padStart(7)} ${String(p.round + 1).padStart(6)}  ${p.survived} of ${GAMES}`);
+  for (const p of players) console.log(`${p.name.padEnd(22)} ${`${Math.round(p.seconds)} s`.padStart(6)}  ${`(${Math.round(p.seconds1)} to ${Math.round(p.seconds2)})`.padEnd(13)} ${String(p.score).padStart(7)} ${String(p.round + 1).padStart(6)}  ${p.survived} of ${games}`);
   const losses = players.filter(p => p.costs.size);
   if (losses.length) {
     console.log('\nWhat cost the lives, in all their games:');
     for (const p of losses) console.log(`  ${p.name}: ${[...p.costs].sort((a, b) => b[1] - a[1]).map(([line, n]) => `${n} from line ${line}`).join(', ')}`);
     for (const line of [...new Set(losses.flatMap(p => [...p.costs.keys()]))].sort((a, b) => a - b)) console.log(`    line ${line}: ${text.split('\n')[line - 1].trim()}`);
   }
+  const [slow, quick] = players.slice(-2);
+  console.log('\nHow often each rule happened, in an average game (careful slow, careful quick):');
+  const often = (p, line) => (p.times.get(line) || 0).toFixed(1).padStart(6);
+  for (const line of new Set(def.rules.map(r => r.line))) console.log(`  ${often(slow, line)} ${often(quick, line)}   ${text.split('\n')[line - 1].trim()}`);
   console.log(warnings.length ? `\nWarnings:\n${warnings.map(w => `  - ${w}`).join('\n')}` : '\nNo warnings.');
   if (notes.length) console.log(`\nNotes:\n${notes.map(n => `  - ${n}`).join('\n')}`);
   console.log('\nThis cannot tell whether the game is fun. Someone has to play it.');

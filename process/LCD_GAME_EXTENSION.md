@@ -205,6 +205,26 @@ On the branch `lcd-extension`: `extensions/lcd/` as in The parts, less `make-dra
 - `seed_get_project_setup` returns `syntaxFiles`, the paths of the notes of the extensions a book uses. Notes of an installed extension that is switched off aren't listed.
 - Problem messages have a short table in the drawing section instead of a section of their own; the block's messages already say what to do.
 
+## Phase 4 results, first round (2026-12-29)
+
+Two new agents, each with a short brief, `SYNTAX.md` and the tools, and told not to read anything else. Both finished a whole game, artwork included, without help. Packaging into a book was done for them, so that step is untested.
+
+| Game        | Kind                                                                                                    | Checker runs                           | Art rounds |
+| ----------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
+| Harbour Cat | catch, where fish bounce off umbrellas to one side or the other; carry them home to kittens; jump crabs | 12                                     | 3          |
+| Cat Nap     | stealth: steal cheese while a cat sleeps, hide when it looks                                            | 7, and 11 on a test of `gap … overall` | 3          |
+
+Neither has checker problems or warnings. Both books pass epubcheck-ts, and start, move, miss and show messages in Chrome. Cat Nap is a kind of game the notation wasn't designed for: `covers` makes the zones the cat can see. Whether either is fun is for the author to say.
+
+What it changed:
+
+- **The guide** gained two patterns, "Which way will it go?" and "Hide", both from these games, and the answers to what the agents had to work out: shared and repeated places in paths, when a gap lets the next one in, where `show … here` is, what stays lit during a miss, how places between given ones are spaced, overlapping parts of a picture being holes.
+- **The kit's starter** says where each thing is drawn. A general picture made unneeded by closer ones is no longer an error, and an unknown name is answered with the names the game has.
+- **The checker** shows how often each rule happened, and takes `--games`.
+- **A bug**: a shape shown `here` where a mover meets a player on a ladder wasn't asked for in the drawing.
+
+Still wanted and left as limits: scoring by how many are carried, a different last message for each way of losing, a counter that starts lit.
+
 ## Decided (author, 2026-12-29)
 
 1. `make-drawing.mjs` may supply a standard case, score digits and buttons, only when it is run and never over an existing drawing.
