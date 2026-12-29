@@ -39,7 +39,6 @@
   import {
     allowedScripts,
     holdScripts,
-    identifyScripts,
     newNonce,
     type PreviewScripts,
   } from './lib/preview/script-policy.js';
@@ -214,7 +213,9 @@
   // destination (from the Share band for the open book, or a Books card).
   // After the author agrees, the project's contents are replaced in place
   // (src/lib/import/replace-workspace.ts); its local settings stay. The open
-  // book is preferred when several projects share the identifier.
+  // book is preferred when several projects share the identifier. Its answer
+  // about scripts stays too: Update is only offered from where the book was got
+  // or sent, and it is the book and its origin the author trusts.
   async function updateBook(
     payload: Uint8Array,
     filename: string,
@@ -253,9 +254,7 @@
       (epub, id) => epubUnpacker.unpackEPUB(epub, id),
       workspaceId,
       file,
-      'workspace-' + randomUUID(),
-      // Its scripts may have changed: only those that ran before still run.
-      () => bookScripts.hold(workspaceId)
+      'workspace-' + randomUUID()
     );
     if (workspaceId === currentWorkspaceId) await appState.loadWorkspace(workspaceId);
     await refreshKnownIdentifiers();
@@ -854,10 +853,6 @@
       const allowed = await allowedScripts(markup, bookScripts.rulesFor(detail.workspaceId));
       if (update !== previewUpdate) return;
       allowedInPreview = allowed;
-    } else {
-      void identifyScripts(markup).then(hashes =>
-        bookScripts.remember(detail.workspaceId, hashes.values())
-      );
     }
     if (detail.spineItemId !== spinePreviewStore.spineItemId) questionFor = null;
     spinePreviewStore = {

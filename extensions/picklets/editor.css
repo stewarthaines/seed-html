@@ -1,0 +1,425 @@
+/* The Picklet editor. The app sends the colours, as --background, --text and so on. */
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--background);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed='true'],
+.switch input:checked + span {
+  color: var(--background);
+  background: var(--text);
+}
+
+button.main {
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The bar */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.switch {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switch legend {
+  float: left;
+  padding: 0 6px 0 0;
+}
+
+.switch label {
+  position: relative;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  display: block;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+.switch input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The page */
+
+.work {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage:focus-visible {
+  outline-offset: -2px;
+}
+
+#page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: white;
+  transform-origin: 0 0;
+}
+
+#layers img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* What is past the page's edge won't show in the book, so it is faint here. */
+#edge {
+  position: absolute;
+  inset: 0;
+  outline: 1px solid var(--quietText);
+  pointer-events: none;
+}
+
+#edge::before {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 0 9999px var(--panel);
+  opacity: 0.75;
+  content: '';
+}
+
+.trying #edge::before {
+  opacity: 1;
+}
+
+#marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#marks * {
+  fill: none;
+  stroke: #0a66d8;
+  /* --px is one pixel of the screen, however big the page is drawn. */
+  stroke-width: calc(1.5 * var(--px));
+}
+
+#marks .end {
+  stroke: #c2410c;
+}
+
+#marks .outline.end,
+#marks .path {
+  stroke-dasharray: calc(5 * var(--px)) calc(4 * var(--px));
+}
+
+#marks .pin,
+#marks .turn {
+  fill: white;
+}
+
+#marks .pin.start {
+  fill: #0a66d8;
+}
+
+#marks .pin.end {
+  fill: #c2410c;
+}
+
+#marks .grip {
+  stroke: none;
+  fill: transparent;
+  pointer-events: all;
+  cursor: move;
+}
+
+#marks .grip[data-handle='turn'] {
+  cursor: grab;
+}
+
+#thumb {
+  position: absolute;
+  border: 2px dashed #0a66d8;
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.slide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.slide input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The layers */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  width: 270px;
+  min-height: 0;
+  border-inline-start: 1px solid var(--border);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+#list {
+  flex: 1;
+  min-height: 90px;
+  overflow: auto;
+}
+
+#list:focus-visible {
+  outline-offset: -2px;
+}
+
+#list p {
+  margin: 12px;
+  color: var(--quietText);
+}
+
+#list [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+#list [aria-selected='true'] {
+  color: var(--background);
+  background: var(--text);
+}
+
+#list img,
+#found img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  background: repeating-conic-gradient(#ddd 0 25%, white 0 50%) 0 0 / 10px 10px;
+}
+
+#list span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#list .hidden-layer img {
+  opacity: 0.35;
+}
+
+#pictures {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+#found {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-height: 40vh;
+  margin-top: 8px;
+  overflow: auto;
+}
+
+#found button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px;
+  text-align: start;
+}
+
+#found span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#fields {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+
+#fields .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+
+#fields b {
+  width: 100%;
+  font-weight: 600;
+}
+
+#fields input,
+#find {
+  min-height: 28px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+}
+
+#fields input[type='number'] {
+  width: 58px;
+}
+
+.wide {
+  display: block;
+}
+
+.wide input {
+  width: 100%;
+}
+
+/* A narrow pane puts the layers under the page. */
+@media (max-width: 560px) {
+  .work {
+    flex-direction: column;
+  }
+
+  .side {
+    width: auto;
+    height: 45%;
+    overflow: auto;
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  #list {
+    flex: none;
+    max-height: 150px;
+  }
+
+  #fields b {
+    width: 84px;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  #fields input,
+  #find {
+    min-height: 40px;
+  }
+
+  .switch span {
+    padding: 10px 12px;
+  }
+}

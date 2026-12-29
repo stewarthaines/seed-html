@@ -1,0 +1,92 @@
+/* Picklets: pages of layered pictures. Everything here is under .picklet. */
+
+/* Laid over the page's own margins, which would push it off the page. */
+.picklet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  overflow: hidden;
+  background: white;
+}
+
+/* Each layer carries its numbers: --x0, --y0 and --r0 when the page opens, --x1, --y1 and
+   --r1 at the end of the drag. picklets.js moves --t from 0 to 1. */
+.picklet img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  transform-origin: var(--px, 50%) var(--py, 50%);
+  transform:
+    translate(
+      calc((var(--x0) + (var(--x1, var(--x0)) - var(--x0)) * var(--t, 0)) * 1px),
+      calc((var(--y0) + (var(--y1, var(--y0)) - var(--y0)) * var(--t, 0)) * 1px)
+    )
+    rotate(calc((var(--r0, 0) + (var(--r1, var(--r0, 0)) - var(--r0, 0)) * var(--t, 0)) * 1deg));
+}
+
+.picklet .picklet-next {
+  display: none;
+}
+
+/* The place to drag: the bottom right corner, going 200px to the left. Made by picklets.js. */
+.picklet .picklet-thumb {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100px;
+  height: 100px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transform: translate(calc(var(--t, 0) * -200px));
+}
+
+.picklet .picklet-thumb:focus {
+  outline: none;
+}
+
+.picklet .picklet-thumb:focus-visible {
+  outline: 2px solid #06c;
+  outline-offset: -4px;
+}
+
+.picklet.letting-go img,
+.picklet.letting-go .picklet-thumb {
+  transition: transform 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picklet.letting-go img,
+  .picklet.letting-go .picklet-thumb {
+    transition: none;
+  }
+}
+
+/* What the author has to put right. */
+.picklet .picklet-notes {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px;
+  color: #7a1f00;
+  background: #fff4e5;
+}
+
+.picklet .picklet-notes p {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: start;
+  text-indent: 0;
+}

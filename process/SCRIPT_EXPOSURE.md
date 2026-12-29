@@ -1,6 +1,6 @@
 # Closing the script exposure
 
-Status: plan for the author's review, 2026-12-26. Reviewed by Fable the same day and revised. Phase 1 merged 2026-12-27. Phases 2 and 3 built on the `book-script-consent` branch 2026-12-27; phase 4 is not. Written against `c7d00e2` (0.38.0). This is step 1 of `BOOK_INVITES.md`, which asks for its own plan and release before invites.
+Status: plan for the author's review, 2026-12-26. Reviewed by Fable the same day and revised. Phase 1 merged 2026-12-27. Phases 2 and 3 merged 2026-12-27, phase 4 on 2026-12-29. Written against `c7d00e2` (0.38.0). This is step 1 of `BOOK_INVITES.md`, which asks for its own plan and release before invites.
 
 ## The problem
 
@@ -104,13 +104,13 @@ In this phase of the branch only books with no `SOURCE/` are held, by the switch
 
 ## Phase 3: books that came from elsewhere
 
-**Which books.** Each book has a record in this browser: open or held. The records are kept in the same storage as the books, outside any book's own files. They are not in localStorage, which can be cleared while the books remain. A book made here is open. A book that arrives by file, link, Get it or Update is held, and the record is written before anything renders. A book with no record is held, so a missed path fails safe. Books already in the browser when this ships are marked open once, and that this has been done is kept beside the records: the app cannot tell where they came from, and holding them all would teach people to click through.
+**Which books.** Each book has a record in this browser: open or held. The records are kept in the same storage as the books, outside any book's own files. They are not in localStorage, which can be cleared while the books remain. A book made here is open. A book that arrives by file, link or Get it is held, and the record is written before anything renders. A book with no record is held, so a missed path fails safe. Books already in the browser when this ships are marked open once, and that this has been done is kept beside the records: the app cannot tell where they came from, and holding them all would teach people to click through.
 
 **What is recognised.** A script whose hash matches a file in the app's own extension catalog runs without asking, so a book using only the app's extensions shows no question. The catalog manifest gains those hashes, in both of its builders, for every released version of each script and not only the current one; otherwise each release that touched an extension would make books carrying the older copy ask. PuzzleScript is the exception: its engine is a file in the book, run at runtime, so a PuzzleScript book always asks.
 
 **The question.** A held render has something to ask about when its markup carries scripts or handlers the app does not recognise, or when the browser reports a blocked script (`securitypolicyviolation`), which catches those made at runtime. The present `hasScripts` test matches ordinary prose and goes. A line above the preview then says: "This book has scripts that are new to this browser. They could read your other books and storage sign-ins." with **Run scripts**. The wording does not say "from someone else", because an author moving their own book between browsers sees it too. Allowing opens the book in this browser. The current banner for books with no `SOURCE/` uses the same line.
 
-**After an Update.** An update returns the book to held. While a book is open, the hash of each script that runs is remembered for that book, and those are recognised afterwards. So an update that changes only the text asks nothing, and one that brings a new script asks again. Only chapters previewed while the book was open are remembered, so a script in a chapter never opened here can still ask. Without this, everyone sharing a book with one custom script would be asked at every update and would stop reading the question.
+**After an Update.** An update keeps the book's answer, whatever its scripts do. Decided 2026-12-29, replacing the first rule, which held the book again and asked about any new script: it is the book and its origin that is trusted, not a version of a script. The editor offers Update only from a destination this browser got the book from or sent it to (the exchange record), so an update always comes from the book's own origin. What this accepts: once a shared book is allowed, a script its co-editor adds later runs unasked.
 
 Event-handler attributes can't carry a nonce, so a held book with any always asks.
 
@@ -129,19 +129,22 @@ Where it differs from the plan above, or adds to it:
 - The policy is tracked by document, not by frame. A chapter can use `<meta http-equiv="refresh">` to send its frame to a page with no policy, and the preview's self-repair would have written the chapter in there without one.
 - `<noscript>` is removed from a held document. The app's parser reads its contents as elements and the frame reads them as text, which could move a nonce onto a script of the book's. As a second guard the document is read back, and if a nonce has moved, nothing gets one.
 - Books with no `SOURCE/` keep the answer their own switch had when the records are first made: held, unless the author had turned scripts on. The rule that books already here stay open would have loosened them.
-- Allowing a book's scripts can't be undone for that book, except by an update or a fresh import.
+- Allowing a book's scripts can't be undone for that book, except by a fresh import.
 
 **Checked** with a hostile book in the built app (`npm run check:held-book`), over HTTP in Chromium, Firefox and WebKit and from disk in Chromium: nothing reached a planted key in the built-in, reader-engine, device or print previews or the PDF window until Run scripts was chosen, and the scripts ran after that. A Bricks book ran its scenes unasked, and the accessibility check and screen reader worked on it while held. Not yet checked: real Safari, iPad, and an update from a destination end to end.
 
 ## Phase 4: READ.html
 
-READ.html is on the same site as the editor, so a script allowed there reaches the same keys. Its consent is given once per book, and an update keeps it (`updates.ts` copies the old answer to the new copy; a trusted catalog answers yes for every book). A co-editor's changed script would therefore run with no question, which is exactly what invites must not allow.
+READ.html is on the same site as the editor, so a script allowed there reaches the same keys. Built 2026-12-29 and released as READ.html 0.18.0, vendored here:
 
-An update that changes the book's scripts must ask again, and the prompt must say what an allowed script can reach on a site shared with the editor. What a trusted catalog should mean there is for that repo's plan. It is a READ.html release, vendored here. It does not wait for phases 2 and 3, but **invites wait for it**.
+- A book whose scripts are off, or that has not asked yet, runs none. Before this, scripts hidden in frames, links and other files ran.
+- A book with scripts its manifest does not declare asks too.
+- The question says what an allowed script can reach.
+- Trust is in the book and its origin, as in the editor. An update from the site the book came from keeps the answer; one from another site, or to a book added from disk, asks. Updates there are matched by identifier, which any catalog can list. A trusted catalog's books are not asked about.
 
 ## Phase 5: check and record
 
-- Tests: the frame has the sandbox and policy; storage, parent and network are refused from a transform (in a real browser, beside `test:storage`); a new frame per book; the check while editing never runs the script; every render path adds the policy to a held book; no record means held; an update returns a book to held; a remembered script runs and a changed one asks.
+- Tests: the frame has the sandbox and policy; storage, parent and network are refused from a transform (in a real browser, beside `test:storage`); a new frame per book; the check while editing never runs the script; every render path adds the policy to a held book; no record means held; an update keeps the book's answer.
 - A hostile test book, kept in the repo: a transform, a generator, a library, a chapter script, a handler, a `javascript:` link, a nested frame, an SVG in `<object>`, a link to an XHTML file, a served XHTML file, a stolen nonce, a transform that navigates its frame, a script in the contents and one in `head.xml`, each trying to read a planted key. None may get it before the question is answered, in any preview or PDF.
 - Output compared before and after across the sample books, for every extension with a transform. Every Mermaid diagram type is among them, since its library uses `requestAnimationFrame`, which Chromium does not run in the fenced frame.
 - Preview render time before and after phase 2, for an open and a held book.

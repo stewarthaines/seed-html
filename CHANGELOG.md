@@ -17,14 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - LCD games extension: playable games in the style of 1980s pocket LCD games, made from your own drawing and rules, for fixed-layout books. A complete game comes with it to play and change.
 - Scintillascope extension: pages that keep painting themselves, from a swatch image and a few lines of settings, for fixed-layout books.
+- A Picklets extension for fixed-layout books: pages of layered pictures that move as the reader drags a thumb, with a visual editor for placing them.
 
 ### Changed
 
 - A book's transform scripts and generators now run without access to your other books or your saved sign-ins.
-- A book that comes from someone else asks before running scripts this browser doesn't know, and an update to a shared book asks again only when it brings a new one. Books already in your browser run theirs as before.
+- A book that comes from someone else asks before running scripts this browser doesn't know. Your answer stays with the book when you update it. Books already in your browser run theirs as before.
+- READ.html's question about a book's interactive features says what they can reach, and is asked again when an update comes from a different site than the book did.
+- READ.html also asks about a book that has interactive features without declaring them.
 
 ### Fixed
 
+- In READ.html, a book whose interactive features are off can no longer run scripts hidden in frames, links or other files.
 - In READ.html, links between pages work in fixed-layout books.
 - A book you fetch with Get it now offers Update when a newer copy appears where it came from.
 

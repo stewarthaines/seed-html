@@ -539,6 +539,16 @@ async function importWorkspaceWithExtensions(epubFile: File) {
 }
 ```
 
+## Extension Editors
+
+An extension may carry an editor for its own code block. The contract for authors, with the messages, is in `docs/EXTENSIONS.md`; these are the app's parts.
+
+- `extension-editors.ts`: `extensionEditors(extension, meta)` reads the `editors` field of an installed `extension.json` and leaves out entries this app can't run. `EDITOR_API` is the version of the messages.
+- `editor-session.ts`: `EditorSession` decides what an editor sees and changes. `show(page)` sends a chapter's block or gives way to the text, `receive(message)` acts on an editor's message, `refresh()` sends the page again after a theme change, and `close()` returns the chapter's text before and after, for one step of undo. Each showing has its own number, tied to the chapter's open text store: a late change goes to the store it came from, or nowhere.
+- `../editor/fenced-block.ts`: `findBlock`, `replaceBlock` (refuses text that would end the block) and `newBlock`.
+- `../components/spine/ExtensionEditorFrame.svelte`: the frame, over the editor pane. `SpineView.svelte` owns it, outside the part a chapter load replaces.
+- `../infrastructure/fenced-frame.ts`: the fence, shared with the transform engine.
+
 ## Internal API Details
 
 ### Cache Storage Structure
