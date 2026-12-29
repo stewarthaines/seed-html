@@ -171,7 +171,8 @@ function play(def, player, every, seed, longest) {
 
 const middle = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
-export function check(text) {
+/** Fewer and shorter games (`games`, `share` of the time) are quicker, and see less. */
+export function check(text, { games: count = GAMES, share = 1 } = {}) {
   const { def, problems } = parse(text);
   if (!problems.length) problems.push(...unplayable(def).map(message => ({ line: null, message })));
   if (problems.length) return { def, problems, players: [], warnings: [], notes: [] };
@@ -184,7 +185,7 @@ export function check(text) {
     ['careful, slow', seed => careful(def, 450, seed), 450],
     ['careful, quick', seed => careful(def, 200, seed), 200],
   ].map(([name, make, every, longest = LONGEST]) => {
-    const games = Array.from({ length: GAMES }, (_, i) => play(def, make(i + 1), every, i + 1, longest));
+    const games = Array.from({ length: count }, (_, i) => play(def, make(i + 1), every, i + 1, longest * share));
     return {
       name,
       seconds: middle(games.map(g => g.seconds)),
@@ -203,11 +204,11 @@ export function check(text) {
   const quick = players[players.length - 1];
   const slow = players[players.length - 2];
   const blind = players.filter(p => !/^(careful|hurries)/.test(p.name));
-  if (players[0].survived === GAMES) warnings.push(`Doing nothing never loses in ${LONGEST_BLIND} s. Give the player a reason to act: a clock, or something to miss.`);
+  if (players[0].survived === count) warnings.push(`Doing nothing never loses in ${LONGEST_BLIND * share} s. Give the player a reason to act: a clock, or something to miss.`);
   for (const p of blind) if (p.score > 0 && p.score >= quick.score / 2) warnings.push(`A player who ${p.name}, without looking, scores ${p.score}; a careful one scores ${quick.score}. The game can be played blind.`);
   if (quick.seconds < 30) warnings.push(`Even a careful, quick player lasts only ${quick.seconds} s. It may be unfair: see "What makes it fair" in SYNTAX.md.`);
   if (quick.score === 0) warnings.push('A careful player never scores.');
-  if (quick.survived === GAMES && slow.survived === GAMES) notes.push(`Careful players never lose in ${LONGEST} s, even slow ones. They don't tire or get flustered, so this is common; but if people find it too easy, ease the pace faster.`);
+  if (quick.survived === count && slow.survived === count) notes.push(`Careful players never lose in ${LONGEST * share} s, even slow ones. They don't tire or get flustered, so this is common; but if people find it too easy, ease the pace faster.`);
   const happened = new Set(players.flatMap(p => [...p.happened]));
   for (const line of new Set(def.rules.map(r => r.line))) if (!happened.has(line)) warnings.push(`Line ${line} never happened in any game. Either it can't, or it is too rare, or too easy to avoid: ${text.split('\n')[line - 1].trim()}`);
   const stood = new Set(players.flatMap(p => [...p.stood]));

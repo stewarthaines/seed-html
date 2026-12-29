@@ -23,7 +23,11 @@ interface Checked {
   warnings: string[];
 }
 const checker = resolve('extensions/lcd/check-game.mjs');
-const { check } = (await import(/* @vite-ignore */ checker)) as { check(text: string): Checked };
+const checking = (await import(/* @vite-ignore */ checker)) as {
+  check(text: string, how: { games: number; share: number }): Checked;
+};
+/** Two half-length games each: enough here, and quick while coverage is measured. */
+const check = (text: string) => checking.check(text, { games: 2, share: 0.5 });
 
 const messages = (text: string) => parse(text).problems.map(p => p.message);
 const HEAD = '---\nmisses: 3\npace: 700ms\n---\n';
@@ -142,7 +146,7 @@ describe('what a rule can do', () => {
   it('warns of a game that can be won without looking', () => {
     expect(check(road('clear movers, ')).warnings.join()).toMatch(/only presses up.*played blind/);
     expect(check(read('windfall')).warnings).toEqual([]);
-  });
+  }, 20000);
 
   it('carries a plate from the stove to the hatch', () => {
     const [, part] = /```\n(COUNTERS\nplate[\s\S]*?)\n```/.exec(source('SYNTAX.md')) as string[];
@@ -249,7 +253,7 @@ describe('SYNTAX.md', () => {
       );
       expect([problems, warnings]).toEqual([[], []]);
     }
-  });
+  }, 20000);
 
   it('lists events and actions the parser takes', () => {
     const lists = doc.split('Events:')[1].split('### OPENING')[0];

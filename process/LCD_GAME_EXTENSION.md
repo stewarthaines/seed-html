@@ -185,6 +185,15 @@ What the trials changed:
 
 Still wanted by agents and left as limits: hazards that grow with rounds, movers that turn round or vary, lighting the particular place that was reached.
 
+## Phase 2 results (2026-12-29)
+
+On the branch `lcd-extension`: `extensions/lcd/` as in The parts, less `make-drawing.mjs` and the checker's pictures (phase 3). Every item under Changes the prototype needs is done. `SYNTAX.md` has a short section on the drawing, to be replaced in phase 3.
+
+- The sample is Peak Load for now, since it is the game that has a drawing. Windfall may replace it in phase 3.
+- The frame-by-frame comparison is a unit test, on fewer games than the prototype's so that it stays quick.
+- Tried in Chrome on the built app: a new book, the extension added from Settings, the sample inserted and played in the preview, mistakes listed and fixed, the book packaged, valid by epubcheck-ts, and played in READ.html. Not yet tried in Books or on a device.
+- Validation found one thing the prototype had missed: `direction` isn't allowed in an EPUB stylesheet, so the game carries `dir="ltr"` instead.
+
 ## Decided (author, 2026-12-29)
 
 1. `make-drawing.mjs` may supply a standard case, score digits and buttons, only when it is run and never over an existing drawing.

@@ -80,6 +80,8 @@ async function makeGame(text, idref, ctx) {
 function gamePage(document, { title, svg, data, ready }, ctx) {
   const root = document.createElement('div');
   root.className = 'lcd-game';
+  // The drawing's positions are physical ones, whatever way the book reads.
+  root.setAttribute('dir', 'ltr');
   root.setAttribute('style', `width:${ctx.viewport.width}px;height:${ctx.viewport.height}px`);
   const picture = document.importNode(svg, true);
   picture.setAttribute('role', 'img');

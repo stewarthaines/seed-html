@@ -154,7 +154,7 @@ The shapes lit in the still picture, by name: `worker-a1 robot-a4 sun-4 cell-1 s
 
 ## The drawing
 
-One SVG with a `viewBox`, the same shape as the book's page (669 by 951 unless the book says otherwise). It can be made in Inkscape or as text. A shape's name is its Inkscape label, or else its `id`.
+One SVG with a `viewBox`, in the same proportions as the book's page. It is scaled to fit, with a border where the proportions differ. A new book's page is 1200 by 1600; the sample, Peak Load, is drawn at 669 by 951, which suits a phone, and looks best with the book's page set to that. It can be made in Inkscape or as text. A shape's name is its Inkscape label, or else its `id`.
 
 Its top-level groups are layers, named, from the bottom up:
 

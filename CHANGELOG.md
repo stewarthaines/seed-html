@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- LCD games extension: playable games in the style of 1980s pocket LCD games, made from your own drawing and rules, for fixed-layout books. A complete game comes with it to play and change.
+
 ### Changed
 
 - A book's transform scripts and generators now run without access to your other books, your saved sign-ins or the network.

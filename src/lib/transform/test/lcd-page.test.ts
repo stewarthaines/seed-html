@@ -129,6 +129,10 @@ describe('the page', () => {
   });
 });
 
+it('has no property EPUB stylesheets forbid', () => {
+  expect(source('lcd.css')).not.toMatch(/[{;]\s*(direction|unicode-bidi)\s*:/);
+});
+
 describe('the sample', () => {
   const generate = new Function(`${source('lcd-sample.js')}\nreturn generateText;`)() as (
     ctx: object,
