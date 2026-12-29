@@ -11,6 +11,9 @@
     readOnly?: boolean;
     extensionManager: ExtensionManager;
     onRemove: () => void;
+    /** Replace the book's copy with the server's. Development builds only. */
+    onUpdate?: () => void;
+    updating?: boolean;
   }
 
   const {
@@ -19,6 +22,8 @@
     readOnly = false,
     extensionManager,
     onRemove,
+    onUpdate,
+    updating = false,
   }: Props = $props();
 
   // State
@@ -111,6 +116,19 @@
       {/if}
     </span>
     <div class="extension-actions">
+      {#if import.meta.env.DEV && onUpdate}
+        <!-- Never in a released build, so not translated. -->
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          onclick={onUpdate}
+          disabled={updating || readOnly}
+          aria-label={`Update ${extension.name}`}
+          title="Replaces this book's copy, including changes made to it here"
+        >
+          {updating ? 'Updating…' : 'Update'}
+        </button>
+      {/if}
       <button
         type="button"
         class="btn btn-secondary btn-sm"
