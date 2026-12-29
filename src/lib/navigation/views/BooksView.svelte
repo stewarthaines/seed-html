@@ -45,6 +45,7 @@
     getPublishDirHandle,
     workspaceIdentifiers = {},
     onImportEpub,
+    onBookGot,
   }: {
     onListWorkspaces: () => Promise<WorkspaceInfo[]>;
     onCreateNewRequested: () => void;
@@ -66,6 +67,8 @@
     workspaceIdentifiers?: Record<string, string>;
     /** Get it: the plugin hands over the book it fetched. */
     onImportEpub?: ImportEpubHandler;
+    /** Get it is done and recorded; the app goes to the book. */
+    onBookGot?: () => void;
   } = $props();
 
   let workspaces = $state<WorkspaceInfo[]>([]);
@@ -153,6 +156,10 @@
     const answer = await awaitGotBook(requestId);
     if (answer.outcome === 'failed') {
       showToast(answer.error || $t('Could not read that file'), 'error');
+    }
+    if (answer.outcome === 'imported' || answer.outcome === 'opened') {
+      onBookGot?.();
+      return;
     }
     await loadWorkspaces();
   }
