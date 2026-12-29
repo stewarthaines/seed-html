@@ -21,9 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A book's transform scripts and generators now run without access to your other books or your saved sign-ins.
 - A book that comes from someone else asks before running scripts this browser doesn't know, and an update to a shared book asks again only when it brings a new one. Books already in your browser run theirs as before.
+- READ.html's question about a book's interactive features says what they can reach, and is asked again when an update comes from a different site than the book did.
+- READ.html also asks about a book that has interactive features without declaring them.
 
 ### Fixed
 
+- In READ.html, a book whose interactive features are off can no longer run scripts hidden in frames, links or other files.
 - In READ.html, links between pages work in fixed-layout books.
 - A book you fetch with Get it now offers Update when a newer copy appears where it came from.
 
