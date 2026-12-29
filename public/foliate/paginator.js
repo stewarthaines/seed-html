@@ -773,6 +773,10 @@ export class Paginator extends HTMLElement {
     }
     render() {
         if (!this.#view) return
+        // [SEED patch] A resize while the section is still loading gets here
+        // before its document has a root or a body to lay out. The view
+        // renders itself once it has loaded.
+        if (!this.#view.document?.body) return
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,
