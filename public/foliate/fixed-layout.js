@@ -76,6 +76,8 @@ export class FixedLayout extends HTMLElement {
         element.setAttribute('dir', 'ltr')
         const iframe = document.createElement('iframe')
         element.append(iframe)
+        // READ.html patch: kept for getContents(). VENDORED.md #11.
+        iframe.sectionIndex = index
         Object.assign(iframe.style, {
             border: '0',
             display: 'none',
@@ -326,7 +328,9 @@ export class FixedLayout extends HTMLElement {
     getContents() {
         return Array.from(this.#root.querySelectorAll('iframe'), frame => ({
             doc: frame.contentDocument,
-            // TODO: index, overlayer
+            // READ.html patch: which section the page shows. VENDORED.md #11.
+            index: frame.sectionIndex,
+            // TODO: overlayer
         }))
     }
     destroy() {

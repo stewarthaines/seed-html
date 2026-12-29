@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In READ.html, links between pages work in fixed-layout books.
 - A book you fetch with Get it now offers Update when a newer copy appears where it came from.
 
 ## [0.38.0] - 2026-12-26
