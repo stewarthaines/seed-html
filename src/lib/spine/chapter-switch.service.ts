@@ -154,7 +154,7 @@ export async function performSwitch(deps: PerformSwitchDeps): Promise<SwitchResu
  * process/PREVIEW_HOT_RELOAD.md). A missing/malformed manifest or fragment
  * skips that extension; any broader failure yields no head and no rules.
  */
-async function collectExtensionPreviewHeads(
+export async function collectExtensionPreviewHeads(
   extensionManager: ExtensionManager,
   fileStorage: FileStorageAPI,
   workspaceId: string,

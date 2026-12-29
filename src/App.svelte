@@ -1620,7 +1620,8 @@
   // (e.g. a CSS theme written to OEBPS/) in the OPF manifest, then re-link them
   // into existing chapters. Idempotent: an asset already in the manifest is skipped.
   const handleExtensionAssets = async (
-    assets: Array<{ target: string; media?: string }>
+    assets: Array<{ target: string; media?: string }>,
+    options: { rerender?: boolean } = {}
   ): Promise<void> => {
     if (!appState || !currentWorkspaceState) return;
 
@@ -1641,10 +1642,25 @@
 
     // A new stylesheet only reaches existing chapters once their stored XHTML is
     // regenerated (the packager zips stored files as-is).
-    if (addedStylesheet) {
+    if (options.rerender) {
+      reportFailedRenders(await renderChapters(workspace.id));
+    } else if (addedStylesheet) {
       await regenerateAllChapters(workspace.id);
     }
   };
+
+  /** A chapter that fails keeps its last saved XHTML; the author hears which. */
+  function reportFailedRenders(results: ChapterRenderResult[]): void {
+    const failed = results.filter(result => result.status === 'failed').map(r => r.id);
+    if (failed.length === 0) return;
+    showToast(
+      $t('These chapters could not be re-rendered and keep their last version: {ids}', {
+        ids: failed.join(', '),
+      }),
+      'error',
+      10000
+    );
+  }
 
   // Regenerate every editor-authored chapter's stored XHTML so manifest changes
   // (notably a newly added stylesheet) are linked into each chapter's <head>.
@@ -2167,18 +2183,7 @@
 
     try {
       if (opts?.rerender) {
-        // A chapter that fails keeps its last saved XHTML; the author hears which.
-        const results = await renderChapters(workspaceId, undefined, opts.onRenderProgress);
-        const failed = results.filter(result => result.status === 'failed').map(r => r.id);
-        if (failed.length > 0) {
-          showToast(
-            $t('These chapters could not be re-rendered and keep their last version: {ids}', {
-              ids: failed.join(', '),
-            }),
-            'error',
-            10000
-          );
-        }
+        reportFailedRenders(await renderChapters(workspaceId, undefined, opts.onRenderProgress));
         if (!currentWorkspaceState) return;
       }
 
