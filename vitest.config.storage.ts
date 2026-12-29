@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+// An instance's own `include` adds to the shared one, so leave the rest out.
+const ALL_BUT_EXITS = ['src/lib/**/!(transform-exits).browser.test.ts'];
+
 /**
  * Browser-mode suites, for what only a real browser can show: what a book's
  * script can reach from the transform frame, what runs in a held book, and the storage backends (real Chromium
@@ -12,11 +15,17 @@ export default defineConfig({
   test: {
     name: 'storage',
     include: ['src/lib/{storage,infrastructure,preview}/**/*.browser.test.ts'],
+    globalSetup: ['src/lib/test/outside-server.ts'],
     browser: {
       enabled: true,
       headless: true,
       provider: 'playwright',
-      instances: [{ browser: 'chromium' }],
+      instances: [
+        { browser: 'chromium' },
+        // Browsers differ in what a policy stops, so the ways out are tried in each.
+        { browser: 'firefox', exclude: ALL_BUT_EXITS },
+        { browser: 'webkit', exclude: ALL_BUT_EXITS },
+      ],
     },
   },
 });

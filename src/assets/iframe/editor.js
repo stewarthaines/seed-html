@@ -5,9 +5,18 @@
  * with timeout protection and comprehensive error handling.
  *
  * This script runs inside the fenced iframe made by TransformEngine
- * (src/lib/infrastructure/transform-engine.ts), which has its own origin and no
- * network. It talks to the app only over the MessagePort the app hands it.
+ * (src/lib/infrastructure/transform-engine.ts), which has its own origin and a
+ * policy that blocks the network. It talks to the app only over the MessagePort
+ * the app hands it.
  */
+
+// WebRTC reaches the network and no policy covers it, so it goes before any of
+// the book's code arrives. A frame a script makes can't bring it back: the
+// policy runs no script there but this one.
+for (const name of Object.getOwnPropertyNames(window)) {
+  if (/RTC/.test(name)) delete window[name];
+}
+if ('RTCPeerConnection' in window) throw new Error('WebRTC could not be removed');
 
 /**
  * Transform execution environment with sandboxing and error handling
