@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A Picklets extension for fixed-layout books: pages of layered pictures that move as the reader drags a thumb.
+
 ### Changed
 
 - A book's transform scripts and generators now run without access to your other books or your saved sign-ins.

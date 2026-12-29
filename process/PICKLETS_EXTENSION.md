@@ -1,6 +1,6 @@
 # Picklets: an extension that brings its own editor
 
-Status: direction agreed 2026-12-29 (the extension carries the editor); reviewed by Fable and corrected the same day. Nothing is built. Written against `4a2718d`.
+Status: direction agreed 2026-12-29 (the extension carries the editor); reviewed by Fable and corrected the same day. Phase 0 is on `main`; phase 1 is built (branch `picklets-extension`). Written against `4a2718d`.
 
 ## Summary
 
@@ -211,7 +211,7 @@ So the rule would be: **an extension's editor edits that extension's own block. 
 Each phase is useful if the next is never built.
 
 0. **The Update button.** Small, separate, and it speeds up everything after it.
-1. **The extension, without an editor.** The parser, transform, `picklets.css` and drag script, including the hidden link that turns the page. The styles must live under `.picklet`, because this book's copy is in `page.css` and assumes it owns the page. Add unit tests, a sample chapter, an entry in the known-scripts list and an `enhances` selector.
+1. **The extension, without an editor.** Built 2026-12-29 in `extensions/picklets/`, with the notation in its `SYNTAX.md`. Two differences from this plan: the page is the book's own size, with the thumb in its bottom right corner, and the sample is a generator that lays out pictures already in the book, since an extension can't bring sample pictures without shipping them in every book. The parser, transform, `picklets.css` and drag script, including the hidden link that turns the page. The styles must live under `.picklet`, because this book's copy is in `page.css` and assumes it owns the page. Add unit tests, a sample chapter, an entry in the known-scripts list and an `enhances` selector.
 2. **Convert "Mummy in the house!"** with the existing converter, adapted to read its JSON, as a private test. It is Peter Nishitani's work, so publishing it would need their permission. It has 19 pages, 140 layers and off-centre turning points. Decide on `hidden` here.
 3. **The editor.** First the app side: the `editors` field, the frame, the messages, moving between pages, and undo. Prove it with a trivial editor that only moves one layer. If the frame or the messages turn out badly, fall back to B there. Then build the full editor. Update `docs/EXTENSIONS.md` and `src/lib/extensions/API.md`, and record the editor contract in `DECISIONS.md`.
 

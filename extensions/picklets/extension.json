@@ -1,0 +1,36 @@
+{
+  "id": "picklets",
+  "name": "Picklets",
+  "description": "Pages of layered pictures that move as the reader drags a thumb, for fixed-layout books.",
+  "category": "code-blocks",
+  "enhances": ".picklet",
+  "licenseName": "MIT",
+  "scripts": ["picklet-notation.js"],
+  "domTransforms": ["transformPicklets.js"],
+  "stage": "blocks",
+  "textTransforms": [],
+  "generators": [
+    {
+      "id": "picklet-sample",
+      "name": "Picklet Sample",
+      "description": "Insert a picklet page made from the pictures in the book.",
+      "script": "picklet-sample.js",
+      "options": [
+        {
+          "type": "select",
+          "name": "format",
+          "label": "Plain text wrapper",
+          "default": "markdown",
+          "options": [
+            { "value": "markdown", "label": "Markdown" },
+            { "value": "textile", "label": "Textile" }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    { "file": "picklets.js", "target": "Scripts/picklets.js", "media": "application/javascript" },
+    { "file": "picklets.css", "target": "Styles/picklets.css", "media": "text/css" }
+  ]
+}
