@@ -1,0 +1,44 @@
+---
+title: Storm Camp
+picture: Images/storm-camp.svg
+misses: 3
+pace: 750ms, 25 less each flame, 35 less each round, never under 380
+ready: Keep the fire in and the tent down. Press Start
+over: Washed out. Press Start
+---
+PLAYER camper
+# a is the clearing: tent at a0, fire at a6. b is the ridge: dry wood at b0, pine cones at b5.
+walk     a0-a6, b0-b5
+climb    a1 l1 b1, a5 l2 b5
+jump
+start    a3
+
+MOVERS
+# the wind blows from the fire towards the tent
+gear     a5-a1                          chance 30%, gap 4
+branch   x2 y2 b2, x3 y3 b3, x4 y4 b4   chance 45%, gap 3 overall
+gust     g9 g8 g7 g6 g5 g4 g3 g2 g1 a0  chance 9%
+
+COUNTERS
+log      1-1
+flame    1-4
+cones    1-1
+night    1-6 counts rounds
+
+CLOCK
+soak     1-6 over 45s, 3 less each round, never under 30, warns from 5
+
+RULES
+camper reaches b0 without log    add log
+camper reaches b5 without cones  score 3, add cones
+camper reaches a6 with log       score 5, clear log, clear cones, add flame, restart soak
+flame is full                    show cocoa in turn for 2s, score 10, clear flame, next round
+gear passes camper jumping       score 1
+gear passes camper               miss, say "Bowled over!", clear log, clear cones
+branch meets camper              miss, say "Timber!", clear log, clear cones
+gust passes camper               score 1, show hold for 500ms
+gust misses camper at a0         miss, say "There goes the tent!", clear log, clear cones
+soak ends                        miss, say "The fire is out!", restart soak
+
+OPENING
+camper-a3-jump gear-a3 branch-y3 gust-g4 log-1 flame-1 flame-2 night-1 soak-3 score-4-a score-4-b score-4-c

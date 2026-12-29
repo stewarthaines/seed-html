@@ -1,0 +1,67 @@
+{
+  "id": "lcd",
+  "name": "LCD games",
+  "description": "Playable games in the style of 1980s pocket LCD games, made from your own drawing and rules, for fixed-layout books.",
+  "category": "code-blocks",
+  "enhances": ".lcd-game",
+  "url": "https://github.com/stewarthaines/seed-html/blob/main/extensions/lcd/SYNTAX.md",
+  "licenseName": "MIT",
+  "scripts": [
+    "parse.js",
+    "drawing.js",
+    "engine.js"
+  ],
+  "generators": [
+    {
+      "id": "lcd-sample",
+      "name": "LCD Game Sample",
+      "description": "Insert Peak Load, a complete game, to play and to change.",
+      "script": "lcd-sample.js",
+      "options": [
+        {
+          "type": "select",
+          "name": "format",
+          "label": "Plain text wrapper",
+          "default": "markdown",
+          "options": [
+            {
+              "value": "markdown",
+              "label": "Markdown"
+            },
+            {
+              "value": "textile",
+              "label": "Textile"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "domTransforms": [
+    "transformLcd.js"
+  ],
+  "stage": "blocks",
+  "textTransforms": [],
+  "assets": [
+    {
+      "file": "engine.js",
+      "target": "Scripts/lcd-engine.js",
+      "media": "application/javascript"
+    },
+    {
+      "file": "player.js",
+      "target": "Scripts/lcd-player.js",
+      "media": "application/javascript"
+    },
+    {
+      "file": "lcd.css",
+      "target": "Styles/lcd.css",
+      "media": "text/css"
+    },
+    {
+      "file": "peak-load.svg",
+      "target": "Images/peak-load.svg",
+      "media": "image/svg+xml"
+    }
+  ]
+}

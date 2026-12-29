@@ -1,0 +1,321 @@
+// Peak Load: the rules, with no DOM. Runs as a classic script in the book and in
+// Node for the tests. Like a 1980s LCD game, everything is a fixed shape that is
+// on or off; segments() says which are on.
+(function (root) {
+  'use strict';
+  const LAST = 7; // columns 0..7; the ends are safe, with ladders and the battery bank
+  const DRIP_COLS = [2, 4, 6];
+  // Which floor each ladder joins to the one above, and in which column.
+  // Ladder 1 crosses the hinge.
+  const LADDERS = [7, 0, 7];
+  // Creatures walk towards the worker's way through each floor.
+  const LANES = {
+    0: { from: 6, to: 1, dir: -1 },
+    1: { from: 1, to: 6, dir: 1 },
+    3: { from: 1, to: 6, dir: 1 },
+  };
+  const CELLS = 4;
+  const MISSES = 3;
+  const TIMES = { miss: 1400, fit: 900, lit: 2800, gas: 2000 };
+  const SUN_STEPS = 7; // places the sun shows before the evening peak
+  const RACKS = 6;
+  const SUN_CLOSE = 5; // from here on it flashes and an alarm sounds
+  // An early press is kept until the worker lands. An early jump is kept only
+  // briefly, so a double tap doesn't jump twice.
+  const EARLY_JUMP_MS = 350;
+  // Nothing moves past the worker sooner than this after they step up to it.
+  const FAIR_MS = 500;
+
+  class Game {
+    constructor(random = Math.random) {
+      this.random = random;
+      this.reset();
+      this.state = 'ready';
+    }
+
+    reset() {
+      this.score = 0;
+      this.misses = 0;
+      this.cells = 0;
+      this.fitted = 0;
+      this.sounds = [];
+      this.newSun();
+      this.place(0);
+      this.clearHazards();
+    }
+
+    place(floor) {
+      this.worker = { floor, col: 0, ladder: null, air: 0, rest: 0, here: 0 };
+      this.early = null;
+    }
+
+    newSun() {
+      this.sun = 0;
+      this.sinceSun = 0;
+    }
+
+    /** Evenings saved so far; the pace eases after each one, then climbs higher. */
+    get round() {
+      return Math.floor(this.fitted / CELLS);
+    }
+
+    /** How long before the sun is down. */
+    get sunMs() {
+      return Math.max(90000, 180000 - 15000 * this.round);
+    }
+
+    clearHazards() {
+      this.creatures = { 0: [], 1: [], 3: [] };
+      this.drips = new Map();
+      this.sinceStep = 0;
+      this.phase = 0;
+    }
+
+    get stepMs() {
+      return Math.max(280, 800 - 35 * this.round - 25 * (this.fitted % CELLS));
+    }
+
+    start() {
+      this.reset();
+      this.enter('play');
+      this.sounds.push('start');
+    }
+
+    enter(state) {
+      this.state = state;
+      this.stateMs = 0;
+    }
+
+    press(action) {
+      if (this.state === 'ready' || this.state === 'over') {
+        if (action === 'start' || action === 'jump') this.start();
+        return;
+      }
+      if (this.state !== 'play') return;
+      const k = this.worker;
+      if (k.air > 0 || (action === 'jump' && k.rest > 0)) {
+        this.early = { action, ms: action === 'jump' ? EARLY_JUMP_MS : Infinity };
+        return;
+      }
+      this.early = null;
+      if (k.ladder !== null) {
+        const floor = action === 'up' ? k.ladder + 1 : action === 'down' ? k.ladder : null;
+        if (floor === null) return;
+        k.floor = floor;
+        k.ladder = null;
+      } else if (action === 'jump') {
+        // Long enough that a creature right in front always passes underneath.
+        k.air = this.stepMs + 60;
+        this.sounds.push('jump');
+        return;
+      } else if ((action === 'left' && k.col > 0) || (action === 'right' && k.col < LAST)) {
+        const to = k.col + (action === 'left' ? -1 : 1);
+        if (this.blocked(k.floor, k.col, to)) return;
+        k.col = to;
+      }
+      else if (action === 'up' && LADDERS[k.floor] === k.col) k.ladder = k.floor;
+      else if (action === 'down' && k.floor > 0 && LADDERS[k.floor - 1] === k.col)
+        k.ladder = k.floor - 1;
+      else return;
+      this.sounds.push('move');
+      k.here = 0;
+      if (this.dripped()) this.miss();
+      else if (k.floor === 3 && k.col === 0) this.fit();
+    }
+
+    update(ms) {
+      this.stateMs = (this.stateMs || 0) + ms;
+      if (this.state === 'play') {
+        const k = this.worker;
+        k.rest = Math.max(0, k.rest - ms);
+        k.here += ms;
+        this.sinceStep += ms;
+        // A quarter of the shapes move on each beat, as on the old hardware.
+        while (this.state === 'play' && this.sinceStep >= this.stepMs / 4) {
+          this.sinceStep -= this.stepMs / 4;
+          this.stepLane(this.phase);
+          this.phase = (this.phase + 1) % 4;
+        }
+        if (this.state === 'play' && k.air > 0) {
+          k.air = Math.max(1, k.air - ms);
+          // Stay up until whatever is in front has gone past.
+          if (k.air <= 1 && !this.facing()) {
+            k.air = 0;
+            k.rest = 150;
+          }
+        }
+        if (this.state === 'play') this.pressEarly(ms);
+        if (this.state === 'play') this.sink(ms);
+      } else if (this.state === 'miss' && this.stateMs >= TIMES.miss) {
+        if (this.misses >= MISSES) {
+          this.enter('over');
+          this.sounds.push('over');
+        } else {
+          this.place(this.worker.floor >= 2 ? 2 : 0);
+          this.clearHazards();
+          this.enter('play');
+        }
+      } else if (this.state === 'gas' && this.stateMs >= TIMES.gas) {
+        if (this.misses >= MISSES) {
+          this.enter('over');
+          this.sounds.push('over');
+        } else {
+          // The cells already fitted stay, and the worker carries on from here.
+          this.clearHazards();
+          this.newSun();
+          this.enter('play');
+        }
+      } else if (this.state === 'fit' && this.stateMs >= TIMES.fit) {
+        this.cells += 1;
+        this.fitted += 1;
+        this.add(5);
+        if (this.cells === CELLS) {
+          this.add(20);
+          this.enter('lit');
+          this.sounds.push('lit');
+        } else this.again();
+      } else if (this.state === 'lit' && this.stateMs >= TIMES.lit) {
+        this.cells = 0;
+        this.newSun();
+        this.again();
+      }
+    }
+
+    /** Act on a press that came too early, once the worker is ready for it. */
+    pressEarly(ms) {
+      if (!this.early) return;
+      const { action } = this.early;
+      this.early.ms -= ms;
+      if (this.early.ms <= 0) this.early = null;
+      else if (this.worker.air === 0 && (action !== 'jump' || this.worker.rest === 0)) this.press(action);
+    }
+
+    sink(ms) {
+      this.sinceSun += ms;
+      if (this.sinceSun < this.sunMs / SUN_STEPS) return;
+      this.sinceSun = 0;
+      this.sun += 1;
+      if (this.sun === SUN_STEPS) this.gas();
+      else if (this.sun >= SUN_CLOSE) this.sounds.push('horn');
+    }
+
+    gas() {
+      this.misses += 1;
+      Object.assign(this.worker, { air: 0, rest: 0 });
+      this.early = null;
+      this.enter('gas');
+      this.sounds.push('gas');
+    }
+
+    again() {
+      this.place(0);
+      this.clearHazards();
+      this.enter('play');
+    }
+
+    fit() {
+      this.enter('fit');
+      this.sounds.push('fit');
+    }
+
+    miss() {
+      this.misses += 1;
+      this.enter('miss');
+      this.sounds.push('miss');
+    }
+
+    add(points) {
+      this.score = Math.min(9999, this.score + points);
+    }
+
+    stepLane(floor) {
+      if (floor === 2) {
+        this.stepDrips();
+        if (this.dripped()) this.miss();
+      } else {
+        const k = this.worker;
+        const passing = k.floor === floor && this.facing();
+        if (passing && k.air === 0) {
+          // It waits a beat for a worker who has only just stepped up to it.
+          if (k.here >= FAIR_MS) this.miss();
+          return;
+        }
+        const { from, to, dir } = LANES[floor];
+        const moved = this.creatures[floor].filter(c => c !== to).map(c => c + dir);
+        const clear = moved.every(c => Math.abs(c - from) >= 3);
+        // Nothing appears right beside the worker.
+        const beside = k.floor === floor && k.ladder === null && Math.abs(k.col - from) <= 1;
+        if (clear && !beside && this.random() < 0.45) moved.push(from);
+        this.creatures[floor] = moved;
+        if (passing) {
+          this.add(1);
+          this.sounds.push('clear');
+        }
+      }
+      if (floor === 2 ? this.drips.size : this.creatures[floor].length) this.sounds.push(`tick${floor}`);
+    }
+
+    stepDrips() {
+      for (const col of DRIP_COLS) {
+        const at = this.drips.get(col);
+        if (at === undefined) {
+          if (this.random() < 0.35) this.drips.set(col, 0);
+        } else if (at === 2) this.drips.delete(col);
+        else this.drips.set(col, at + 1);
+      }
+    }
+
+    // A creature in a column stands just in front of a worker in that column, so
+    // seeing one there is the warning. It blocks their way, and hits only by
+    // moving past them while they are on the ground.
+
+    /** Is a creature right in front of the worker? */
+    facing() {
+      const k = this.worker;
+      return k.ladder === null && (this.creatures[k.floor] || []).includes(k.col);
+    }
+
+    /** Is a creature standing between two neighbouring columns? */
+    blocked(floor, a, b) {
+      const lane = LANES[floor];
+      if (!lane) return false;
+      return this.creatures[floor].includes(lane.dir < 0 ? Math.min(a, b) : Math.max(a, b));
+    }
+
+    /** Jumping doesn't help with a drip, which falls from above. */
+    dripped() {
+      const k = this.worker;
+      return k.ladder === null && k.floor === 2 && this.drips.get(k.col) === 2;
+    }
+
+    takeSounds() {
+      return this.sounds.splice(0);
+    }
+
+    segments() {
+      const on = new Set();
+      const k = this.worker;
+      const blinkOff = this.state === 'miss' && Math.floor(this.stateMs / 175) % 2 === 1;
+      if (this.state === 'fit') on.add('fit');
+      else if (this.state !== 'lit' && !blinkOff) {
+        if (k.ladder !== null) on.add(`l-${k.ladder}`);
+        else on.add(`${k.air > 0 ? 'j' : 'k'}-${k.floor}-${k.col}`);
+      }
+      for (const floor of [0, 1, 3])
+        for (const c of this.creatures[floor]) on.add(`c-${floor}-${c}`);
+      for (const [col, at] of this.drips) on.add(`d-${col}-${at}`);
+      for (let i = 0; i < this.cells; i++) on.add(`cell-${i}`);
+      for (let i = 0; i < this.misses; i++) on.add(`miss-${i}`);
+      if (this.state === 'lit') {
+        const sweep = Math.floor(this.stateMs / 200);
+        for (let i = 0; i < 4; i++) if (sweep >= 6 ? sweep % 2 === 0 : i <= sweep) on.add(`beam-${i}`);
+      } else if (this.state === 'gas') on.add('gas');
+      else if (this.sun < SUN_CLOSE || this.state !== 'play' || this.sinceSun % 600 < 420) on.add(`s-${this.sun}`);
+      // The data centre grows: one more rack is busy each round.
+      for (let i = 0; i < Math.min(RACKS, this.round + (this.state === 'lit' ? 0 : 1)); i++) on.add(`r-${i}`);
+      return on;
+    }
+  }
+
+  root.PeakLoad = { Game, LAST, DRIP_COLS, LADDERS, LANES, CELLS, MISSES, SUN_STEPS };
+})(globalThis);

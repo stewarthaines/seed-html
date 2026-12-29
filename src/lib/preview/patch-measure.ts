@@ -25,6 +25,8 @@ export const PHASE0_ENHANCES = [
   // puzzlescript
   '.puzzlescript',
   '.when-solved',
+  // lcd
+  '.lcd-game',
   // reader-choices
   '.rc-scope[data-rc-scope]',
   '.rc-choose',

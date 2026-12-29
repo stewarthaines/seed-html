@@ -1,0 +1,37 @@
+---
+title: Night Turn
+picture: Images/night-turn.svg
+misses: 3
+pace: 750ms, 20 less each book, 45 less each round, never under 310
+ready: Ten o'clock. Your turn in the box. Press Start
+over: Relieved of duty. Press Start
+---
+PLAYER signalman
+# levers at a1 (down line), a2 (branch), a4 (up line)
+walk     a1-a4
+start    a2
+jump
+
+MOVERS
+# down express, branch goods (a long slow approach), up mail
+train    p1 p2 p3 p4 a1, q1 q2 q3 q4 q5 q6 a2, r1 r2 r3 r4 a4    chance 40%, gap 3 overall
+cat      a5 a4 a3 a2 a1 a0    chance 12%
+
+COUNTERS
+book     1-6
+rack     1-6 counts rounds
+
+CLOCK
+night    1-8    over 70s, warns from 8
+
+RULES
+train passes signalman jumping    score 1, add book
+train passes signalman            score 1, add book
+train ends                        miss, say "Train held at signals", show lamp here for 1400ms
+cat passes signalman jumping      score 1
+cat passes signalman              miss, say "You trod on the cat", show yowl here for 1200ms
+book is full                      clear book, score 3
+night ends                        show dawn in turn for 2500ms hiding cat, say "Daylight. Next night turn", score 10, next round, restart night, clear movers, go to start
+
+OPENING
+signalman-a2 train-p3 train-q2 cat-a4 night-3 book-1 book-2 score-4-b score-4-c

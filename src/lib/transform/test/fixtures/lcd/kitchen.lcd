@@ -1,0 +1,38 @@
+---
+title: Service!
+picture: Images/service.svg
+misses: 3
+pace: 780ms, 20 less each plate, 30 less each round, never under 380
+ready: Press Start to open the kitchen
+over: Kitchen closed. Press Start
+---
+PLAYER cook
+walk     a0-a3
+start    a2
+covers   a1: f1 b1, a2: f2 b2, a3: f3 b3   # front pans and back hobs
+
+MOVERS
+# a crepe is tossed from pan to pan along the front, then on to the pass
+crepe    k4 j3 f3 u3 v3 f2 u2 v2 f1 u1 p0    chance 60%, gap 8
+# a pot on the back hobs: simmer, steam, rattle, froth, over
+pot      s2 t2 r2 q2 b2, s3 t3 r3 q3 b3    chance 25%, gap 6 overall
+
+COUNTERS
+plate    1-4
+star     1-6 counts rounds
+
+CLOCK
+candle   1-6 over 24s, 1 less each round, never under 15, warns from 5
+
+RULES
+crepe misses cook at f1 or f2 or f3    miss, show flop here for 1200ms, say "Dropped it!"
+crepe passes cook       score 1
+crepe ends              score 2, add plate
+pot passes cook         score 2
+pot ends                miss, show spill here for 1200ms, say "Boiled over!"
+cook reaches a0         restart candle
+candle ends             miss, show walkout for 1200ms, say "Table walked out!", restart candle
+plate is full           show diner in turn for 2s, score 5, clear plate, clear movers, restart candle, next round
+
+OPENING
+cook-a2 crepe-f2 pot-r3 plate-1 plate-2 candle-3 star-1 score-3-b score-3-c score-4-a score-4-b score-4-c score-4-d score-4-e score-4-f
