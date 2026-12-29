@@ -76,6 +76,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[Mermaid](extensions/mermaid/)**: Turns Mermaid code blocks into self-contained SVG diagrams: flowcharts, sequence, class and state diagrams, pie charts and Gantt charts.
 - **[Neumes](extensions/neumes/)**: Turns lines of direction marks and syllables in code blocks into manuscript-style singing notation.
 - **[PuzzleScript](extensions/puzzlescript/)**: Playable puzzle games in the page, written in PuzzleScript, with a picture of the first level where a reading app runs no scripts.
+- **[Scintillascope](extensions/scintillascope/)**: Pages that keep painting themselves, from a swatch image and a few lines of settings, for fixed-layout books.
 
 #### Chapter content
 

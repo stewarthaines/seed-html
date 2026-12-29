@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - LCD games extension: playable games in the style of 1980s pocket LCD games, made from your own drawing and rules, for fixed-layout books. A complete game comes with it to play and change.
+- Scintillascope extension: pages that keep painting themselves, from a swatch image and a few lines of settings, for fixed-layout books.
 
 ### Changed
 

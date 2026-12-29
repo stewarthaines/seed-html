@@ -1,0 +1,123 @@
+// Works out and paints a scintillascope's marks. The same step always paints the
+// same marks, so a page can be painted ahead of time and carried on from there.
+(function (root) {
+  'use strict';
+  /** Points kept around each ring, each a red, green and blue byte. */
+  const POINTS = 1024;
+  const clamp = n => Math.min(1, Math.max(0, n));
+
+  /**
+   * The colours around one oscillator's ring, clockwise from the top.
+   * @param {{ width: number, height: number, data: ArrayLike<number> }} image
+   */
+  function sampleRing(image, { ring, centre }) {
+    const out = new Uint8Array(POINTS * 3);
+    const at = (n, size) => Math.min(size - 1, Math.max(0, Math.floor((n / 512) * size)));
+    for (let i = 0; i < POINTS; i++) {
+      const angle = (i / POINTS) * 2 * Math.PI;
+      const x = at(centre[0] + ring * Math.sin(angle), image.width);
+      const y = at(centre[1] - ring * Math.cos(angle), image.height);
+      const from = (y * image.width + x) * 4;
+      for (let c = 0; c < 3; c++) out[i * 3 + c] = image.data[from + c];
+    }
+    return out;
+  }
+  const pack = bytes => btoa(String.fromCharCode(...bytes));
+  const unpack = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+  class Painting {
+    /**
+     * @param {object} def - from parse.js
+     * @param {Record<string, Uint8Array>} rings - by oscillator name
+     * @param {Record<string, HTMLImageElement>} sheets - loaded sprite sheets, by the names the block gives them
+     */
+    constructor(def, rings, sheets = {}) {
+      this.def = def;
+      this.rings = rings;
+      this.sheets = sheets;
+      this.step = 0;
+    }
+
+    /**
+     * What every oscillator reads at a step: name to [red, green, blue], 0 to 1.
+     * Each brush makes one mark a step, and there are def.marks steps a second.
+     */
+    readings(step) {
+      const out = {};
+      for (const { name, speed, start } of this.def.oscillators) {
+        const turns = start / 360 + (speed * step) / (this.def.marks * this.def.turn);
+        const place = (((turns % 1) + 1) % 1) * POINTS;
+        const i = Math.floor(place) % POINTS;
+        const next = (i + 1) % POINTS;
+        const part = place - Math.floor(place);
+        const ring = this.rings[name];
+        out[name] = [0, 1, 2].map(c => (ring[i * 3 + c] * (1 - part) + ring[next * 3 + c] * part) / 255);
+      }
+      return out;
+    }
+
+    /** The marks of one step, in brush order: places and sizes as shares of the page. */
+    marks(step) {
+      const readings = this.readings(step);
+      const get = v => {
+        if (typeof v === 'number') return v;
+        const reading = readings[v.from][v.channel];
+        return (v.flip ? 1 - reading : reading) * v.times + v.plus;
+      };
+      return this.def.brushes.map(b => {
+        const mark = { x: get(b.at[0]), y: get(b.at[1]), opacity: clamp(get(b.opacity)), blend: b.blend };
+        if (b.kind === 'disc') return { ...mark, size: Math.max(0, get(b.size)), colour: b.colour.map(v => Math.round(clamp(get(v)) * 255)) };
+        const frames = b.grid[0] * b.grid[1];
+        const frame = typeof b.frame === 'number' ? b.frame - 1 : Math.min(frames - 1, Math.floor(clamp(get(b.frame)) * frames));
+        return { ...mark, sheet: b.sheet, grid: b.grid, frame, size: b.size.map(v => Math.max(0, get(v))), angle: get(b.angle), pivot: b.pivot.map(get) };
+      });
+    }
+
+    /** Fills the page with the background and goes back to the first step. */
+    clear(context, width, height) {
+      this.step = 0;
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'source-over';
+      context.fillStyle = this.def.background;
+      context.fillRect(0, 0, width, height);
+    }
+
+    /** Paints the next steps over what is there. A mark of size 1 is as wide as the page's shorter side. */
+    paint(context, width, height, steps) {
+      const unit = Math.min(width, height);
+      for (const end = this.step + steps; this.step < end; this.step++) {
+        for (const mark of this.marks(this.step)) {
+          if (!mark.opacity) continue;
+          context.globalAlpha = mark.opacity;
+          context.globalCompositeOperation = mark.blend;
+          if (mark.sheet) {
+            this.stamp(context, mark, mark.x * width, mark.y * height, unit);
+            continue;
+          }
+          context.fillStyle = `rgb(${mark.colour.join(',')})`;
+          context.beginPath();
+          context.arc(mark.x * width, mark.y * height, (mark.size * unit) / 2, 0, 2 * Math.PI);
+          context.fill();
+        }
+      }
+    }
+
+    /** Draws one frame of a sheet with its pivot at x, y, turned about that point. */
+    stamp(context, { sheet, grid: [across, down], frame, size, angle, pivot }, x, y, unit) {
+      const image = this.sheets[sheet];
+      const [from, tall] = [image.naturalWidth / across, image.naturalHeight / down];
+      const wide = size[0] * unit;
+      // One size keeps the frame's shape.
+      const high = size.length > 1 ? size[1] * unit : (wide * tall) / from;
+      if (!wide || !high) return;
+      context.save();
+      context.imageSmoothingQuality = 'high';
+      context.translate(x, y);
+      context.rotate(angle * 2 * Math.PI);
+      context.drawImage(image, (frame % across) * from, Math.floor(frame / across) * tall, from, tall, -pivot[0] * wide, -pivot[1] * high, wide, high);
+      context.restore();
+    }
+  }
+
+  root.Scintillascope = { POINTS, sampleRing, pack, unpack, Painting };
+})(globalThis);
