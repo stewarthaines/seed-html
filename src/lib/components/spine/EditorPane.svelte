@@ -51,6 +51,8 @@
   } from '$lib/import/import-media.js';
   import { showToast } from '$lib/stores/toast.svelte.js';
   import { insertIntoTextarea } from '$lib/editor/insert-text.js';
+  import { findBlock, newBlock } from '$lib/editor/fenced-block.js';
+  import type { ExtensionEditor } from '$lib/extensions/extension-editors.js';
   import { BASE_PREFIX } from '$lib/track-changes/base-snapshot.js';
   import { diffSegments, applySelectedHunks, markIntraLine } from '$lib/track-changes/hunks.js';
   import { persisted, asInt } from '$lib/state/persisted.svelte.js';
@@ -101,6 +103,8 @@
     workspaceService = null,
     settingsService = null,
     generatorRunner = null,
+    extensionEditors = [],
+    onOpenExtensionEditor,
     audioPluginUrl = null,
     photoPluginUrl = null,
     placeMapsPluginUrl = null,
@@ -161,6 +165,10 @@
     settingsService?: SettingsService | null;
     /** Available generators + how to run them; null/empty hides the Generators control. */
     generatorRunner?: GeneratorRunner | null;
+    /** Editors the book's extensions bring for their own code blocks. */
+    extensionEditors?: ExtensionEditor[];
+    /** Put one of them in this pane's place, on the chapter's first such block. */
+    onOpenExtensionEditor?: (editor: ExtensionEditor) => void;
     /** Resolved iframe src for the audio clip panel plugin; when set it supersedes
         the built-in AudioClipEditor (which stays as the load-failure fallback). */
     audioPluginUrl?: string | null;
@@ -293,6 +301,45 @@
     if (!textarea) throw new Error(`${href} is not open`);
     textarea.setSelectionRange(0, textarea.value.length);
     insertIntoTextarea(textarea, css);
+  }
+
+  // An extension's editor needs a block to work on, so a chapter without one
+  // gets an empty one at the cursor first.
+  async function openExtensionEditor(editor: ExtensionEditor): Promise<void> {
+    if (!findBlock(textContent, editor.block)) {
+      const textarea = await showText();
+      if (!textarea) return;
+      const { at, text } = newBlock(textarea.value, textarea.selectionStart, editor.block);
+      textarea.setSelectionRange(at, at);
+      insertIntoTextarea(textarea, text);
+    }
+    activeInsertPanel = null;
+    onOpenExtensionEditor?.(editor);
+  }
+
+  /** The chapter text's textarea, brought back if the Changes view stands in for it. */
+  async function showText(): Promise<HTMLTextAreaElement | undefined> {
+    if (textContentPane === 1) showDiff1 = false;
+    else showDiff2 = false;
+    await tick();
+    return textContentPane === 1 ? pane1Textarea : pane2Textarea;
+  }
+
+  /**
+   * Turn what an extension's editor did to the chapter into one step of the
+   * browser's undo: the text goes quietly back to `before`, and the block is
+   * then replaced through the browser's editing.
+   */
+  async function takeEditedBlock(before: string, after: string, label: string): Promise<void> {
+    const textarea = await showText();
+    const block = findBlock(before, label);
+    if (!textarea || !block || textarea.value !== after) return;
+    textarea.value = before;
+    textarea.setSelectionRange(block.start, block.end);
+    insertIntoTextarea(
+      textarea,
+      after.slice(block.start, after.length - before.length + block.end)
+    );
   }
 
   // A recording from the audio plugin, or a map from the place-maps plugin,
@@ -1028,7 +1075,7 @@
   }
 
   // Export for parent component access
-  export { findAndSelectText, selectRange };
+  export { findAndSelectText, selectRange, takeEditedBlock };
 </script>
 
 <!-- Grouped <option>s for a file picker: the chapter plain text as a bare
@@ -1300,6 +1347,20 @@
         >
           {panel.label}
         </button>
+      {/if}
+
+      {#if textPaneActive}
+        {#each extensionEditors as editor (`${editor.extension}/${editor.id}`)}
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            onclick={() => openExtensionEditor(editor)}
+          >
+            {findBlock(textContent, editor.block)
+              ? $t('Edit {name}', { name: editor.name })
+              : $t('New {name}', { name: editor.name })}
+          </button>
+        {/each}
       {/if}
 
       {#if editorMode === 'single'}

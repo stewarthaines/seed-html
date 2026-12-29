@@ -19,6 +19,7 @@ The fields the manifest generator reads (`scripts/generate-extensions-manifest.j
 - `generators[]`: on-demand source producers, `{ id, name, script, options?, target?, license?, description? }`, each script exporting `generateText(ctx, options)`. `target` is the manifest href of a stylesheet (`Styles/theme.css`): the generator is then offered when that stylesheet is open, and what it returns replaces the whole file. The generator never creates the file, so an extension ships it in `assets[]`.
 - `assets[]`: files shipped inside the book, `{ file, target, media, license? }`, `target` relative to `OEBPS/` (`Scripts/x.js`, `Styles/x.css`, `Images/x.svg`). Reading-system scripts, stylesheets, icon files and fonts go here. A transform reads one back with `ctx.readManifestText(target)`.
 - `files[]`: data the transform reads at render time and the reader never needs (a schema, a lookup table), copied to `SOURCE/extensions/<id>/` and never packaged.
+- `editors[]`: visual editors for the extension's own code blocks, `{ id, name, block, scripts, styles?, api }`; see "An editor for your code block" below. List their files in `files[]` too, so that they reach the book. Read from the book's installed copy, not by the manifest generator.
 - `chapter`, `templates`: an optional sample chapter for new projects, and per-format insertion templates (`image`, `video`, `audioClip`).
 - `enhances`: for an extension whose reading-system scripts or preview head act on the chapter, a CSS selector for every element those scripts find in the document, including ones they only read (score-player reads the chapter's `h1`); `""` when they act on none. Read from the book's installed copy, not by the manifest generator. While the author types, the preview patches changes outside these elements in place, so the page keeps its scroll position and anything playing; a change that touches them, or any page carrying a script from an extension that declares nothing, is rewritten in full (`process/PREVIEW_HOT_RELOAD.md`).
 
@@ -28,7 +29,43 @@ An extension needs `id`, `name`, and at least one of scripts, transforms, genera
 
 1. **Transforms** run at render time in SEED.html, sandboxed in an iframe with no storage, and with the network blocked as far as browsers allow (in Safari a hostile transform could still leak its own book's text); file access goes through `ctx` (`TRANSFORM_CONTEXT.md`). They write the chapter's final markup. Whatever a reading-system script needs to know about the book (its identifier, where a file is, which chapter holds settings) is worked out here and written into the markup as attributes, because the script cannot work it out in the reader. The same source must give the same markup on every render: no times, random values or counters that outlive one chapter, or the preview sees a change where there is none.
 2. **Reading-system scripts** are `assets[]` the chapter links, and run wherever the book is read: SEED.html's preview, READ.html, Apple Books, Thorium and other EPUB reading systems. The rules in `docs/AGENT_AUTHORING.md` ("Reading-system JavaScript") apply: the chapter reads correctly with scripting off, controls are added by the script, features are detected, never assumed. Write classic scripts in ES2017-era syntax: Apple Books runs no module scripts. Key any saved state by the book's identifier, which the transform writes from `ctx.identifier` (score-player names an IndexedDB database for it, reader-choices a `localStorage` key), never by the page's path or origin alone: READ.html serves many books from one origin.
-3. **Generators** run on demand in the transform iframe and write source text, or the whole of one stylesheet.
+3. **Editors** run in a fenced frame of their own while the author has one open. They get one code block and the book's pictures, and no `ctx`.
+4. **Generators** run on demand in the transform iframe and write source text, or the whole of one stylesheet.
+
+## An editor for your code block
+
+An extension whose text is hard to write by hand can bring a visual editor for it. The author chooses **Edit** (or **New**, in a chapter without such a block) and it takes the text pane's place, with the preview still beside it. It stays open from chapter to chapter until they choose Done. `extensions/picklets/editor.js` is the worked example, and `src/lib/extensions/test/fixtures/one-layer/editor.js` the smallest one that works.
+
+```json
+"files": ["editor.js", "editor.css"],
+"editors": [
+  { "id": "picklet", "name": "Picklet", "block": "picklet", "scripts": ["picklet-notation.js", "editor.js"], "styles": ["editor.css"], "api": 1 }
+]
+```
+
+`block` is the label of the code block, fenced with backticks or tildes and not indented. The scripts load in order as classic scripts, into an empty page with the styles; then the app calls the `startEditor(port)` they define. Everything else goes over that `MessagePort`.
+
+From the app:
+
+- `{ type: 'open', page, text, size, images, dark, colors }`: show this. `page` is a number, new each time; `text` is the block without its fences; `size` is the fixed-layout page, `{ width, height }`, or null; `images` lists the book's pictures as `{ href, mediaType }`; `colors` has `background`, `panel`, `text`, `quietText`, `border`, `accent` and `focus`, as CSS colours. It comes for every chapter, and again when the text changes some other way, or when the pictures or the theme do.
+- `{ type: 'image', href, mediaType, bytes }`: a picture that was asked for, as an `ArrayBuffer`.
+
+From the editor:
+
+- `{ type: 'ready' }`: it can take messages. Without this within ten seconds the author gets the text back.
+- `{ type: 'change', page, text }`: the block's new text, after each finished change. The app saves and renders it as if it were typed. Don't hold changes back until Done: the author may go to another chapter at any time.
+- `{ type: 'want-image', href }`: a picture from the list.
+- `{ type: 'unreadable', page, line }`: the text has a line, counted from 1, that it can't follow. The author gets the text back with that line named. Never guess and overwrite it.
+- `{ type: 'done' }`: the author chose Done. The app turns everything done to the open chapter into one step of undo. Undo before that is the editor's own work.
+
+The rules:
+
+- Only the block can change. Text that would close it early is refused, and the page is sent again.
+- Write again only the lines the author changed, and share the code that reads them with the transform, so the two can't disagree.
+- The frame is fenced like a transform's: no storage, no network, no app page. `blob:` and `data:` addresses work.
+- Everything works by keyboard, and nothing depends on hovering.
+- `api` is the version of these messages. A book keeps the editor it was made with, so a message is never changed or taken away under the same number; an app that doesn't know the number doesn't offer the editor.
+- An editor that needs the network, a device or the whole book should be a plugin (`src/lib/plugins/API.md`).
 
 ## Naming a book file for a reading-system script: `data-src`
 

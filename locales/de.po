@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27\n"
-"PO-Revision-Date: 2026-12-27\n"
+"POT-Creation-Date: 2026-12-29\n"
+"PO-Revision-Date: 2026-12-29\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -191,11 +191,19 @@ msgstr "{n}/{total} automatisch aktualisiert"
 msgid "{name} copied — eject the device to finish adding the book"
 msgstr "{name} kopiert — Gerät auswerfen, um das Buch fertig hinzuzufügen"
 
+#: src/lib/components/spine/ExtensionEditorFrame.svelte
+msgid "{name} editor"
+msgstr ""
+
 #: src/lib/components/extensions/ExtensionItem.svelte
 #: src/lib/components/workspace/CreateProjectDialog.svelte
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "{name} website"
 msgstr "{name}-Website"
+
+#: src/lib/navigation/views/SpineView.svelte
+msgid "{name}: line {line} can’t be read."
+msgstr ""
 
 #: plugins/publish-to-remote/src/components/ValidationModal.svelte
 msgid "{path} (line {line}, col {col})"
@@ -1805,6 +1813,10 @@ msgstr "Bearbeiten"
 #: src/lib/components/SpineItem.svelte
 msgid "Edit {item}"
 msgstr "{item} bearbeiten"
+
+#: src/lib/components/spine/EditorPane.svelte
+msgid "Edit {name}"
+msgstr ""
 
 #: src/lib/components/EditSpineItemDialog.svelte
 msgid "Edit chapter"
@@ -3453,6 +3465,10 @@ msgstr "Berechtigung nötig"
 #: src/lib/components/metadata/SimpleMetadataView.svelte
 msgid "New"
 msgstr "Neu"
+
+#: src/lib/components/spine/EditorPane.svelte
+msgid "New {name}"
+msgstr ""
 
 #: src/lib/components/workspace/CreateProjectDialog.svelte
 #: src/lib/navigation/views/BooksView.svelte
@@ -5293,6 +5309,10 @@ msgstr "Texttransformation"
 
 #: src/App.svelte
 msgid "That file is a different book."
+msgstr ""
+
+#: src/lib/navigation/views/SpineView.svelte
+msgid "The {name} editor stopped working."
 msgstr ""
 
 #: plugins/accessible-pdf/src/host.ts

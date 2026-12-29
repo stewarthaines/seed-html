@@ -21,6 +21,11 @@
   import { createLatestWinsRunner } from '../../spine/latest-wins.js';
   import { parseLocaleTextPath } from '../../translations/editions.js';
   import EditorPane from '../../components/spine/EditorPane.svelte';
+  import ExtensionEditorFrame from '../../components/spine/ExtensionEditorFrame.svelte';
+  import type { ExtensionEditor } from '../../extensions/extension-editors.js';
+  import type { EditedText, EditorPage } from '../../extensions/editor-session.js';
+  import { findBlock } from '../../editor/fenced-block.js';
+  import { bookViewport } from '../../epub/fixed-layout.js';
   import {
     listGenerators,
     readGeneratorScript,
@@ -212,7 +217,12 @@
 
   // A chapter load reads the generators itself; this is for changes in between.
   $effect(() => {
-    if (settingsRevision > 0) untrack(() => void refreshGenerators());
+    if (settingsRevision > 0) {
+      untrack(() => {
+        void refreshGenerators();
+        void refreshExtensionEditors();
+      });
+    }
   });
 
   // What the editor's generator panel needs — runs through the preview manager so the
@@ -268,6 +278,8 @@
     pane1: { fileType: string; selectedFile?: string } | null;
     pane2: { fileType: string; selectedFile?: string } | null;
     mode: 'single' | 'dual';
+    /** The extension's editor that is open. */
+    editor?: { extension: string; id: string } | null;
   }
 
   // Complete pane state tracking including UI state (content for non-text files only)
@@ -322,8 +334,115 @@
   });
 
   // Simple reactive store variables - assigned imperatively in handleFileSelect
-  let pane1Store = $state<TextEditorStore | null>(null);
-  let pane2Store = $state<TextEditorStore | null>(null);
+  // Raw, because they are compared with the stores in fileContentStores.
+  let pane1Store = $state.raw<TextEditorStore | null>(null);
+  let pane2Store = $state.raw<TextEditorStore | null>(null);
+
+  // An extension's own editor (process/PICKLETS_EXTENSION.md) stands over the
+  // editor pane, outside the part a chapter load replaces, so it stays open from
+  // page to page. The chosen one is remembered with the panes.
+  let extensionEditors = $state<ExtensionEditor[]>([]);
+  let chosenEditor = $state<{ extension: string; id: string } | null>(
+    navigationStore.getViewData<SpineEditorConfig>('spine')?.editor ?? null
+  );
+  /** Counts the frames made: a new number replaces the frame. */
+  let editorFrame = $state(0);
+  let extensionEditorRef = $state<{ finish: () => EditedText | null } | null>(null);
+  /** It has a page to show; otherwise the text pane is there as usual. */
+  let editorShown = $state(false);
+
+  const openEditor = $derived(
+    // Offered while a book's scripts are held, too: the frame is fenced like the
+    // one transforms already run in, and its code sees less.
+    readOnly || !servicesInitialized
+      ? null
+      : (extensionEditors.find(
+          e => e.extension === chosenEditor?.extension && e.id === chosenEditor.id
+        ) ?? null)
+  );
+  const isChapterLoading = $derived(isLoading || (selectedItem?.id ?? null) !== selectedItemId);
+  /** The visible pane with the chapter's text, if either has it. */
+  const textPane = $derived(
+    paneState.pane1.fileType === 'text'
+      ? 1
+      : paneState.mode === 'dual' && paneState.pane2.fileType === 'text'
+        ? 2
+        : null
+  );
+  const editorImages = $derived(
+    workspace.opf.manifest
+      .filter(item => item.mediaType?.startsWith('image/'))
+      .map(({ href, mediaType }) => ({ href, mediaType }))
+  );
+  /** What the editor works on, or null when no text pane is open to take it back. */
+  const editorPage = $derived.by((): EditorPage | null => {
+    const store = textPane === 1 ? pane1Store : textPane === 2 ? pane2Store : null;
+    if (!store || !selectedItem) return null;
+    return { store, size: bookViewport(workspace.opf.metadata), images: editorImages };
+  });
+
+  function chooseEditor(editor: ExtensionEditor | null): void {
+    chosenEditor = editor && { extension: editor.extension, id: editor.id };
+    editorFrame += 1;
+    editorShown = false;
+    persistPaneConfiguration();
+  }
+
+  function openExtensionEditor(editor: ExtensionEditor): void {
+    clearTextPaneError();
+    chooseEditor(editor);
+  }
+
+  /** Bring the text back, with the editor's work on this page as one step of undo. */
+  async function closeExtensionEditor(): Promise<void> {
+    const block = openEditor?.block;
+    const edited = extensionEditorRef?.finish();
+    chooseEditor(null);
+    await tick();
+    const store = textPane === 1 ? pane1Store : pane2Store;
+    if (isChapterLoading || !block || !edited || edited.store !== store) return;
+    await editorPaneRef?.takeEditedBlock(edited.before, edited.after, block);
+  }
+
+  function setTextPaneError(message: string | null): void {
+    if (textPane === 1) pane1Error = message;
+    else if (textPane === 2) pane2Error = message;
+  }
+  /** The error an editor left on a page doesn't follow the author to the next. */
+  let editorError: string | null = null;
+  function clearTextPaneError(): void {
+    if (editorError !== null) {
+      if (pane1Error === editorError) pane1Error = null;
+      if (pane2Error === editorError) pane2Error = null;
+    }
+    editorError = null;
+  }
+  $effect(() => {
+    if (isChapterLoading) untrack(clearTextPaneError);
+  });
+
+  function handleUnreadableBlock(line: number): void {
+    const store = textPane === 1 ? pane1Store : pane2Store;
+    const block = store && openEditor && findBlock(store.getContent(), openEditor.block);
+    if (!block) return;
+    editorError = $t('{name}: line {line} can’t be read.', {
+      name: openEditor!.name,
+      line: block.firstLine + line - 1,
+    });
+    setTextPaneError(editorError);
+  }
+
+  function handleEditorFailed(): void {
+    const name = openEditor?.name ?? '';
+    void closeExtensionEditor();
+    editorError = $t('The {name} editor stopped working.', { name });
+    setTextPaneError(editorError);
+  }
+
+  const readEditorFile = (path: string) => fileStorage.readTextFile(workspace.id, path);
+  const readEditorImage = (href: string) =>
+    fileStorage.readFile(workspace.id, manifestHrefToPath(workspace.pathInfo.basePath, href));
+  const isOpenStore = (store: TextEditorStore) => [...fileContentStores.values()].includes(store);
 
   // Workspace change tracking for store cleanup
   let previousWorkspaceId: string | null = null;
@@ -485,6 +604,7 @@
     previewHeadContent = context.previewHeadContent;
     extensionPreviewHeadContent = context.extensionPreviewHead;
     previewPatchRules = context.previewPatchRules;
+    extensionEditors = context.editors;
 
     try {
       // Always include text content for current spine item
@@ -1126,6 +1246,7 @@
           }
         : null,
       mode: paneState.mode,
+      editor: chosenEditor && $state.snapshot(chosenEditor),
     };
 
     navigationStore.setViewData('spine', config);
@@ -1289,6 +1410,8 @@
   export function handlePreviewClick(
     event: CustomEvent<{ text: string; documentPosition: number; elementType: string }>
   ) {
+    // The text is out of reach while an extension's editor stands over it.
+    if (editorShown) return;
     if (editorPaneRef && typeof editorPaneRef.findAndSelectText === 'function') {
       editorPaneRef.findAndSelectText(event.detail);
     }
@@ -1558,6 +1681,20 @@
 
   // Debug functions removed
 
+  /** An extension was added, updated or removed: re-read the editors they bring. */
+  async function refreshExtensionEditors(): Promise<void> {
+    if (!fileStorage || !extensionManager || !workspace) return;
+    const workspaceId = workspace.id;
+    const files = await fileStorage.listFiles(workspaceId);
+    const { editors } = await collectExtensionPreviewHeads(
+      extensionManager,
+      fileStorage,
+      workspaceId,
+      files
+    );
+    if (workspace?.id === workspaceId) extensionEditors = editors;
+  }
+
   // An extension's manifest was rewritten: re-read the preview markup and
   // enhancement rules it declares, which otherwise wait for a chapter switch.
   async function refreshExtensionPreview(workspaceId: string): Promise<void> {
@@ -1572,6 +1709,7 @@
     if (workspace?.id !== workspaceId) return;
     extensionPreviewHeadContent = preview.head;
     previewPatchRules = preview.rules;
+    extensionEditors = preview.editors;
     await previewManager?.forcePreviewUpdate();
   }
 
@@ -1586,6 +1724,12 @@
     const paths = (event as CustomEvent<{ paths?: string[] }>).detail?.paths ?? [];
     if (!workspace || !workspaceService) return;
     let needsForcedUpdate = false;
+    // The open editor's own scripts changed: start it again with the new ones.
+    if (
+      chosenEditor &&
+      paths.some(p => p.startsWith(`SOURCE/extensions/${chosenEditor!.extension}/`))
+    )
+      editorFrame += 1;
     for (const path of paths) {
       const store = fileContentStores.get(path);
       if (store) {
@@ -1699,6 +1843,7 @@
 
   async function applyEditorSelection(pending: PendingEditorSelection) {
     applyingSelection = pending;
+    if (openEditor) await closeExtensionEditor();
     const textPath = `SOURCE/text/${pending.chapterId}.txt`;
     let pane: 1 | 2;
     if (paneState.pane1.selectedFileValue === 'text') pane = 1;
@@ -1748,73 +1893,105 @@
   });
 </script>
 
-{#if isLoading}
-  <div class="loading-state">
-    <div class="spinner"></div>
-    <p>{$t('Loading spine item...')}</p>
+<div class="spine-view">
+  <div class="spine-view-content" inert={editorShown}>
+    {#if isLoading}
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>{$t('Loading spine item...')}</p>
+      </div>
+    {:else if error}
+      <div class="error-state">
+        <span class="error-icon">⚠️</span>
+        <p>{error}</p>
+      </div>
+    {:else if selectedItem && readOnly}
+      <!-- Read-only EPUB: the chapter renders in the preview pane; no editor here. -->
+      <div class="readonly-notice">
+        <div class="readonly-icon" aria-hidden="true"><Lock size={40} aria-hidden="true" /></div>
+        <h3>{$t('Read-only chapter')}</h3>
+        <p>
+          {$t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")}
+        </p>
+      </div>
+    {:else if selectedItem && servicesInitialized && previewManager && settingsService}
+      <!-- Editor Pane -->
+      <div bind:this={spineViewElement} data-spine-view class="spine-editor-wrapper">
+        <EditorPane
+          bind:this={editorPaneRef}
+          {availableFiles1}
+          {availableFiles2}
+          transformError={$transformError}
+          transformWarnings={$transformWarnings}
+          editorMode={paneState.mode}
+          pane1SelectedFile={paneState.pane1.selectedFileValue}
+          pane2SelectedFile={paneState.pane2.selectedFileValue}
+          bind:pane1Error
+          bind:pane2Error
+          pane1FileStore={pane1Store}
+          pane2FileStore={pane2Store}
+          {contentService}
+          onPaneToggle={() => handlePaneToggle()}
+          onFileSelect={(pane, filePath, fileType) =>
+            handleFileSelect({ detail: { pane, filePath, fileType } } as CustomEvent)}
+          onContentChange={(pane, content) =>
+            handlePaneContentChange({ detail: { pane, content } } as CustomEvent)}
+          {workspace}
+          {audioClipService}
+          {workspaceService}
+          {settingsService}
+          {generatorRunner}
+          {extensionEditors}
+          onOpenExtensionEditor={openExtensionEditor}
+          {audioPluginUrl}
+          {photoPluginUrl}
+          {placeMapsPluginUrl}
+          {midiPluginUrl}
+          chapterId={selectedItemId}
+          onWorkspaceUpdate={ws => onWorkspaceUpdate?.(ws)}
+        />
+      </div>
+    {:else if !selectedItem}
+      <!-- An empty book: nothing to edit until a chapter exists. -->
+      <div class="loading-state">
+        <p>{$t('Add a chapter to start writing.')}</p>
+      </div>
+    {:else}
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>{$t('Initializing editor...')}</p>
+      </div>
+    {/if}
   </div>
-{:else if error}
-  <div class="error-state">
-    <span class="error-icon">⚠️</span>
-    <p>{error}</p>
-  </div>
-{:else if selectedItem && readOnly}
-  <!-- Read-only EPUB: the chapter renders in the preview pane; no editor here. -->
-  <div class="readonly-notice">
-    <div class="readonly-icon" aria-hidden="true"><Lock size={40} aria-hidden="true" /></div>
-    <h3>{$t('Read-only chapter')}</h3>
-    <p>
-      {$t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")}
-    </p>
-  </div>
-{:else if selectedItem && servicesInitialized && previewManager && settingsService}
-  <!-- Editor Pane -->
-  <div bind:this={spineViewElement} data-spine-view class="spine-editor-wrapper">
-    <EditorPane
-      bind:this={editorPaneRef}
-      {availableFiles1}
-      {availableFiles2}
-      transformError={$transformError}
-      transformWarnings={$transformWarnings}
-      editorMode={paneState.mode}
-      pane1SelectedFile={paneState.pane1.selectedFileValue}
-      pane2SelectedFile={paneState.pane2.selectedFileValue}
-      bind:pane1Error
-      bind:pane2Error
-      pane1FileStore={pane1Store}
-      pane2FileStore={pane2Store}
-      {contentService}
-      onPaneToggle={() => handlePaneToggle()}
-      onFileSelect={(pane, filePath, fileType) =>
-        handleFileSelect({ detail: { pane, filePath, fileType } } as CustomEvent)}
-      onContentChange={(pane, content) =>
-        handlePaneContentChange({ detail: { pane, content } } as CustomEvent)}
-      {workspace}
-      {audioClipService}
-      {workspaceService}
-      {settingsService}
-      {generatorRunner}
-      {audioPluginUrl}
-      {photoPluginUrl}
-      {placeMapsPluginUrl}
-      {midiPluginUrl}
-      chapterId={selectedItemId}
-      onWorkspaceUpdate={ws => onWorkspaceUpdate?.(ws)}
-    />
-  </div>
-{:else if !selectedItem}
-  <!-- An empty book: nothing to edit until a chapter exists. -->
-  <div class="loading-state">
-    <p>{$t('Add a chapter to start writing.')}</p>
-  </div>
-{:else}
-  <div class="loading-state">
-    <div class="spinner"></div>
-    <p>{$t('Initializing editor...')}</p>
-  </div>
-{/if}
+  {#if openEditor}
+    {#key `${workspace.id} ${editorFrame}`}
+      <ExtensionEditorFrame
+        bind:this={extensionEditorRef}
+        editor={openEditor}
+        page={editorPage}
+        isLoading={isChapterLoading}
+        bind:shown={editorShown}
+        readFile={readEditorFile}
+        readImage={readEditorImage}
+        isOpen={isOpenStore}
+        onUnreadable={handleUnreadableBlock}
+        onFailed={handleEditorFailed}
+        onDone={() => void closeExtensionEditor()}
+      />
+    {/key}
+  {/if}
+</div>
 
 <style>
+  .spine-view {
+    position: relative;
+    height: 100%;
+  }
+
+  .spine-view-content {
+    height: 100%;
+  }
+
   /* Loading, error, and empty states */
   .loading-state,
   .error-state,
