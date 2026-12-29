@@ -282,7 +282,7 @@ const TOOLS = [
   {
     name: 'seed_get_project_setup',
     description:
-      "The open project's configuration: settings.json (configured transform scripts, media insertion templates, preview setup), the syntax reference when the project has one, plus project identity. Call before editing — chapter markup is produced by the configured transforms, and templates are per-project. ENFORCED: writes to chapter sources are refused until this has been called. Each listed transform script's leading doc comment comes back in transformDocs and stands in for reading it; a script without one (null) must be read in full with seed_read_file.",
+      "The open project's configuration: settings.json (configured transform scripts, media insertion templates, preview setup), the syntax reference when the project has one, the paths of other extensions' syntax notes (syntaxFiles; read one with seed_read_file before writing the blocks it describes), plus project identity. Call before editing — chapter markup is produced by the configured transforms, and templates are per-project. ENFORCED: writes to chapter sources are refused until this has been called. Each listed transform script's leading doc comment comes back in transformDocs and stands in for reading it; a script without one (null) must be read in full with seed_read_file.",
     inputSchema: { type: 'object', properties: {} },
   },
   {

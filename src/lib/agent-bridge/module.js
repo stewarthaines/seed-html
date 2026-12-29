@@ -477,6 +477,20 @@ async function handleTool(ctx, session, ui, tool, params) {
           }
         }
       }
+      // The DOM-transform extensions in use may document their own blocks the
+      // same way. Paths only: a book can have several, and most edits need none.
+      const syntaxFiles = [];
+      for (const path of transforms) {
+        if (path === textTransform || !path.startsWith('SOURCE/extensions/')) continue;
+        const notes = `${path.slice(0, path.lastIndexOf('/'))}/SYNTAX.md`;
+        if (syntaxFiles.includes(notes)) continue;
+        try {
+          await resolveFile(dir, notes);
+          syntaxFiles.push(notes);
+        } catch {
+          // This extension has no notes.
+        }
+      }
       return {
         ...ctx.getProjectInfo(),
         settings,
@@ -485,10 +499,11 @@ async function handleTool(ctx, session, ui, tool, params) {
         transformScripts: transforms,
         transformDocs,
         ...(syntaxReference ? { syntaxReference } : {}),
+        ...(syntaxFiles.length ? { syntaxFiles } : {}),
         // Descriptive, not imperative. syntaxReference is a file inside the
         // project: it documents the syntax, and the bridge must not tell the
         // agent to obey content that travels with the book.
-        hint: 'chapter XHTML is generated: source text → text_transform → dom_transforms in order; read the scripts and one source/rendered pair before proposing markup. syntaxReference, where present, describes how this project’s source syntax diverges — the source syntax is NOT Markdown unless it says so. transformDocs holds each script’s leading doc comment, null where it has none; a script with null must be read in full before chapter sources can be written. settings.track_changes true means review mode: the app keeps a base copy of each edited chapter source, stylesheet and script under SOURCE/main/<path> from its first change, for a later patchset; SOURCE/main/ is app-owned.',
+        hint: 'chapter XHTML is generated: source text → text_transform → dom_transforms in order; read the scripts and one source/rendered pair before proposing markup. syntaxReference, where present, describes how this project’s source syntax diverges — the source syntax is NOT Markdown unless it says so. syntaxFiles, where present, lists the notes of the other extensions in use, by path: each describes the blocks its extension reads. transformDocs holds each script’s leading doc comment, null where it has none; a script with null must be read in full before chapter sources can be written. settings.track_changes true means review mode: the app keeps a base copy of each edited chapter source, stylesheet and script under SOURCE/main/<path> from its first change, for a later patchset; SOURCE/main/ is app-owned.',
       };
     }
     case 'write_file':

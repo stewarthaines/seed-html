@@ -523,6 +523,41 @@ describe('agent bridge module', () => {
     ]);
   });
 
+  it('lists the syntax notes of the extensions in use, by path', async () => {
+    const book = (dom: string[]) =>
+      fakeDir({
+        SOURCE: fakeDir({
+          'settings.json': fakeFile(
+            JSON.stringify({
+              text_transform: 'SOURCE/extensions/djot/transformText.js',
+              dom_transforms: dom,
+            })
+          ),
+          extensions: fakeDir({
+            djot: fakeDir({ 'SYNTAX.md': fakeFile('# djot') }),
+            lcd: fakeDir({ 'SYNTAX.md': fakeFile('# lcd') }),
+            figures: fakeDir({}),
+            unused: fakeDir({ 'SYNTAX.md': fakeFile('# unused') }),
+          }),
+        }),
+      });
+    const setup = async (dom: string[]) => {
+      const { ctx } = makeContext({ getWorkspaceDir: async () => book(dom) });
+      start(ctx);
+      const socket = FakeWebSocket.last!;
+      socket.open();
+      const response = (await socket.receive({ id: 1, tool: 'project_setup' })) as {
+        result: { syntaxFiles?: string[]; syntaxReference: { text: string } };
+      };
+      expect(response.result.syntaxReference.text).toBe('# djot');
+      return response.result.syntaxFiles;
+    };
+    const lcd = 'SOURCE/extensions/lcd/transformLcd.js';
+    const figures = 'SOURCE/extensions/figures/transformDom.js';
+    expect(await setup([figures, lcd, lcd])).toEqual(['SOURCE/extensions/lcd/SYNTAX.md']);
+    expect(await setup([figures])).toBeUndefined();
+  });
+
   it('write policy: pipeline inputs and standalone assets only', () => {
     // allowed: sources, transforms, preview head, styles, media, RS scripts
     for (const path of [
