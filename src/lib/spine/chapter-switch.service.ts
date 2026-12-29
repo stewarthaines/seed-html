@@ -19,6 +19,7 @@ import type { SpineService } from '../services/spine/spine.service.js';
 import type { WorkspaceState } from '../services/workspace/workspace.service.js';
 import type { SpineItemWithSource } from './types.js';
 import { listGenerators, type InstalledGenerator } from '../generators/generator-store.js';
+import { extensionEditors, type ExtensionEditor } from '../extensions/extension-editors.js';
 import {
   addExtensionRules,
   NO_PATCH_RULES,
@@ -46,6 +47,8 @@ export interface SwitchContext {
   extensionPreviewHead: string;
   /** What installed extensions' scripts enhance, for preview hot reload. */
   previewPatchRules: PreviewPatchRules;
+  /** Editors that installed extensions bring for their own code blocks. */
+  editors: ExtensionEditor[];
   /** The project's generators (empty on discovery failure). */
   generators: InstalledGenerator[];
 }
@@ -88,6 +91,7 @@ export async function buildSwitchContext(deps: SwitchContextDeps): Promise<Switc
     previewHeadContent,
     extensionPreviewHead: extensionPreview.head,
     previewPatchRules: extensionPreview.rules,
+    editors: extensionPreview.editors,
     generators,
   };
 }
@@ -151,7 +155,7 @@ export async function performSwitch(deps: PerformSwitchDeps): Promise<SwitchResu
  * Gather every installed extension's `previewHead` fragment (extension.json
  * `previewHead` key) into one string — see process/PREVIEW_HEAD_EXTENSIONS.md —
  * and, from the same manifest reads, what its scripts enhance (`enhances`,
- * process/PREVIEW_HOT_RELOAD.md). A missing/malformed manifest or fragment
+ * process/PREVIEW_HOT_RELOAD.md) and the editors it brings (`editors`). A missing/malformed manifest or fragment
  * skips that extension; any broader failure yields no head and no rules.
  */
 export async function collectExtensionPreviewHeads(
@@ -159,11 +163,12 @@ export async function collectExtensionPreviewHeads(
   fileStorage: FileStorageAPI,
   workspaceId: string,
   knownFiles: string[]
-): Promise<{ head: string; rules: PreviewPatchRules }> {
+): Promise<{ head: string; rules: PreviewPatchRules; editors: ExtensionEditor[] }> {
   try {
     const exts = await extensionManager.listWorkspaceExtensions(workspaceId, knownFiles);
     const fragments: string[] = [];
     const rules: PreviewPatchRules = { scripts: {}, headScripts: [] };
+    const editors: ExtensionEditor[] = [];
     for (const ext of exts) {
       try {
         const metaRaw = await fileStorage.readTextFile(
@@ -171,6 +176,7 @@ export async function collectExtensionPreviewHeads(
           `SOURCE/extensions/${ext.name}/extension.json`
         );
         const meta = JSON.parse(metaRaw);
+        editors.push(...extensionEditors(ext.name, meta));
         const file = meta?.previewHead;
         let fragment = '';
         if (typeof file === 'string' && file) {
@@ -185,8 +191,8 @@ export async function collectExtensionPreviewHeads(
         // Missing/malformed extension.json or fragment — skip that extension.
       }
     }
-    return { head: fragments.join('\n'), rules };
+    return { head: fragments.join('\n'), rules, editors };
   } catch {
-    return { head: '', rules: NO_PATCH_RULES };
+    return { head: '', rules: NO_PATCH_RULES, editors: [] };
   }
 }

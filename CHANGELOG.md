@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - LCD games extension: playable games in the style of 1980s pocket LCD games, made from your own drawing and rules, for fixed-layout books. A complete game comes with it to play and change.
+- A Picklets extension for fixed-layout books: pages of layered pictures that move as the reader drags a thumb, with a visual editor for placing them.
 
 ### Changed
 

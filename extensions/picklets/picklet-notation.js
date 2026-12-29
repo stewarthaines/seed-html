@@ -1,0 +1,156 @@
+/**
+ * Reads and writes the lines of a picklet block (process/PICKLETS_EXTENSION.md).
+ *
+ * One line is one layer, a picture; the first line is at the back:
+ *
+ *   face-2 90,-11 turn 7.91 > 86,9 turn 0 pivot 72,131 faded 0.5 "Words"
+ *
+ * In order: the picture's name; where its top left corner is when the page
+ * opens; `>` and where it is at the end of the drag; the point in the picture
+ * it turns about, its middle unless given; how opaque it is, 0 to 1; the words
+ * in the picture, for readers who can't see it. Only the name and the first
+ * place are needed.
+ *
+ * `read` never throws: a line it can't follow comes back with an `error`, and
+ * its text as it was, so an editor can leave it alone. `write` gives the text
+ * of one layer, and `write(read(line))` is the line again, given single spaces
+ * and numbers without padding.
+ *
+ * `find` gives the pictures a name stands for, and `nameOf` the shortest name
+ * for a picture. Both work on addresses such as Images/face-2.png.
+ *
+ * @typedef {{ x: number, y: number, turn?: number }} Place  turn is in degrees, clockwise
+ * @typedef {{ image: string, start: Place, end?: Place, pivot?: { x: number, y: number }, faded?: number, words?: string }} Layer
+ * @typedef {{ line: number, text: string, layer?: Layer, error?: string }} Line
+ */
+// eslint-disable-next-line no-unused-vars
+var pickletNotation = (function () {
+  var NUMBER = '(-?\\d+(?:\\.\\d+)?)';
+  var POINT = new RegExp('^' + NUMBER + ',' + NUMBER + '(?=\\s|$)');
+  var ONE = new RegExp('^' + NUMBER + '(?=\\s|$)');
+
+  /** @param {string} text @returns {Layer} */
+  function readLayer(text) {
+    var rest = text.trim();
+
+    function take(pattern) {
+      var found = pattern.exec(rest);
+      if (found) rest = rest.slice(found[0].length).trim();
+      return found;
+    }
+    function need(pattern, what) {
+      var found = take(pattern);
+      if (!found) throw new Error('expected ' + what + (rest ? ', not "' + rest + '"' : ''));
+      return found;
+    }
+    function point(what) {
+      var found = need(POINT, what);
+      return { x: Number(found[1]), y: Number(found[2]) };
+    }
+    function place(what) {
+      var at = point(what);
+      if (take(/^turn(?=\s|$)/)) at.turn = Number(need(ONE, 'degrees after "turn"')[1]);
+      return at;
+    }
+
+    var layer = { image: need(/^[^\s">,]+(?=\s|$)/, 'the name of a picture')[0] };
+    layer.start = place('a place such as 120,40 after the picture');
+    if (take(/^>/)) layer.end = place('a place such as 120,40 after ">"');
+    if (take(/^pivot(?=\s|$)/)) layer.pivot = point('a point such as 20,35 after "pivot"');
+    if (take(/^faded(?=\s|$)/)) {
+      layer.faded = Number(need(ONE, 'a number from 0 to 1 after "faded"')[1]);
+      if (layer.faded < 0 || layer.faded > 1) throw new Error('"faded" goes from 0 to 1');
+    }
+    var words = take(/^"([^"]*)"/);
+    if (words) layer.words = words[1];
+    if (rest) throw new Error('"' + rest + '" is not expected here');
+    return layer;
+  }
+
+  /** @param {string} source @returns {Line[]} */
+  function read(source) {
+    return source
+      .replace(/\r?\n$/, '')
+      .split(/\r?\n/)
+      .map(function (text, i) {
+        var line = { line: i + 1, text: text };
+        if (!text.trim()) return line;
+        try {
+          line.layer = readLayer(text);
+        } catch (error) {
+          line.error = error.message;
+        }
+        return line;
+      });
+  }
+
+  /** At most two decimals: finer than a pixel or a degree can show. */
+  function number(value) {
+    return String(Math.round(value * 100) / 100 || 0);
+  }
+
+  function place(at) {
+    return (
+      number(at.x) + ',' + number(at.y) + (at.turn === undefined ? '' : ' turn ' + number(at.turn))
+    );
+  }
+
+  /** @param {Layer} layer @returns {string} */
+  function write(layer) {
+    var text = layer.image + ' ' + place(layer.start);
+    if (layer.end) text += ' > ' + place(layer.end);
+    if (layer.pivot) text += ' pivot ' + number(layer.pivot.x) + ',' + number(layer.pivot.y);
+    if (layer.faded !== undefined) text += ' faded ' + number(layer.faded);
+    // A quote mark would end the words early, and a line break the layer.
+    if (layer.words !== undefined) {
+      text += ' "' + layer.words.replace(/"/g, '”').replace(/\s*\n\s*/g, ' ') + '"';
+    }
+    return text;
+  }
+
+  function decode(href) {
+    try {
+      return decodeURIComponent(href);
+    } catch {
+      return href;
+    }
+  }
+
+  /** What a picture may be called, the longest first. */
+  function namesOf(href) {
+    var path = decode(href);
+    var file = path.split('/').pop();
+    return [path, path.replace(/^Images\//, ''), file, file.replace(/\.[^.]*$/, '')];
+  }
+
+  /**
+   * The pictures called `name`: with no ending, with its ending, or by its whole
+   * path. The closest match wins, so a full path settles two files of one name.
+   * @param {string} name @param {string[]} hrefs @returns {string[]}
+   */
+  function find(name, hrefs) {
+    for (var i = 0; i < 4; i++) {
+      var found = hrefs.filter(function (href) {
+        return namesOf(href)[i] === name;
+      });
+      if (found.length > 0) return found;
+    }
+    return [];
+  }
+
+  /**
+   * The shortest name that means this picture and no other, or undefined when
+   * its file name has something in it that a line can't hold, such as a space.
+   * @param {string} href @param {string[]} hrefs @returns {string | undefined}
+   */
+  function nameOf(href, hrefs) {
+    return namesOf(href)
+      .reverse()
+      .find(function (name) {
+        var found = find(name, hrefs);
+        return /^[^\s">,]+$/.test(name) && found.length === 1 && found[0] === href;
+      });
+  }
+
+  return { read: read, write: write, find: find, nameOf: nameOf };
+})();
