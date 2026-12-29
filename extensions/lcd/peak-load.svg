@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="669" height="951" viewBox="0 0 669 951">
+<title>Peak Load</title>
+<g inkscape:groupmode="layer" id="parts" inkscape:label="parts">
+<g id="part-sun" inkscape:label="part-sun" transform="translate(740 90)"><circle style="fill:#1a201e;fill-rule:evenodd" r="11"/></g>
+<g id="part-walk-1" inkscape:label="part-walk-1" transform="translate(810 90)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-10 -35 Q-10 -45 -1 -45 Q8 -45 8 -36 L13 -35 V-33 H-10 Z M-7 -31 H6 V-28 Q6 -24 -1 -24 Q-7 -24 -7 -28 Z M-8 -22 H5 V-17 H-8 Z M-8 -15 H5 V-10 H-8 Z M-8 -8 H-3 V0 H-8 Z M0 -8 H5 V0 H0 Z M9 -24 h4 v2 h-4 Z M7 -22 h8 v13 h-8 Z"/></g>
+<g id="part-jump" inkscape:label="part-jump" transform="translate(880 90)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-10 -35 Q-10 -45 -1 -45 Q8 -45 8 -36 L13 -35 V-33 H-10 Z M-7 -31 H6 V-28 Q6 -24 -1 -24 Q-7 -24 -7 -28 Z M-8 -22 H5 V-17 H-8 Z M-8 -15 H5 V-10 H-8 Z M-8 -8 H-2 L-6 -3 H-13 Z M0 -8 H5 L11 -4 L7 -1 Z M9 -29 h4 v2 h-4 Z M7 -27 h8 v13 h-8 Z"/></g>
+<g id="part-walk-2" inkscape:label="part-walk-2" transform="translate(950 90)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-10 -35 Q-10 -45 -1 -45 Q8 -45 8 -36 L13 -35 V-33 H-10 Z M-7 -31 H6 V-28 Q6 -24 -1 -24 Q-7 -24 -7 -28 Z M-8 -22 H5 V-17 H-8 Z M-8 -15 H5 V-10 H-8 Z M-8 -8 H-2 L-7 0 H-13 Z M0 -8 H5 L10 0 H4 Z M9 -24 h4 v2 h-4 Z M7 -22 h8 v13 h-8 Z"/></g>
+<g id="part-walk-3" inkscape:label="part-walk-3" transform="translate(740 180)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-9 -33 Q-9 -45 0 -45 Q9 -45 9 -33 Z M-6 -31 H6 V-25 H-6 Z M-7 -23 H7 V-10 H-7 Z M-14 -34 H-11 V-20 H-9 V-16 H-14 Z M11 -28 H14 V-16 H9 V-20 H11 Z M-7 -8 H-1 V-3 H-7 Z M1 -8 H7 V0 H1 Z"/></g>
+<g id="part-robot" inkscape:label="part-robot" transform="translate(810 180)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-13 -5 V-8 Q-13 -15 -6 -15 H6 Q13 -15 13 -8 V-5 Z M-8 -11 V-8 H8 V-11 Z M-10 -3 H-4 V0 H-10 Z M4 -3 H10 V0 H4 Z M-1 -23 H1 V-17 H-1 Z"/></g>
+<g id="part-drone" inkscape:label="part-drone" transform="translate(880 180)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-15 -37 H-3 V-35 H-8 V-31 H8 V-35 H3 V-37 H15 V-35 H10 V-29 H5 V-25 H-5 V-29 H-10 V-35 H-15 Z M-8 -22 H8 V-9 H-8 Z M-2 -22 V-18 H2 V-22 Z"/></g>
+<g id="part-drip" inkscape:label="part-drip" transform="translate(950 180)"><path style="fill:#1a201e;fill-rule:evenodd" d="M0 -9 Q6 0 4.500 4 Q0 9 -4.500 4 Q-6 0 0 -9 Z"/></g>
+<g id="part-rack-1" inkscape:label="part-rack-1" transform="translate(740 270)"><path style="fill:#1a201e;fill-rule:evenodd" d="M6 0 h4 v4 h-4 Z M12 0 h2 v4 h-2 Z M0 13 h4 v4 h-4 Z M0 26 h4 v4 h-4 Z M6 39 h4 v4 h-4 Z M12 39 h2 v4 h-2 Z M0 52 h4 v4 h-4 Z M0 65 h4 v4 h-4 Z"/></g>
+<g id="part-rack-2" inkscape:label="part-rack-2" transform="translate(810 270)"><path style="fill:#1a201e;fill-rule:evenodd" d="M0 0 h4 v4 h-4 Z M6 13 h4 v4 h-4 Z M0 26 h4 v4 h-4 Z M12 26 h2 v4 h-2 Z M0 39 h4 v4 h-4 Z M6 52 h4 v4 h-4 Z M0 65 h4 v4 h-4 Z M12 65 h2 v4 h-2 Z"/></g>
+<g id="part-rack-3" inkscape:label="part-rack-3" transform="translate(880 270)"><path style="fill:#1a201e;fill-rule:evenodd" d="M0 0 h4 v4 h-4 Z M0 13 h4 v4 h-4 Z M12 13 h2 v4 h-2 Z M6 26 h4 v4 h-4 Z M0 39 h4 v4 h-4 Z M0 52 h4 v4 h-4 Z M12 52 h2 v4 h-2 Z M6 65 h4 v4 h-4 Z"/></g>
+<g id="part-cell" inkscape:label="part-cell" transform="translate(950 270)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-18 0 h36 v15 h-36 Z"/></g>
+<g id="part-miss" inkscape:label="part-miss" transform="translate(740 360)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-10 -35 Q-10 -45 -1 -45 Q8 -45 8 -36 L13 -35 V-33 H-10 Z"/></g>
+<g id="part-bar-a" inkscape:label="part-bar-a" transform="translate(810 360)"><path style="fill:#1a201e;fill-rule:evenodd" d="M3 0 H19 L15 5 H7 Z"/></g>
+<g id="part-bar-b" inkscape:label="part-bar-b" transform="translate(880 360)"><path style="fill:#1a201e;fill-rule:evenodd" d="M20 2 V17 L15 14 V6 Z"/></g>
+<g id="part-bar-c" inkscape:label="part-bar-c" transform="translate(950 360)"><path style="fill:#1a201e;fill-rule:evenodd" d="M20 19 V34 L15 30 V22 Z"/></g>
+<g id="part-bar-d" inkscape:label="part-bar-d" transform="translate(740 450)"><path style="fill:#1a201e;fill-rule:evenodd" d="M3 36 H19 L15 31 H7 Z"/></g>
+<g id="part-bar-e" inkscape:label="part-bar-e" transform="translate(810 450)"><path style="fill:#1a201e;fill-rule:evenodd" d="M2 19 V34 L7 30 V22 Z"/></g>
+<g id="part-bar-f" inkscape:label="part-bar-f" transform="translate(880 450)"><path style="fill:#1a201e;fill-rule:evenodd" d="M2 2 V17 L7 14 V6 Z"/></g>
+<g id="part-bar-g" inkscape:label="part-bar-g" transform="translate(950 450)"><path style="fill:#1a201e;fill-rule:evenodd" d="M4 18 L7 15.5 H15 L18 18 L15 20.5 H7 Z"/></g>
+</g>
+<g inkscape:groupmode="layer" id="backdrop" inkscape:label="backdrop">
+<rect style="fill:#cdd2c3" x="34" y="62" width="601" height="382" rx="8"/>
+<rect style="fill:#cdd2c3" x="34" y="508" width="601" height="262" rx="8"/>
+</g>
+<g inkscape:groupmode="layer" id="printed" inkscape:label="printed">
+<path style="fill:#a9bdb8;fill-rule:evenodd" d="M124 206 V170 H134 V134 H149 V170 H164 V144 H177 V170 H192 V206 Z"/>
+<path style="fill:#a9bdb8;fill-rule:evenodd" d="M112 206 H633 v4 H112 Z"/>
+<path style="fill:#a9bdb8;fill-rule:evenodd" d="M66 110 H92 V118 H104 V206 H54 V118 H66 Z M58 122 V202 H100 V122 Z"/>
+<path style="fill:#a9bdb8;fill-rule:evenodd" d="M112 315 H533 v5 H112 Z M229 311 h12 v14 h-12 Z M375 311 h12 v14 h-12 Z M521 311 h12 v14 h-12 Z"/>
+<path style="fill:#a9bdb8;fill-rule:evenodd" d="M131 526 h42 V634 h-42 Z M137 533 v6 h30 v-6 Z M137 546 v6 h30 v-6 Z M137 559 v6 h30 v-6 Z M137 572 v6 h30 v-6 Z M137 585 v6 h30 v-6 Z M137 598 v6 h30 v-6 Z M137 611 v6 h30 v-6 Z M137 624 v6 h30 v-6 Z M204 526 h42 V634 h-42 Z M210 533 v6 h30 v-6 Z M210 546 v6 h30 v-6 Z M210 559 v6 h30 v-6 Z M210 572 v6 h30 v-6 Z M210 585 v6 h30 v-6 Z M210 598 v6 h30 v-6 Z M210 611 v6 h30 v-6 Z M210 624 v6 h30 v-6 Z M277 526 h42 V634 h-42 Z M283 533 v6 h30 v-6 Z M283 546 v6 h30 v-6 Z M283 559 v6 h30 v-6 Z M283 572 v6 h30 v-6 Z M283 585 v6 h30 v-6 Z M283 598 v6 h30 v-6 Z M283 611 v6 h30 v-6 Z M283 624 v6 h30 v-6 Z M350 526 h42 V634 h-42 Z M356 533 v6 h30 v-6 Z M356 546 v6 h30 v-6 Z M356 559 v6 h30 v-6 Z M356 572 v6 h30 v-6 Z M356 585 v6 h30 v-6 Z M356 598 v6 h30 v-6 Z M356 611 v6 h30 v-6 Z M356 624 v6 h30 v-6 Z M423 526 h42 V634 h-42 Z M429 533 v6 h30 v-6 Z M429 546 v6 h30 v-6 Z M429 559 v6 h30 v-6 Z M429 572 v6 h30 v-6 Z M429 585 v6 h30 v-6 Z M429 598 v6 h30 v-6 Z M429 611 v6 h30 v-6 Z M429 624 v6 h30 v-6 Z M496 526 h42 V634 h-42 Z M502 533 v6 h30 v-6 Z M502 546 v6 h30 v-6 Z M502 559 v6 h30 v-6 Z M502 572 v6 h30 v-6 Z M502 585 v6 h30 v-6 Z M502 598 v6 h30 v-6 Z M502 611 v6 h30 v-6 Z M502 624 v6 h30 v-6 Z"/>
+<path style="fill:#a9bdb8;fill-rule:evenodd" d="M36 768 V738 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0 q12 -7 24 0 t24 0  h21 V768 Z"/>
+<path style="fill:#e07a45" d="M36 302 H633 v7 H36 Z"/>
+<path style="fill:#e07a45" d="M36 432 H633 v7 H36 Z"/>
+<path style="fill:#e07a45" d="M36 634 H633 v7 H36 Z"/>
+<path style="fill:#e07a45" d="M36 760 H633 v7 H36 Z"/>
+<path style="fill:none;stroke:#e07a45;stroke-width:3" d="M595 641 V760 M625 641 V760 M595 751 H625 M595 738 H625 M595 725 H625 M595 712 H625 M595 699 H625 M595 686 H625 M595 673 H625 M595 660 H625 M595 647 H625"/>
+<path style="fill:none;stroke:#e07a45;stroke-width:3" d="M44 508 V634 M74 508 V634 M44 625 H74 M44 612 H74 M44 599 H74 M44 586 H74 M44 573 H74 M44 560 H74 M44 547 H74 M44 534 H74 M44 521 H74"/>
+<path style="fill:none;stroke:#e07a45;stroke-width:3" d="M595 309 V432 M625 309 V432 M595 423 H625 M595 410 H625 M595 397 H625 M595 384 H625 M595 371 H625 M595 358 H625 M595 345 H625 M595 332 H625 M595 319 H625"/>
+</g>
+<g inkscape:groupmode="layer" id="lcd" inkscape:label="lcd">
+<g id="city-1" inkscape:label="city-1" transform="translate(0 0)"><path style="fill:#1a201e;fill-rule:evenodd" d="M424 150 h24 V206 h-24 Z M430 156 v6 h4 v-6 Z M438 156 v6 h4 v-6 Z M430 167 v6 h4 v-6 Z M438 167 v6 h4 v-6 Z M430 178 v6 h4 v-6 Z M438 178 v6 h4 v-6 Z M430 189 v6 h4 v-6 Z M438 189 v6 h4 v-6 Z M451 132 h24 V206 h-24 Z M457 138 v6 h4 v-6 Z M465 138 v6 h4 v-6 Z M457 149 v6 h4 v-6 Z M465 149 v6 h4 v-6 Z M457 160 v6 h4 v-6 Z M465 160 v6 h4 v-6 Z M457 171 v6 h4 v-6 Z M465 171 v6 h4 v-6 Z M457 182 v6 h4 v-6 Z M465 182 v6 h4 v-6 Z M457 193 v6 h4 v-6 Z M465 193 v6 h4 v-6 Z"/></g>
+<g id="city-2" inkscape:label="city-2" transform="translate(0 0)"><path style="fill:#1a201e;fill-rule:evenodd" d="M478 160 h28 V206 h-28 Z M482 166 v6 h4 v-6 Z M490 166 v6 h4 v-6 Z M498 166 v6 h4 v-6 Z M482 177 v6 h4 v-6 Z M490 177 v6 h4 v-6 Z M498 177 v6 h4 v-6 Z M482 188 v6 h4 v-6 Z M490 188 v6 h4 v-6 Z M498 188 v6 h4 v-6 Z M509 124 h20 V206 h-20 Z M513 130 v6 h4 v-6 Z M521 130 v6 h4 v-6 Z M513 141 v6 h4 v-6 Z M521 141 v6 h4 v-6 Z M513 152 v6 h4 v-6 Z M521 152 v6 h4 v-6 Z M513 163 v6 h4 v-6 Z M521 163 v6 h4 v-6 Z M513 174 v6 h4 v-6 Z M521 174 v6 h4 v-6 Z M513 185 v6 h4 v-6 Z M521 185 v6 h4 v-6 Z M513 196 v6 h4 v-6 Z M521 196 v6 h4 v-6 Z"/></g>
+<g id="city-3" inkscape:label="city-3" transform="translate(0 0)"><path style="fill:#1a201e;fill-rule:evenodd" d="M532 146 h24 V206 h-24 Z M538 152 v6 h4 v-6 Z M546 152 v6 h4 v-6 Z M538 163 v6 h4 v-6 Z M546 163 v6 h4 v-6 Z M538 174 v6 h4 v-6 Z M546 174 v6 h4 v-6 Z M538 185 v6 h4 v-6 Z M546 185 v6 h4 v-6 Z M538 196 v6 h4 v-6 Z M546 196 v6 h4 v-6 Z M559 164 h22 V206 h-22 Z M564 170 v6 h4 v-6 Z M572 170 v6 h4 v-6 Z M564 181 v6 h4 v-6 Z M572 181 v6 h4 v-6 Z M564 192 v6 h4 v-6 Z M572 192 v6 h4 v-6 Z"/></g>
+<g id="city-4" inkscape:label="city-4" transform="translate(0 0)"><path style="fill:#1a201e;fill-rule:evenodd" d="M584 128 h24 V206 h-24 Z M590 134 v6 h4 v-6 Z M598 134 v6 h4 v-6 Z M590 145 v6 h4 v-6 Z M598 145 v6 h4 v-6 Z M590 156 v6 h4 v-6 Z M598 156 v6 h4 v-6 Z M590 167 v6 h4 v-6 Z M598 167 v6 h4 v-6 Z M590 178 v6 h4 v-6 Z M598 178 v6 h4 v-6 Z M590 189 v6 h4 v-6 Z M598 189 v6 h4 v-6 Z M611 152 h18 V206 h-18 Z M618 158 v6 h4 v-6 Z M618 169 v6 h4 v-6 Z M618 180 v6 h4 v-6 Z M618 191 v6 h4 v-6 Z"/></g>
+<use id="sun-1" inkscape:label="sun-1" xlink:href="#part-sun" transform="translate(-342 -2)"/>
+<use id="sun-2" inkscape:label="sun-2" xlink:href="#part-sun" transform="translate(-372 13.5)"/>
+<use id="sun-3" inkscape:label="sun-3" xlink:href="#part-sun" transform="translate(-402 29)"/>
+<use id="sun-4" inkscape:label="sun-4" xlink:href="#part-sun" transform="translate(-432 44.5)"/>
+<use id="sun-5" inkscape:label="sun-5" xlink:href="#part-sun" transform="translate(-462 60)"/>
+<use id="sun-6" inkscape:label="sun-6" xlink:href="#part-sun" transform="translate(-492 75.5)"/>
+<use id="sun-7" inkscape:label="sun-7" xlink:href="#part-sun" transform="translate(-522 91)"/>
+<g id="gas" inkscape:label="gas" transform="translate(0 0)"><path style="fill:#1a201e;fill-rule:evenodd" d="M137 128 q-9 -5 -3 -13 q-5 -12 7 -15 q4 -11 16 -6 q9 -8 17 0 q12 0 10 11 q3 9 -7 11 q-8 7 -16 1 q-6 5 -11 3 q0 6 -5 8 Z M168 138 q-5 -7 3 -11 q3 -5 9 -2 q9 -3 10 5 q0 6 -7 6 q-4 4 -8 2 Z M131 180 h9 v8 h-9 Z M146 180 h9 v8 h-9 Z M161 180 h9 v8 h-9 Z M176 180 h9 v8 h-9 Z"/></g>
+<use id="worker-a0" inkscape:label="worker-a0" xlink:href="#part-walk-1" transform="translate(-749 670)"/>
+<use id="worker-a0-jump" inkscape:label="worker-a0-jump" xlink:href="#part-jump" transform="translate(-819 623)"/>
+<use id="worker-a1" inkscape:label="worker-a1" xlink:href="#part-walk-2" transform="translate(-816 670)"/>
+<use id="worker-a1-jump" inkscape:label="worker-a1-jump" xlink:href="#part-jump" transform="translate(-746 623)"/>
+<use id="worker-a2" inkscape:label="worker-a2" xlink:href="#part-walk-1" transform="translate(-603 670)"/>
+<use id="worker-a2-jump" inkscape:label="worker-a2-jump" xlink:href="#part-jump" transform="translate(-673 623)"/>
+<use id="worker-a3" inkscape:label="worker-a3" xlink:href="#part-walk-2" transform="translate(-670 670)"/>
+<use id="worker-a3-jump" inkscape:label="worker-a3-jump" xlink:href="#part-jump" transform="translate(-600 623)"/>
+<use id="worker-a4" inkscape:label="worker-a4" xlink:href="#part-walk-1" transform="translate(-457 670)"/>
+<use id="worker-a4-jump" inkscape:label="worker-a4-jump" xlink:href="#part-jump" transform="translate(-527 623)"/>
+<use id="worker-a5" inkscape:label="worker-a5" xlink:href="#part-walk-2" transform="translate(-524 670)"/>
+<use id="worker-a5-jump" inkscape:label="worker-a5-jump" xlink:href="#part-jump" transform="translate(-454 623)"/>
+<use id="worker-a6" inkscape:label="worker-a6" xlink:href="#part-walk-1" transform="translate(-311 670)"/>
+<use id="worker-a6-jump" inkscape:label="worker-a6-jump" xlink:href="#part-jump" transform="translate(-381 623)"/>
+<use id="worker-a7" inkscape:label="worker-a7" xlink:href="#part-walk-2" transform="translate(-378 670)"/>
+<use id="worker-a7-jump" inkscape:label="worker-a7-jump" xlink:href="#part-jump" transform="translate(-308 623)"/>
+<use id="worker-b0" inkscape:label="worker-b0" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 907 544)"/>
+<use id="worker-b0-jump" inkscape:label="worker-b0-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 977 497)"/>
+<use id="worker-b1" inkscape:label="worker-b1" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1120 544)"/>
+<use id="worker-b1-jump" inkscape:label="worker-b1-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1050 497)"/>
+<use id="worker-b2" inkscape:label="worker-b2" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 1053 544)"/>
+<use id="worker-b2-jump" inkscape:label="worker-b2-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1123 497)"/>
+<use id="worker-b3" inkscape:label="worker-b3" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1266 544)"/>
+<use id="worker-b3-jump" inkscape:label="worker-b3-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1196 497)"/>
+<use id="worker-b4" inkscape:label="worker-b4" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 1199 544)"/>
+<use id="worker-b4-jump" inkscape:label="worker-b4-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1269 497)"/>
+<use id="worker-b5" inkscape:label="worker-b5" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1412 544)"/>
+<use id="worker-b5-jump" inkscape:label="worker-b5-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1342 497)"/>
+<use id="worker-b6" inkscape:label="worker-b6" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 1345 544)"/>
+<use id="worker-b6-jump" inkscape:label="worker-b6-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1415 497)"/>
+<use id="worker-b7" inkscape:label="worker-b7" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1558 544)"/>
+<use id="worker-b7-jump" inkscape:label="worker-b7-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1488 497)"/>
+<use id="worker-c0" inkscape:label="worker-c0" xlink:href="#part-walk-1" transform="translate(-749 342)"/>
+<use id="worker-c0-jump" inkscape:label="worker-c0-jump" xlink:href="#part-jump" transform="translate(-819 295)"/>
+<use id="worker-c1" inkscape:label="worker-c1" xlink:href="#part-walk-2" transform="translate(-816 342)"/>
+<use id="worker-c1-jump" inkscape:label="worker-c1-jump" xlink:href="#part-jump" transform="translate(-746 295)"/>
+<use id="worker-c2" inkscape:label="worker-c2" xlink:href="#part-walk-1" transform="translate(-603 342)"/>
+<use id="worker-c2-jump" inkscape:label="worker-c2-jump" xlink:href="#part-jump" transform="translate(-673 295)"/>
+<use id="worker-c3" inkscape:label="worker-c3" xlink:href="#part-walk-2" transform="translate(-670 342)"/>
+<use id="worker-c3-jump" inkscape:label="worker-c3-jump" xlink:href="#part-jump" transform="translate(-600 295)"/>
+<use id="worker-c4" inkscape:label="worker-c4" xlink:href="#part-walk-1" transform="translate(-457 342)"/>
+<use id="worker-c4-jump" inkscape:label="worker-c4-jump" xlink:href="#part-jump" transform="translate(-527 295)"/>
+<use id="worker-c5" inkscape:label="worker-c5" xlink:href="#part-walk-2" transform="translate(-524 342)"/>
+<use id="worker-c5-jump" inkscape:label="worker-c5-jump" xlink:href="#part-jump" transform="translate(-454 295)"/>
+<use id="worker-c6" inkscape:label="worker-c6" xlink:href="#part-walk-1" transform="translate(-311 342)"/>
+<use id="worker-c6-jump" inkscape:label="worker-c6-jump" xlink:href="#part-jump" transform="translate(-381 295)"/>
+<use id="worker-c7" inkscape:label="worker-c7" xlink:href="#part-walk-2" transform="translate(-378 342)"/>
+<use id="worker-c7-jump" inkscape:label="worker-c7-jump" xlink:href="#part-jump" transform="translate(-308 295)"/>
+<use id="worker-d0" inkscape:label="worker-d0" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 907 212)"/>
+<use id="worker-d0-jump" inkscape:label="worker-d0-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 977 165)"/>
+<use id="worker-d1" inkscape:label="worker-d1" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1120 212)"/>
+<use id="worker-d1-jump" inkscape:label="worker-d1-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1050 165)"/>
+<use id="worker-d2" inkscape:label="worker-d2" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 1053 212)"/>
+<use id="worker-d2-jump" inkscape:label="worker-d2-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1123 165)"/>
+<use id="worker-d3" inkscape:label="worker-d3" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1266 212)"/>
+<use id="worker-d3-jump" inkscape:label="worker-d3-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1196 165)"/>
+<use id="worker-d4" inkscape:label="worker-d4" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 1199 212)"/>
+<use id="worker-d4-jump" inkscape:label="worker-d4-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1269 165)"/>
+<use id="worker-d5" inkscape:label="worker-d5" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1412 212)"/>
+<use id="worker-d5-jump" inkscape:label="worker-d5-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1342 165)"/>
+<use id="worker-d6" inkscape:label="worker-d6" xlink:href="#part-walk-1" transform="matrix(-1 0 0 1 1345 212)"/>
+<use id="worker-d6-jump" inkscape:label="worker-d6-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1415 165)"/>
+<use id="worker-d7" inkscape:label="worker-d7" xlink:href="#part-walk-2" transform="matrix(-1 0 0 1 1558 212)"/>
+<use id="worker-d7-jump" inkscape:label="worker-d7-jump" xlink:href="#part-jump" transform="matrix(-1 0 0 1 1488 165)"/>
+<use id="worker-l1" inkscape:label="worker-l1" xlink:href="#part-walk-3" transform="translate(-130 524)"/>
+<use id="worker-l2" inkscape:label="worker-l2" xlink:href="#part-walk-3" transform="translate(-681 397)"/>
+<use id="worker-l3" inkscape:label="worker-l3" xlink:href="#part-walk-3" transform="translate(-130 192)"/>
+<g id="fitting" inkscape:label="fitting" transform="translate(60 302)"><path style="fill:#1a201e;fill-rule:evenodd" d="M-10 -35 Q-10 -45 -1 -45 Q8 -45 8 -36 L13 -35 V-33 H-10 Z M-7 -31 H6 V-28 Q6 -24 -1 -24 Q-7 -24 -7 -28 Z M-8 -22 H5 V-17 H-8 Z M-8 -15 H5 V-10 H-8 Z M-8 -8 H-3 V0 H-8 Z M0 -8 H5 V0 H0 Z M8 -46 H11 V-18 H7 V-21 H8 Z M7 -64 h4 v2 h-4 Z M5 -62 h8 v13 h-8 Z"/></g>
+<use id="robot-a1" inkscape:label="robot-a1" xlink:href="#part-robot" transform="translate(-639 580)"/>
+<use id="robot-b1" inkscape:label="robot-b1" xlink:href="#part-robot" transform="translate(-677 454)"/>
+<use id="drone-d1" inkscape:label="drone-d1" xlink:href="#part-drone" transform="translate(-747 122)"/>
+<use id="robot-a2" inkscape:label="robot-a2" xlink:href="#part-robot" transform="translate(-566 580)"/>
+<use id="robot-b2" inkscape:label="robot-b2" xlink:href="#part-robot" transform="translate(-604 454)"/>
+<use id="drone-d2" inkscape:label="drone-d2" xlink:href="#part-drone" transform="translate(-674 122)"/>
+<use id="robot-a3" inkscape:label="robot-a3" xlink:href="#part-robot" transform="translate(-493 580)"/>
+<use id="robot-b3" inkscape:label="robot-b3" xlink:href="#part-robot" transform="translate(-531 454)"/>
+<use id="drone-d3" inkscape:label="drone-d3" xlink:href="#part-drone" transform="translate(-601 122)"/>
+<use id="robot-a4" inkscape:label="robot-a4" xlink:href="#part-robot" transform="translate(-420 580)"/>
+<use id="robot-b4" inkscape:label="robot-b4" xlink:href="#part-robot" transform="translate(-458 454)"/>
+<use id="drone-d4" inkscape:label="drone-d4" xlink:href="#part-drone" transform="translate(-528 122)"/>
+<use id="robot-a5" inkscape:label="robot-a5" xlink:href="#part-robot" transform="translate(-347 580)"/>
+<use id="robot-b5" inkscape:label="robot-b5" xlink:href="#part-robot" transform="translate(-385 454)"/>
+<use id="drone-d5" inkscape:label="drone-d5" xlink:href="#part-drone" transform="translate(-455 122)"/>
+<use id="robot-a6" inkscape:label="robot-a6" xlink:href="#part-robot" transform="translate(-274 580)"/>
+<use id="robot-b6" inkscape:label="robot-b6" xlink:href="#part-robot" transform="translate(-312 454)"/>
+<use id="drone-d6" inkscape:label="drone-d6" xlink:href="#part-drone" transform="translate(-382 122)"/>
+<use id="drip-u2" inkscape:label="drip-u2" xlink:href="#part-drip" transform="translate(-715 158)"/>
+<use id="drip-v2" inkscape:label="drip-v2" xlink:href="#part-drip" transform="translate(-715 186)"/>
+<use id="drip-c2" inkscape:label="drip-c2" xlink:href="#part-drip" transform="translate(-715 214)"/>
+<use id="drip-u4" inkscape:label="drip-u4" xlink:href="#part-drip" transform="translate(-569 158)"/>
+<use id="drip-v4" inkscape:label="drip-v4" xlink:href="#part-drip" transform="translate(-569 186)"/>
+<use id="drip-c4" inkscape:label="drip-c4" xlink:href="#part-drip" transform="translate(-569 214)"/>
+<use id="drip-u6" inkscape:label="drip-u6" xlink:href="#part-drip" transform="translate(-423 158)"/>
+<use id="drip-v6" inkscape:label="drip-v6" xlink:href="#part-drip" transform="translate(-423 186)"/>
+<use id="drip-c6" inkscape:label="drip-c6" xlink:href="#part-drip" transform="translate(-423 214)"/>
+<use id="rack-1" inkscape:label="rack-1" xlink:href="#part-rack-1" transform="translate(-601 264)"/>
+<use id="rack-2" inkscape:label="rack-2" xlink:href="#part-rack-2" transform="translate(-598 264)"/>
+<use id="rack-3" inkscape:label="rack-3" xlink:href="#part-rack-3" transform="translate(-595 264)"/>
+<use id="rack-4" inkscape:label="rack-4" xlink:href="#part-rack-1" transform="translate(-382 264)"/>
+<use id="rack-5" inkscape:label="rack-5" xlink:href="#part-rack-2" transform="translate(-379 264)"/>
+<use id="rack-6" inkscape:label="rack-6" xlink:href="#part-rack-3" transform="translate(-376 264)"/>
+<use id="cell-1" inkscape:label="cell-1" xlink:href="#part-cell" transform="translate(-871 -84)"/>
+<use id="cell-2" inkscape:label="cell-2" xlink:href="#part-cell" transform="translate(-871 -104)"/>
+<use id="cell-3" inkscape:label="cell-3" xlink:href="#part-cell" transform="translate(-871 -124)"/>
+<use id="cell-4" inkscape:label="cell-4" xlink:href="#part-cell" transform="translate(-871 -144)"/>
+<use id="miss-1" inkscape:label="miss-1" xlink:href="#part-miss" transform="translate(-311 -240)"/>
+<use id="miss-2" inkscape:label="miss-2" xlink:href="#part-miss" transform="translate(-284 -240)"/>
+<use id="miss-3" inkscape:label="miss-3" xlink:href="#part-miss" transform="translate(-257 -240)"/>
+<use id="score-1-a" inkscape:label="score-1-a" xlink:href="#part-bar-a" transform="translate(-304 -288)"/>
+<use id="score-1-b" inkscape:label="score-1-b" xlink:href="#part-bar-b" transform="translate(-374 -288)"/>
+<use id="score-1-c" inkscape:label="score-1-c" xlink:href="#part-bar-c" transform="translate(-444 -288)"/>
+<use id="score-1-d" inkscape:label="score-1-d" xlink:href="#part-bar-d" transform="translate(-234 -378)"/>
+<use id="score-1-e" inkscape:label="score-1-e" xlink:href="#part-bar-e" transform="translate(-304 -378)"/>
+<use id="score-1-f" inkscape:label="score-1-f" xlink:href="#part-bar-f" transform="translate(-374 -378)"/>
+<use id="score-1-g" inkscape:label="score-1-g" xlink:href="#part-bar-g" transform="translate(-444 -378)"/>
+<use id="score-2-a" inkscape:label="score-2-a" xlink:href="#part-bar-a" transform="translate(-273 -288)"/>
+<use id="score-2-b" inkscape:label="score-2-b" xlink:href="#part-bar-b" transform="translate(-343 -288)"/>
+<use id="score-2-c" inkscape:label="score-2-c" xlink:href="#part-bar-c" transform="translate(-413 -288)"/>
+<use id="score-2-d" inkscape:label="score-2-d" xlink:href="#part-bar-d" transform="translate(-203 -378)"/>
+<use id="score-2-e" inkscape:label="score-2-e" xlink:href="#part-bar-e" transform="translate(-273 -378)"/>
+<use id="score-2-f" inkscape:label="score-2-f" xlink:href="#part-bar-f" transform="translate(-343 -378)"/>
+<use id="score-2-g" inkscape:label="score-2-g" xlink:href="#part-bar-g" transform="translate(-413 -378)"/>
+<use id="score-3-a" inkscape:label="score-3-a" xlink:href="#part-bar-a" transform="translate(-242 -288)"/>
+<use id="score-3-b" inkscape:label="score-3-b" xlink:href="#part-bar-b" transform="translate(-312 -288)"/>
+<use id="score-3-c" inkscape:label="score-3-c" xlink:href="#part-bar-c" transform="translate(-382 -288)"/>
+<use id="score-3-d" inkscape:label="score-3-d" xlink:href="#part-bar-d" transform="translate(-172 -378)"/>
+<use id="score-3-e" inkscape:label="score-3-e" xlink:href="#part-bar-e" transform="translate(-242 -378)"/>
+<use id="score-3-f" inkscape:label="score-3-f" xlink:href="#part-bar-f" transform="translate(-312 -378)"/>
+<use id="score-3-g" inkscape:label="score-3-g" xlink:href="#part-bar-g" transform="translate(-382 -378)"/>
+<use id="score-4-a" inkscape:label="score-4-a" xlink:href="#part-bar-a" transform="translate(-211 -288)"/>
+<use id="score-4-b" inkscape:label="score-4-b" xlink:href="#part-bar-b" transform="translate(-281 -288)"/>
+<use id="score-4-c" inkscape:label="score-4-c" xlink:href="#part-bar-c" transform="translate(-351 -288)"/>
+<use id="score-4-d" inkscape:label="score-4-d" xlink:href="#part-bar-d" transform="translate(-141 -378)"/>
+<use id="score-4-e" inkscape:label="score-4-e" xlink:href="#part-bar-e" transform="translate(-211 -378)"/>
+<use id="score-4-f" inkscape:label="score-4-f" xlink:href="#part-bar-f" transform="translate(-281 -378)"/>
+<use id="score-4-g" inkscape:label="score-4-g" xlink:href="#part-bar-g" transform="translate(-351 -378)"/>
+</g>
+<g inkscape:groupmode="layer" id="case" inkscape:label="case">
+<path id="hinge" inkscape:label="hinge" style="fill:#a9a69c" d="M70 455.5 h90 v40 h-90 Z M509 455.5 h90 v40 h-90 Z"/>
+<path id="case-top" inkscape:label="case-top" style="fill:#f0eee7;fill-rule:evenodd;stroke:#dad7cc;stroke-width:2" d="M32 6 h605 a26 26 0 0 1 26 26 v397.5 a26 26 0 0 1 -26 26 h-605 a26 26 0 0 1 -26 -26 v-397.5 a26 26 0 0 1 26 -26 Z M42 62 h585 a8 8 0 0 1 8 8 v366 a8 8 0 0 1 -8 8 h-585 a8 8 0 0 1 -8 -8 v-366 a8 8 0 0 1 8 -8 Z"/>
+<path id="case-bottom" inkscape:label="case-bottom" style="fill:#f0eee7;fill-rule:evenodd;stroke:#dad7cc;stroke-width:2" d="M32 495.5 h605 a26 26 0 0 1 26 26 v397.5 a26 26 0 0 1 -26 26 h-605 a26 26 0 0 1 -26 -26 v-397.5 a26 26 0 0 1 26 -26 Z M42 508 h585 a8 8 0 0 1 8 8 v246 a8 8 0 0 1 -8 8 h-585 a8 8 0 0 1 -8 -8 v-246 a8 8 0 0 1 8 -8 Z"/>
+<rect id="bezel-1" inkscape:label="bezel-1" style="fill:none;stroke:#1f2427;stroke-width:4" x="34" y="62" width="601" height="382" rx="8"/>
+<rect id="bezel-2" inkscape:label="bezel-2" style="fill:none;stroke:#1f2427;stroke-width:4" x="34" y="508" width="601" height="262" rx="8"/>
+<text x="36" y="43" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:23px;font-weight:700;fill:#1f2427;letter-spacing:4px">PEAK LOAD</text>
+<text id="status" inkscape:label="status" x="235" y="43" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:19px;font-weight:400;fill:#1f2427">Press Start</text>
+<text id="best" inkscape:label="best" x="631" y="43" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:19px;font-weight:400;fill:#1f2427;text-anchor:end">Best 0</text>
+<text x="334.5" y="480.5" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:400;fill:#1f2427;text-anchor:middle;letter-spacing:1px">PL-01</text>
+<g id="rocker" inkscape:label="rocker" transform="translate(162 856)">
+<path style="fill:#080d0b" d="M-20 -80 H20 Q28 -80 28 -72 V-28 H72 Q80 -28 80 -20 V20 Q80 28 72 28 H28 V72 Q28 80 20 80 H-20 Q-28 80 -28 72 V28 H-72 Q-80 28 -80 20 V-20 Q-80 -28 -72 -28 H-28 V-72 Q-28 -80 -20 -80 Z"/><path style="fill:#222b27;stroke:#3b4641;stroke-width:1.5" transform="translate(0 -2) scale(0.96)" d="M-20 -80 H20 Q28 -80 28 -72 V-28 H72 Q80 -28 80 -20 V20 Q80 28 72 28 H28 V72 Q28 80 20 80 H-20 Q-28 80 -28 72 V28 H-72 Q-80 28 -80 20 V-20 Q-80 -28 -72 -28 H-28 V-72 Q-28 -80 -20 -80 Z"/>
+<circle style="fill:#1a221e;stroke:#111815;stroke-width:2" cy="-2" r="17"/>
+<path id="press-up" inkscape:label="press-up" style="fill:#8d9892" transform="translate(0 -2) rotate(0)" d="M0 -68 L11 -48 H-11 Z"/>
+<path id="press-right" inkscape:label="press-right" style="fill:#8d9892" transform="translate(0 -2) rotate(90)" d="M0 -68 L11 -48 H-11 Z"/>
+<path id="press-down" inkscape:label="press-down" style="fill:#8d9892" transform="translate(0 -2) rotate(180)" d="M0 -68 L11 -48 H-11 Z"/>
+<path id="press-left" inkscape:label="press-left" style="fill:#8d9892" transform="translate(0 -2) rotate(270)" d="M0 -68 L11 -48 H-11 Z"/>
+</g>
+<g id="press-start" inkscape:label="press-start"><rect x="314" y="788" width="124" height="50" rx="25" style="fill:#d9d6cb"/><text x="376" y="820" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:19px;font-weight:600;fill:#1f2427;text-anchor:middle">Start</text></g>
+<g id="press-sound" inkscape:label="press-sound"><rect x="314" y="874" width="124" height="50" rx="25" style="fill:#d9d6cb"/><text x="376" y="906" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:19px;font-weight:600;fill:#1f2427;text-anchor:middle">Sound on</text></g>
+<g id="press-jump" inkscape:label="press-jump"><ellipse cx="548" cy="856" rx="88" ry="82" style="fill:#e8682c"/><text x="548" y="864" style="font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;font-size:24px;font-weight:700;fill:#1f2427;text-anchor:middle">Jump</text></g>
+</g>
+</svg>

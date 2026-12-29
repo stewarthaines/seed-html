@@ -1,0 +1,17 @@
+---
+title: Windfall
+picture: Images/windfall.svg
+misses: 3
+pace: 700ms, 30 less each round, never under 300
+---
+PLAYER picker
+walk     a1-a3
+start    a2
+
+MOVERS
+apple    s1 t1 u1 v1 a1, s2 t2 u2 v2 a2, s3 t3 u3 v3 a3    chance 40%, gap 2 overall
+
+RULES
+apple passes picker    score 1
+apple ends             miss, show splat here for 1400ms
+every 10 points        next round

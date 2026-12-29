@@ -1,0 +1,41 @@
+---
+title: Last Light
+picture: Images/last-light.svg
+misses: 3
+pace: 760ms, 15 less each comb, 45 less each round, never under 300
+ready: The bees are late home. Press Start
+over: Night has fallen. Press Start
+---
+PLAYER keeper
+walk     a0-a5                 # a0 is the garden gate; hives stand at a1, a3 and a5
+jump
+start    a0
+
+MOVERS
+# Stragglers flutter down to a hive. Be there with the lantern to see them in.
+bee      b1 c1 d1 e1 a1, b3 c3 d3 e3 a3, b5 c5 d5 e5 a5    chance 14%, gap 3
+# The queen is rare, quick, and only ever goes to the far hive.
+queen    q1 q2 q3 a5                                       chance 3%
+# Hornets drop on the middle of the row. Step aside: jumping is no use.
+hornet   h2 i2 j2 a2, h3 i3 j3 a3, h4 i4 j4 a4             chance 16%, gap 4 overall
+# The badger trundles out of the hedge. Jump him.
+badger   g1 g2 a5-a0                                       chance 14%, gap 7, blocks
+
+COUNTERS
+comb     1-10
+jar      1-5 counts rounds
+
+CLOCK
+sun      1-7 over 56s, 6 less each round, never under 22, warns from 6
+
+RULES
+queen passes keeper             score 5, add comb
+bee passes keeper               score 1, add comb
+badger passes keeper jumping    score 1
+badger passes keeper            miss, say "Mind the badger!"
+hornet meets keeper             miss, show sting here for 1400ms, say "Stung!"
+comb is full                    show star in turn for 2s hiding sun, score 5, clear comb, next round, restart sun
+sun ends                        miss, say "Too dark to see", restart sun
+
+OPENING
+keeper-a3 bee-a3 bee-d5 hornet-i2 badger-g2 sun-5 comb-1 comb-2 comb-3 jar-1 miss-1 score-4-a score-4-b score-4-c score-4-d score-4-g

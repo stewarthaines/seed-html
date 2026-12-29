@@ -72,6 +72,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[Bricks](extensions/bricks/)**: Building-instruction pages for fixed-layout books, where readers put each step together part by part or turn the finished model.
 - **[Bricks - Minifigs](extensions/bricks-minifigs/)**: Adds minifigures to Bricks pages: a standing and a seated spaceman, with heads, helmets and air tanks.
 - **[KaTeX](extensions/katex/)**: Typesets mathematics in code blocks as MathML, so formulas display without any script in the book.
+- **[LCD games](extensions/lcd/)**: Playable games in the style of 1980s pocket LCD games, made from your own drawing and rules, for fixed-layout books.
 - **[Mermaid](extensions/mermaid/)**: Turns Mermaid code blocks into self-contained SVG diagrams: flowcharts, sequence, class and state diagrams, pie charts and Gantt charts.
 - **[Neumes](extensions/neumes/)**: Turns lines of direction marks and syllables in code blocks into manuscript-style singing notation.
 - **[PuzzleScript](extensions/puzzlescript/)**: Playable puzzle games in the page, written in PuzzleScript, with a picture of the first level where a reading app runs no scripts.

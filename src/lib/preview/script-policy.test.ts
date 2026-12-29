@@ -100,7 +100,7 @@ describe('the released scripts', () => {
   });
 
   // `npm run build:known-scripts` after changing one of these.
-  it.each(['audio-clips', 'reader-choices', 'score-player', 'puzzlescript', 'bricks'])(
+  it.each(['audio-clips', 'reader-choices', 'score-player', 'puzzlescript', 'bricks', 'lcd'])(
     'include every script %s puts in a book',
     async id => {
       const { createHash } = await import('node:crypto');

@@ -1,0 +1,41 @@
+---
+title: Night Porter
+picture: Images/night-porter.svg
+misses: 3
+pace: 750ms, 35 less each cup, 45 less each round, never under 290
+ready: Night shift. Fetch from pharmacy, take to the ward
+over: Sent home early. Press Start
+---
+# Ground floor a: ward at a0. Upstairs b: pharmacy at b0. Stairs on the right.
+PLAYER porter
+walk     a0-a6, b0-b6
+climb    a6 m1 b6
+jump
+start    a3
+
+MOVERS
+polisher   a0-a6           chance 30%, blocks
+trolley    b6-b0           chance 30%, blocks
+cat        c1 c2 m1 c3     chance 30%
+
+COUNTERS
+parcel   1-1
+cup      1-4
+rack     1-5 counts rounds
+
+CLOCK
+bell     1-7    over 50s, 3 less each round, never under 32, warns from 5
+
+RULES
+polisher passes porter jumping     score 1
+trolley passes porter jumping      score 1
+polisher passes porter             miss, say "Mind the polisher!"
+trolley passes porter              miss, say "Runaway trolley!"
+cat meets porter                   miss, say "Tripped on the cat!"
+porter reaches b0 without parcel   add parcel
+porter reaches a0 with parcel      clear parcel, score 5, show thanks for 900ms, add cup, restart bell
+cup is full                        show cocoa in turn for 2s, score 10, clear cup, next round
+bell ends                          miss, say "The ward rang twice", restart bell
+
+OPENING
+porter-a3-jump polisher-a3 trolley-b2 cat-c2 parcel-1 cup-1 bell-3 rack-1 score-3-b score-3-c score-4-a score-4-b score-4-d score-4-e score-4-g
