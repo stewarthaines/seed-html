@@ -5,7 +5,8 @@
  * records last as long as the books do.
  *
  * A book made here is open. One that arrives from elsewhere is held, and so is
- * one with no record, so a path that forgets to say fails safe.
+ * one with no record, so a path that forgets to say fails safe. The answer is
+ * for the book and where it came from, so an Update leaves it as it is.
  */
 import { workspaceIsReadOnly } from '../source/source-utils.js';
 import { BOOK_SCRIPTS_WORKSPACE_ID } from '../workspace/types.js';
@@ -23,13 +24,9 @@ export interface BookScriptsStorage {
 
 interface BookRecord {
   open: boolean;
-  /** Hashes of scripts that ran while the book was open. They run without
-   *  asking if the book is held again, so an Update that changes only the text
-   *  asks nothing. */
-  ran: string[];
 }
 
-const HELD: BookRecord = { open: false, ran: [] };
+const HELD: BookRecord = { open: false };
 const SETTLED = 'settled.json';
 const pathFor = (id: string) => `books/${id}.json`;
 
@@ -52,18 +49,17 @@ export class BookScripts {
 
   rulesFor(id: string): ScriptRules {
     const record = this.current?.id === id ? this.current.record : HELD;
-    const ran = new Set(record.ran);
-    return { held: !record.open, isKnown: hash => isReleasedScript(hash) || ran.has(hash) };
+    return { held: !record.open, isKnown: isReleasedScript };
   }
 
   /** The author chose Run scripts, or the book was made here. */
   async open(id: string): Promise<void> {
-    await this.save(id, { ...(await this.read(id)), open: true });
+    await this.save(id, { open: true });
   }
 
-  /** The book arrived, or was replaced by a copy, from elsewhere. */
+  /** The book arrived from elsewhere. */
   async hold(id: string): Promise<void> {
-    await this.save(id, { ...(await this.read(id)), open: false });
+    await this.save(id, HELD);
   }
 
   /** A duplicate is as trusted as the book it was made from. */
@@ -78,18 +74,6 @@ export class BookScripts {
     if (this.current?.id === id) this.current = null;
   }
 
-  /** Note the scripts an open book just ran. */
-  async remember(id: string, hashes: Iterable<string>): Promise<void> {
-    if (this.isHeld(id)) return;
-    const known = new Set(this.current!.record.ran);
-    const fresh = [...new Set(hashes)].filter(hash => !known.has(hash) && !isReleasedScript(hash));
-    if (fresh.length === 0) return;
-    const record = { open: true, ran: [...known, ...fresh] };
-    // Not a change of permission: the frame on screen stays.
-    this.current = { id, record };
-    await this.write(id, record);
-  }
-
   /**
    * The first run with records: books already in this browser run their scripts
    * as before. The app can't tell where they came from, and asking about all of
@@ -102,7 +86,7 @@ export class BookScripts {
     for (const id of ids) {
       if (await this.storage.fileExists(BOOK_SCRIPTS_WORKSPACE_ID, pathFor(id))) continue;
       const readOnly = workspaceIsReadOnly(await this.storage.listFiles(id));
-      await this.write(id, { open: !readOnly || allowedReadOnly.includes(id), ran: [] });
+      await this.write(id, { open: !readOnly || allowedReadOnly.includes(id) });
     }
     await this.storage.writeTextFile(BOOK_SCRIPTS_WORKSPACE_ID, SETTLED, '{}');
   }
@@ -129,10 +113,7 @@ export class BookScripts {
     try {
       const text = await this.storage.readTextFile(BOOK_SCRIPTS_WORKSPACE_ID, pathFor(id));
       const value = JSON.parse(text) as Partial<BookRecord> | null;
-      return {
-        open: value?.open === true,
-        ran: Array.isArray(value?.ran) ? value.ran.filter(h => typeof h === 'string') : [],
-      };
+      return { open: value?.open === true };
     } catch {
       return HELD; // no record, or one that can't be read
     }

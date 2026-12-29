@@ -40,23 +40,22 @@ describe('which books may run their scripts', () => {
     expect(books.isHeld(null)).toBe(true);
   });
 
-  it('after an update runs what ran before, and nothing new', async () => {
-    await books.open('a');
-    await books.load('a');
-    await books.remember('a', ['ran']);
-    const before = books.revision;
+  it('knows the scripts of a held book only from the app’s own extensions', async () => {
     await books.hold('a');
-    expect(books.revision).toBeGreaterThan(before);
+    await books.load('a');
     const rules = books.rulesFor('a');
     expect(rules.held).toBe(true);
-    expect(rules.isKnown('ran')).toBe(true);
     expect(rules.isKnown('new')).toBe(false);
   });
 
-  it('remembers nothing for a held book', async () => {
+  it('keeps the answer when the book is read again, as after an update', async () => {
+    await books.open('a');
     await books.load('a');
-    await books.remember('a', ['x']);
-    expect(books.rulesFor('a').isKnown('x')).toBe(false);
+    const before = books.revision;
+    await books.load('a');
+    expect(books.isHeld('a')).toBe(false);
+    // A new frame for the new copy.
+    expect(books.revision).toBeGreaterThan(before);
   });
 
   it('gives a duplicate its book’s answer, and drops a deleted book’s', async () => {

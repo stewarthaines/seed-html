@@ -116,7 +116,7 @@ async function hashOf(key: string): Promise<string | null> {
 }
 
 /** The content hash of every script in the markup that can be identified, by key. */
-export async function identifyScripts(markup: string[]): Promise<Map<string, string>> {
+async function identifyScripts(markup: string[]): Promise<Map<string, string>> {
   const keys = new Set<string>();
   for (const part of markup) {
     if (!/<script/i.test(part)) continue;

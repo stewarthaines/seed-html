@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { replaceWorkspaceContents, type ReplaceStorage } from './replace-workspace.js';
 
 function memoryStorage(initial: Record<string, Record<string, string>>) {
@@ -44,11 +44,7 @@ describe('replaceWorkspaceContents', () => {
       space(id).set('.workspace-metadata.json', '{}');
       return { success: true };
     };
-    const before = vi.fn(async () => {
-      expect(read('book')).toHaveProperty(['OEBPS/old.xhtml']);
-    });
-    await replaceWorkspaceContents(storage, unpack, 'book', epub, 'staging', before);
-    expect(before).toHaveBeenCalledOnce();
+    await replaceWorkspaceContents(storage, unpack, 'book', epub, 'staging');
     expect(read('book')).toEqual({
       '.workspace-metadata.json': '{"draft_id":3}',
       'OEBPS/new.xhtml': 'new',
@@ -60,11 +56,9 @@ describe('replaceWorkspaceContents', () => {
   it('changes nothing when the EPUB will not unpack', async () => {
     const { storage, read } = memoryStorage({ book: { 'OEBPS/old.xhtml': 'old' } });
     const unpack = async () => ({ success: false, error: 'Invalid EPUB structure' });
-    const before = vi.fn(async () => {});
     await expect(
-      replaceWorkspaceContents(storage, unpack, 'book', epub, 'staging', before)
+      replaceWorkspaceContents(storage, unpack, 'book', epub, 'staging')
     ).rejects.toThrow('Invalid EPUB structure');
-    expect(before).not.toHaveBeenCalled();
     expect(read('book')).toEqual({ 'OEBPS/old.xhtml': 'old' });
     expect(read('staging')).toBeUndefined();
   });
