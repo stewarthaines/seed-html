@@ -74,9 +74,11 @@ This is a question, not a fence. **Once someone allows a book's scripts, those s
 6. Remove the list of dangerous names in `createSafeExecutionEnvironment`, which removes nothing.
 7. Correct what the docs claim: `TRANSFORM_CONTEXT.md`, `transform-broker.ts`, `transform-executor.ts`, both transform `API.md` files, and the lines in `docs/EXTENSIONS.md`, `docs/AGENT_AUTHORING.md` and `docs/COMPARISON.md` that already promise no storage or network.
 
-A book whose own transform fetches from the network stops working. The docs already say it can't, and `ctx` is the way to reach files. A hostile transform can still leak its own book's text by sending the frame to another address. It cannot reach other books or keys, and with step 3 it gets nothing more after that.
+A book whose own transform fetches from the network stops working. The docs already say it can't, and `ctx` is the way to reach files.
 
 **Built 2026-12-26.** A run names its book, and the engine puts the right frame, libraries and scripts in place first, instead of refusing a mismatch. A frame that stops answering is replaced too. The harness supplies `requestAnimationFrame` from a timer. Compared with `main` in Chromium, Firefox and WebKit, 77 outputs were identical once Mermaid's random numbers were fixed: every extension's transforms and generators, and 21 kinds of Mermaid diagram.
+
+**Ways out closed 2026-12-29.** Tested in the built app, a transform could send its own book's text out on every render, by sending its frame to another address (replacing the frame did not stop the next run) and by WebRTC, which no policy covers. An outer frame whose policy has `frame-src 'none'` now holds the script's frame, which stops it leaving. `editor.js` deletes WebRTC before book code arrives, and `script-src` names the engine's two scripts by hash instead of `'unsafe-inline'`, so a frame a script makes cannot bring it back. One way stays open: WebKit's `preconnect` hint sends a server name the script made up, so in Safari a hostile transform could leak its own book's text in pieces. Whether Firefox and WebKit look up names for `dns-prefetch` was not settled. Other books and keys stay out of reach.
 
 Ships alone. It closes one route and does not make a stranger's book safe, so the changelog must not say that it does.
 

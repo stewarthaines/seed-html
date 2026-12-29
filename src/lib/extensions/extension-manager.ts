@@ -19,6 +19,7 @@ import {
   asTemplates,
   type ExtensionCatalogEntry,
   type ExtensionTemplates,
+  type GeneratorManifest,
 } from './extension-catalog.js';
 import { isDomTransformStage, type DomTransformStage } from './stages.js';
 import { extensionOf, insertByStage } from '../settings/dom-transforms.js';
@@ -32,6 +33,27 @@ import {
   createExtensionSignature,
   compareExtensionSignatures,
 } from './utils.js';
+
+/**
+ * The files an extension keeps in SOURCE/extensions/<id>/, each once: a license
+ * may be shared by several scripts and assets. Not its assets (OEBPS/) or its
+ * generators' scripts (SOURCE/generators/).
+ */
+export function extensionSourceFiles(entry: ExtensionCatalogEntry): string[] {
+  return [
+    ...new Set([
+      ...entry.scripts,
+      ...entry.domTransforms,
+      ...entry.textTransforms,
+      ...entry.licenses,
+      // Preview-head fragment: injected into previews, never packaged.
+      ...(entry.previewHead ? [entry.previewHead] : []),
+      // Data files the transforms read back (a schema, a table).
+      ...(entry.files ?? []),
+      'extension.json',
+    ]),
+  ];
+}
 
 /**
  * ExtensionManager provides the main API for extension operations
@@ -139,35 +161,20 @@ export class ExtensionManager {
     options: { fetch?: typeof fetch; baseUrl?: string } = {}
   ): Promise<Array<{ target: string; media?: string }>> {
     const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
-    // Dedupe: a license file may be referenced by several scripts/assets, or equal
-    // the extension-wide license. entry.licenses already aggregates them all.
-    const files = [
-      ...new Set([
-        ...entry.scripts,
-        ...entry.domTransforms,
-        ...entry.textTransforms,
-        ...entry.licenses,
-        // Preview-head fragment (authoring-only; injected into previews, never
-        // packaged). Lands in SOURCE/extensions/<id>/ alongside the transforms.
-        ...(entry.previewHead ? [entry.previewHead] : []),
-        // Extra data files the transforms read back (a schema, a table).
-        ...(entry.files ?? []),
-        'extension.json',
-      ]),
-    ];
-
-    for (const file of files) {
+    const fetchFile = async (file: string): Promise<ArrayBuffer> => {
       const url = resolveExtensionFileUrl(entry.id, file, { baseUrl: options.baseUrl });
       const response = await fetchImpl(url);
       if (!response.ok) {
         throw new Error(`Failed to fetch ${file} for extension '${entry.id}': ${response.status}`);
       }
-      const content = await response.arrayBuffer();
-      await this.fileStorage.writeFile(
-        workspaceId,
-        `SOURCE/extensions/${entry.id}/${file}`,
-        content
-      );
+      return response.arrayBuffer();
+    };
+
+    // Everything is fetched before anything is written, so a missing file leaves
+    // the book as it was instead of half installed.
+    const sourceFiles = new Map<string, ArrayBuffer>();
+    for (const file of extensionSourceFiles(entry)) {
+      sourceFiles.set(file, await fetchFile(file));
     }
 
     // Optional, by convention rather than declaration: an agent-facing syntax
@@ -178,14 +185,10 @@ export class ExtensionManager {
       const response = await fetchImpl(url);
       if (response.ok) {
         const text = await response.text();
-        // A missing file over the dev server returns the app's index.html (the
-        // SPA fallback, 200 OK) — never write that HTML shell as a syntax reference.
+        // A host that answers a missing file with its index.html (200 OK) must
+        // not have that HTML shell saved as a syntax reference.
         if (!/^\s*<!doctype html|^\s*<html[\s>]/i.test(text)) {
-          await this.fileStorage.writeFile(
-            workspaceId,
-            `SOURCE/extensions/${entry.id}/SYNTAX.md`,
-            new TextEncoder().encode(text).buffer as ArrayBuffer
-          );
+          sourceFiles.set('SYNTAX.md', new TextEncoder().encode(text).buffer as ArrayBuffer);
         }
       }
     } catch {
@@ -196,43 +199,41 @@ export class ExtensionManager {
     // so extension-made and hand-made generators share one on-disk shape and discovery
     // only scans SOURCE/generators/. The scripts were copied flat into the served
     // extension dir by the manifest build, so they fetch by basename like the rest.
-    for (const gen of entry.generators ?? []) {
-      const scriptUrl = resolveExtensionFileUrl(entry.id, gen.script, { baseUrl: options.baseUrl });
-      const scriptRes = await fetchImpl(scriptUrl);
-      if (!scriptRes.ok) {
-        throw new Error(
-          `Failed to fetch generator ${gen.script} for extension '${entry.id}': ${scriptRes.status}`
-        );
-      }
-      const scriptContent = await scriptRes.arrayBuffer();
-      let licenseContent: ArrayBuffer | undefined;
-      if (gen.license) {
-        const licUrl = resolveExtensionFileUrl(entry.id, gen.license, { baseUrl: options.baseUrl });
-        const licRes = await fetchImpl(licUrl);
-        if (licRes.ok) licenseContent = await licRes.arrayBuffer();
-      }
-      await writeGenerator(this.fileStorage, workspaceId, gen, scriptContent, licenseContent);
+    // A generator's license is one of entry.licenses, fetched above.
+    const generators: Array<{ manifest: GeneratorManifest; script: ArrayBuffer }> = [];
+    for (const manifest of entry.generators ?? []) {
+      generators.push({ manifest, script: await fetchFile(manifest.script) });
     }
 
     // EPUB assets → OEBPS/<target> (book output), reported back for manifest registration.
-    const writtenAssets: Array<{ target: string; media?: string }> = [];
+    const assets: Array<{ target: string; media?: string; content: ArrayBuffer }> = [];
     for (const asset of entry.assets ?? []) {
       if (!this.isSafeAssetTarget(asset.target)) {
         throw new Error(`Unsafe asset target '${asset.target}' for extension '${entry.id}'`);
       }
-      const url = resolveExtensionFileUrl(entry.id, asset.file, { baseUrl: options.baseUrl });
-      const response = await fetchImpl(url);
-      if (!response.ok) {
-        throw new Error(
-          `Failed to fetch asset ${asset.file} for extension '${entry.id}': ${response.status}`
-        );
-      }
-      const content = await response.arrayBuffer();
-      await this.fileStorage.writeFile(workspaceId, `OEBPS/${asset.target}`, content);
-      writtenAssets.push({ target: asset.target, media: asset.media });
+      assets.push({
+        target: asset.target,
+        media: asset.media,
+        content: await fetchFile(asset.file),
+      });
     }
 
-    return writtenAssets;
+    for (const [file, content] of sourceFiles) {
+      await this.fileStorage.writeFile(
+        workspaceId,
+        `SOURCE/extensions/${entry.id}/${file}`,
+        content
+      );
+    }
+    for (const { manifest, script } of generators) {
+      const license = manifest.license ? sourceFiles.get(manifest.license) : undefined;
+      await writeGenerator(this.fileStorage, workspaceId, manifest, script, license);
+    }
+    for (const { target, content } of assets) {
+      await this.fileStorage.writeFile(workspaceId, `OEBPS/${target}`, content);
+    }
+
+    return assets.map(({ target, media }) => ({ target, media }));
   }
 
   /** Reject absolute paths and any '..' segment so an asset can't escape OEBPS/. */

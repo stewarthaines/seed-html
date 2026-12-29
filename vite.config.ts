@@ -353,7 +353,10 @@ export default defineConfig({
             res.setHeader('Content-Type', type);
             res.end(data);
           } catch {
-            next();
+            // Vite's fallback would answer with the app's own page, 200 OK, and
+            // an install would save that into the book as the script it asked for.
+            res.statusCode = 404;
+            res.end();
           }
         });
       },

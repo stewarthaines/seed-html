@@ -14,6 +14,7 @@
   import type { ExtensionInfo } from '../../extensions/types.js';
 
   import type { ExtensionManager } from '../../extensions/extension-manager.js';
+  import { updateInstalledExtension } from '../../extensions/update-extension.js';
   import type { TransformEngine } from '../../infrastructure/transform-engine.js';
   import ExtensionItem from '../../components/extensions/ExtensionItem.svelte';
   import GeneratorSettings from '../../components/settings/GeneratorSettings.svelte';
@@ -67,8 +68,12 @@
      * Register EPUB assets an imported extension wrote to OEBPS/ (e.g. a CSS theme)
      * in the manifest and re-link them into chapters. Owned by App (needs the
      * workspace + transform engine); a no-op when SettingsView is used standalone.
+     * `rerender` renders every chapter again even when no stylesheet is new.
      */
-    onExtensionAssets?: (assets: Array<{ target: string; media?: string }>) => Promise<void>;
+    onExtensionAssets?: (
+      assets: Array<{ target: string; media?: string }>,
+      options?: { rerender?: boolean }
+    ) => Promise<void>;
     /**
      * Extension install/uninstall writes files without touching the OPF, so the
      * Projects-list cache can't see it — this lets App drop the stale entry.
@@ -773,6 +778,42 @@
     }
   }
 
+  // Working on an extension: replace the book's copy with the dev server's in one
+  // click. Not in Storybook, which is a dev build too and takes the manual's
+  // screenshots.
+  const canUpdateExtensions = import.meta.env.DEV && !import.meta.env.STORYBOOK;
+  let updatingExtensionId = $state<string | null>(null);
+  async function handleUpdateExtension(id: string): Promise<void> {
+    if (!workspaceId || readOnly) return;
+    updatingExtensionId = id;
+    error = null;
+    try {
+      const updated = await updateInstalledExtension({
+        workspaceId,
+        id,
+        extensionManager,
+        fileStorage,
+        settings: settingsService,
+      });
+      epubSettings = updated.settings;
+      onWorkspaceFilesChanged?.(workspaceId);
+      await transformEngine.setWorkspaceExtensions(workspaceId);
+      window.dispatchEvent(
+        new CustomEvent('seed:source-files-changed', { detail: { paths: updated.changedPaths } })
+      );
+      extensions = await extensionManager.listWorkspaceExtensions(workspaceId);
+      availableTransforms = await settingsService.getAvailableTransforms(workspaceId);
+      availableTextTransforms = await settingsService.getAvailableTextTransforms(workspaceId);
+      onSettingsChanged?.();
+      await onExtensionAssets?.(updated.assets, { rerender: true });
+    } catch (err) {
+      console.error('Failed to update extension:', err);
+      error = err instanceof Error ? err.message : 'Failed to update extension';
+    } finally {
+      updatingExtensionId = null;
+    }
+  }
+
   // Extension ids already imported into the current project (dir name === id).
   const installedExtensionIds = $derived(new Set(extensions.map(e => e.name)));
 
@@ -1456,6 +1497,11 @@
                     {readOnly}
                     {extensionManager}
                     onRemove={() => handleExtensionRemoval(extension.name)}
+                    onUpdate={canUpdateExtensions &&
+                    availableExtensions.some(entry => entry.id === extension.name)
+                      ? () => handleUpdateExtension(extension.name)
+                      : undefined}
+                    updating={updatingExtensionId !== null}
                   />
                 {/if}
               {/each}

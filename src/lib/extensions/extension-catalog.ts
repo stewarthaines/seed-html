@@ -315,8 +315,9 @@ export function asTemplates(value: unknown): ExtensionTemplates | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Validate + normalize an entry (coercing missing transform arrays to []). */
-function normalizeCatalogEntry(value: unknown): ExtensionCatalogEntry | null {
+/** Validate + normalize an entry (coercing missing transform arrays to []). Also reads
+ *  the extension.json an installed extension carries, which has the same fields. */
+export function normalizeCatalogEntry(value: unknown): ExtensionCatalogEntry | null {
   if (typeof value !== 'object' || value === null) return null;
   const e = value as Record<string, unknown>;
   if (typeof e.id !== 'string' || e.id.length === 0) return null;

@@ -16,6 +16,7 @@
     type ChapterSource,
     type SwitchContext,
     type SwitchResult,
+    collectExtensionPreviewHeads,
   } from '../../spine/chapter-switch.service.js';
   import { createLatestWinsRunner } from '../../spine/latest-wins.js';
   import { parseLocaleTextPath } from '../../translations/editions.js';
@@ -1557,6 +1558,23 @@
 
   // Debug functions removed
 
+  // An extension's manifest was rewritten: re-read the preview markup and
+  // enhancement rules it declares, which otherwise wait for a chapter switch.
+  async function refreshExtensionPreview(workspaceId: string): Promise<void> {
+    if (!fileStorage || !extensionManager) return;
+    const files = await fileStorage.listFiles(workspaceId);
+    const preview = await collectExtensionPreviewHeads(
+      extensionManager,
+      fileStorage,
+      workspaceId,
+      files
+    );
+    if (workspace?.id !== workspaceId) return;
+    extensionPreviewHeadContent = preview.head;
+    previewPatchRules = preview.rules;
+    await previewManager?.forcePreviewUpdate();
+  }
+
   // Re-read a SOURCE file that was rewritten externally (e.g. an import
   // overwrite, or an agent-bridge write) into its cached editor store, so an
   // open textarea bound to that store updates in place instead of showing
@@ -1597,7 +1615,11 @@
           });
       }
     }
-    if (needsForcedUpdate) previewManager?.forcePreviewUpdate();
+    if (paths.some(path => /^SOURCE\/extensions\/[^/]+\/extension\.json$/.test(path))) {
+      void refreshExtensionPreview(workspace.id);
+    } else if (needsForcedUpdate) {
+      previewManager?.forcePreviewUpdate();
+    }
   };
 
   // Answer "is this file open in a pane, and with what content?" for the
