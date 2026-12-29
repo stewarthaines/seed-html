@@ -71,6 +71,8 @@ async function makeGame(text, idref, ctx) {
   const each = list => list.map(name => name || '(no name)').join(', ');
   if (names.missing.length) found.push(`The drawing is missing these shapes: ${each(names.missing)}.`);
   if (names.unused.length) found.push(`The drawing has shapes the game never uses: ${each(names.unused)}.`);
+  const buttons = LcdParse.controls(def).filter(name => !drawing.buttons.includes(name));
+  if (buttons.length) found.push(`The drawing's "case" layer is missing these buttons: ${each(buttons.map(name => `press-${name}`))}.`);
   const lost = names.opening.filter(name => !names.missing.includes(name));
   if (lost.length) found.push(`OPENING names shapes that aren't in the drawing: ${each(lost)}.`);
   const data = { book: ctx.identifier, game: idref, def, digits: drawing.digits, turns: drawing.turns };

@@ -89,3 +89,14 @@ export function run(game: Playing, seconds: number, each: (ms: number) => void =
     game.update(20);
   }
 }
+
+/** What make-drawing.mjs draws a game from. */
+export interface Kit {
+  page: number[];
+  places: Record<string, unknown>;
+  pictures: Record<string, string | string[]>;
+  offsets: Record<string, number[]>;
+  [more: string]: unknown;
+}
+export const readKit = (name: string): Kit =>
+  JSON.parse(readFileSync(`${FIXTURES}/${name}.kit.json`, 'utf8'));

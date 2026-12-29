@@ -4,7 +4,7 @@ An `lcd` block and a drawing make a game in the style of the 1980s pocket LCD ga
 
 The game fills one page of a **fixed-layout** book. A page holds one game, and it covers everything else on the page, so a heading above the block names the chapter without being seen.
 
-`check-game.mjs`, `parse.js` and `engine.js`, which the steps below use, are in `extensions/lcd/` of https://github.com/stewarthaines/seed-html. They need Node and nothing else.
+Two tools do the work the steps below describe: `check-game.mjs` and `make-drawing.mjs`. They are in `extensions/lcd/` of https://github.com/stewarthaines/seed-html, not in the book, and need the other files of that folder beside them. They run in Node. Looking at a drawing also needs Playwright, which that repository installs.
 
 ## What an LCD game is
 
@@ -30,8 +30,12 @@ Pick an idea that fits. These can't be done:
 2. Write the block to a file, such as `game.lcd`, without the ``` fence lines.
 3. Run `node check-game.mjs game.lcd`. Fix every problem, then act on the warnings.
 4. Read the table of simulated players, and adjust. See "What makes it fair, and worth playing".
-5. Draw it, and put the block in a chapter. Mistakes in the block or the drawing are listed on the page in place of the game.
-6. Ask a person to play it. The checker can't tell whether it is fun.
+5. Run `node make-drawing.mjs game.lcd --starter`. It writes `game.kit.json`, a form listing every picture and position the game needs. Fill it in. See "The kit".
+6. Run `node make-drawing.mjs game.lcd`. It writes the drawing, `game.svg`, with a case and buttons.
+7. Run `node check-game.mjs game.lcd game.svg --pictures .` and fix what it lists. Then **look at both pictures**, `game-opening.png` and `game-all.png`: does each thing look like what it is, at that size?
+8. Correct the kit, move the old `game.svg` away, and make it again, until it looks right. After that, edit the drawing itself; the kit has done its job.
+9. Put the drawing among the book's images, under the name in the block's `picture:` setting, and the block in a chapter, inside a fence marked `lcd`. Set the book's page to the drawing's size. Mistakes in the block or the drawing are listed on the page in place of the game.
+10. Ask a person to play it. The checker can't tell whether it is fun.
 
 ## A complete game
 
@@ -152,27 +156,86 @@ What to do:
 
 The shapes lit in the still picture, by name: `worker-a1 robot-a4 sun-4 cell-1 score-4-a`. It is also the thumbnail, and all that readers without scripts see. Show a good moment. Names are `thing-place`, `worker-a3-jump`, `counter-number`, and `score-digit-bar` for the bars of the score (digit 4 is the last; bars a to g).
 
+## The kit
+
+`make-drawing.mjs` turns a few pictures and positions into the whole drawing. This is Windfall's kit, complete:
+
+```json
+{
+  "page": [669, 951],
+  "screens": [[34, 62, 601, 382], [34, 508, 601, 262]],
+  "score": [506, 72],
+  "places": {
+    "a1": [150, 758], "a3": [520, 758],
+    "s1": [150, 215], "s3": [520, 215], "t1": [150, 305], "t3": [520, 305], "u1": [150, 395], "u3": [520, 395],
+    "v1": [150, 560], "v3": [520, 560],
+    "miss-1": [70, 105], "miss-3": [134, 105]
+  },
+  "pictures": {
+    "picker": "M-14 -106 Q-14 -120 0 -120 Q14 -120 14 -106 H24 V-101 H-24 V-106 Z M-10 -98 H10 V-90 Q10 -82 0 -82 Q-10 -82 -10 -90 Z M-16 -78 H16 V-64 H38 V-56 H16 V-36 H-16 V-56 H-38 V-64 H-16 Z M-15 -32 H-3 V-6 H-15 Z M3 -32 H15 V-6 H3 Z M-19 -4 H-3 V0 H-19 Z M3 -4 H19 V0 H3 Z M-44 -80 H-22 L-26 -68 H-40 Z M22 -80 H44 L40 -68 H26 Z",
+    "apple": "M0 -11 Q-6 -16 -12 -11 Q-18 -4 -13 6 Q-8 15 0 11 Q8 15 13 6 Q18 -4 12 -11 Q6 -16 0 -11 Z M-1 -15 Q-1 -21 4 -24 L6 -22 Q2 -20 2 -15 Z",
+    "splat": "M-22 0 Q-20 -8 -10 -7 Q-8 -14 0 -10 Q8 -15 11 -7 Q21 -8 22 0 Z M-26 -12 L-20 -10 L-24 -7 Z M26 -12 L20 -10 L24 -7 Z",
+    "miss": "M-9 -9 L-5 -13 L0 -8 L5 -13 L9 -9 L4 -4 L9 1 L5 5 L0 0 L-5 5 L-9 1 L-4 -4 Z"
+  },
+  "offsets": { "apple-a": [0, -146], "splat": [72, 0], "picker": [0, 0] },
+  "scenery": {
+    "backdrop": "",
+    "printed": "<path style=\"fill:#9db6a0\" d=\"M36 64 H633 V150 Q600 190 560 165 Q520 195 480 165 Q430 195 390 165 Q335 200 285 165 Q240 195 190 165 Q150 195 110 165 Q70 190 36 150 Z\"/><path style=\"fill:#a98d6d\" d=\"M36 760 H633 V768 H36 Z\"/>",
+    "case": ""
+  }
+}
+```
+
+Everything is in the page's units, x to the right and y **down**.
+
+- `page`: width and height. 669 by 951 suits a phone, and is what the numbers here are for.
+- `screens`: the glass, one or two, each `[x, y, width, height]`. With two, one above the other, the case is drawn as two halves with a hinge. Leave about 60 above the first for the title, and 170 below the last for the buttons.
+- `score`: the top left corner of the four digits, which take up 115 by 36 on a page 669 wide, and grow with the page.
+- `places`: `[x, y]` for the first and last place of each row; the rest are spaced evenly between. Give any that aren't, by name: `"b3": [310, 640]`. Counters and `miss-1`… work the same way. A shape with no place, such as a flag, goes by its own name.
+- `pictures`: one SVG path for each thing, only what goes in the `d` attribute. Draw it around 0,0, which lands on the place; for something that stands on a floor, put its feet at 0,0. A list of paths is used by turns along the row, so two poses make a walk.
+- `offsets`: how far a thing stands from the middle of its place.
+- `mirror`: the rows where a thing faces left instead of right, such as `{"worker": "bd"}`. Draw it facing right. Its offset is mirrored too.
+- `scenery`: SVG elements for `printed` (floors, ladders, trees), `backdrop` (behind the glass) and `case` (extra words or decoration). The glass, title, message, best score, digits and buttons are made for you.
+
+A picture or offset can be for one row or one place, and the closest name wins: `worker-b3`, then `worker-b`, then `worker`. For a jump: `worker-b-jump`, then `worker-jump`. So `worker-l` can be a climbing picture for the ladder row `l`. For something shown in turn, add as many as you like: `city-1`, `city-2`, `city-3`.
+
+**Two things at one place mustn't overlap.** Both are on the glass at once, so give each its own half of the place: in Peak Load places are 73 apart, the worker stands 18 back from the middle and the robot 19 in front, each about 25 wide. A jumping player needs room above the standing one, here 47 up. Windfall's apples stop above the picker's head instead.
+
+**Drawing at this size.** The outline is all there is, so exaggerate: a hat, a tail, a long nose. Leave gaps of 2 or 3 between parts, where a hat meets a face, as the old games did. A smaller path inside a larger one is a hole. Characters 45 to 120 tall work; under 25, a thing needs a very plain shape.
+
+The tool never overwrites a kit or a drawing.
+
 ## The drawing
 
-One SVG with a `viewBox`, in the same proportions as the book's page. It is scaled to fit, with a border where the proportions differ. A new book's page is 1200 by 1600; the sample, Peak Load, is drawn at 669 by 951, which suits a phone, and looks best with the book's page set to that. It can be made in Inkscape or as text. A shape's name is its Inkscape label, or else its `id`.
+One SVG with a `viewBox`, in the same proportions as the book's page. It is scaled to fit, with a border where the proportions differ. A new book's page is 1200 by 1600; set it to the drawing's size. The drawing can be edited in Inkscape or as text. A shape's name is its Inkscape label, or else its `id`.
 
 Its top-level groups are layers, named, from the bottom up:
 
 - `backdrop`: what is behind the glass. Any colours, and embedded pictures.
-- `printed`: scenery printed on the glass, such as floors and ladders.
-- `lcd`: every shape that can be lit, each a direct child with its own name. One flat dark colour, no gradients or filters, no shape over another. They are drawn as if all were lit; the game darkens the rest.
+- `printed`: scenery printed on the glass, such as floors and ladders. Pale, so the lit shapes stand out.
+- `lcd`: every shape that can be lit, each a direct child with its own name. One flat dark colour, no gradients or filters, no text, no shape over another. They are drawn as if all were lit; the game fades the rest.
 - `case`: the body of the machine, in front, with holes for the screens, and the controls.
-- `parts`, optional: originals that shapes in the other layers copy with `<use>`. It isn't shown, so its place doesn't matter.
+- `parts`, optional: originals that shapes in the other layers copy with `<use>`. It isn't shown, so its place doesn't matter. Change an original and every copy changes.
 
-Names in `lcd` are the ones described under OPENING. Leave out the drawing and the page lists every shape it needs.
+Names in `lcd` are the ones described under OPENING, such as `worker-a3`, `worker-a3-jump`, `cell-2`, `miss-1`, and `score-1-a` to `score-4-g` for the bars of the digits.
 
 In `case`:
 
-- `press-left`, `press-right`, `press-up`, `press-down`, `press-jump`, `press-start` and `press-sound` are the buttons. Draw those the game uses. They stay within the bottom of the page: everything from the highest button down belongs to the game, so a swipe there won't turn the page.
-- `rocker`, optional: a group holding the four direction buttons, which tilts when one is pressed.
+- `press-left`, `press-right`, `press-up`, `press-down`, `press-jump`, `press-start` and `press-sound` are the buttons. The game needs start, sound and each one it uses. Everything from the highest button down belongs to the game, so a swipe there won't turn the page.
+- `rocker`, optional: a group holding the direction buttons, which tilts when one is pressed.
 - `status` and `best`, optional: texts for the message and the best score. The number in `best` is replaced, so write `Best 0`.
 
 The drawing can't use anything outside itself, and scripts in it are removed.
+
+What the checker says of a drawing, and what to do:
+
+| It says | Do |
+|---|---|
+| missing these shapes, or shapes the game never uses | usually one name spelled two ways; compare the two lists |
+| `worker-a2 and robot-a2 overlap, by 9 across and 14 down` | move one by the smaller number, with `offsets` in the kit; "more pairs like them" are cured by the same change |
+| nothing can be seen of a shape | its position is off the page, or its path is empty |
+| partly hidden by the case | it hangs outside its screen |
+| there is a gradient, or text, in a shape | use one flat fill, and turn text into a path |
 
 ## The ways to touch
 

@@ -67,6 +67,7 @@
       defs.append(...layers.parts.children);
     }
     const shapes = [];
+    const buttons = [];
     const twice = new Set();
     for (const el of layers.lcd.children) {
       if (el.namespaceURI !== SVG) continue;
@@ -80,7 +81,10 @@
     for (const name of twice) problems.push(name ? `Two shapes are called "${name}".` : 'Some shapes in the "lcd" layer have no name.');
     for (const el of layers.case ? layers.case.querySelectorAll('*') : []) {
       const name = named(el);
-      if (/^press-[a-z]+$/.test(name)) el.setAttribute('data-button', name.slice(6));
+      if (/^press-[a-z]+$/.test(name)) {
+        el.setAttribute('data-button', name.slice(6));
+        buttons.push(name.slice(6));
+      }
       if (['status', 'best', 'rocker'].includes(name)) el.setAttribute('data-part', name);
     }
     for (const to of clean(svg)) problems.push(`The drawing uses something outside itself (${to.slice(0, 60)}). Embed pictures in the drawing, and leave out other links.`);
@@ -94,7 +98,7 @@
     // It fills the page's box, whatever size it was drawn at.
     svg.removeAttribute('width');
     svg.removeAttribute('height');
-    return { problems, svg, shapes, turns, digits };
+    return { problems, svg, shapes, buttons, turns, digits };
   }
   root.LcdDrawing = { prepare };
 })(globalThis);

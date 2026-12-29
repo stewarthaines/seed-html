@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FIXTURES,
   Game,
+  readKit,
   load,
   parse,
   randoms,
@@ -254,6 +255,11 @@ describe('SYNTAX.md', () => {
       expect([problems, warnings]).toEqual([[], []]);
     }
   }, 20000);
+
+  it('shows the kit of its complete game', () => {
+    const [, kit] = /```json\n([\s\S]*?)\n```/.exec(doc) as string[];
+    expect(JSON.parse(kit)).toEqual(readKit('windfall'));
+  });
 
   it('lists events and actions the parser takes', () => {
     const lists = doc.split('Events:')[1].split('### OPENING')[0];

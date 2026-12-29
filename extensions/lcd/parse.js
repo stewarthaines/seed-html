@@ -396,5 +396,11 @@
     };
   }
 
-  root.LcdParse = { parse, shapes, compare };
+  /** The buttons a game has a use for, by the names the drawing gives them. */
+  function controls(def) {
+    const { walk, climb, jump } = def.player;
+    return [...(walk.length ? ['left', 'right'] : []), ...(climb.length ? ['up', 'down'] : []), ...(jump ? ['jump'] : []), 'start', 'sound'];
+  }
+
+  root.LcdParse = { parse, shapes, compare, controls };
 })(globalThis);

@@ -194,6 +194,17 @@ On the branch `lcd-extension`: `extensions/lcd/` as in The parts, less `make-dra
 - Tried in Chrome on the built app: a new book, the extension added from Settings, the sample inserted and played in the preview, mistakes listed and fixed, the book packaged, valid by epubcheck-ts, and played in READ.html. Not yet tried in Books or on a device.
 - Validation found one thing the prototype had missed: `direction` isn't allowed in an EPUB stylesheet, so the game carries `dir="ltr"` instead.
 
+## Phase 3 results (2026-12-29)
+
+`make-drawing.mjs`, the drawing half of the checker (`check-drawing.mjs`), the rest of `SYNTAX.md` and the bridge change.
+
+- **Peak Load from a kit of 18 pictures is the drawing it was before**: all 148 shapes, by outline, position and direction. A unit test keeps it so. Its scenery isn't in the kit.
+- **Windfall has a first drawing**, from four pictures. It is a test of the tool, not yet a second sample.
+- The checker runs the extension's own transform in the browser, so it says of a drawing what the book would, and adds overlaps with their size, shapes off the page or behind the case, and gradients or text in shapes. It writes two pictures.
+- The transform now also reports missing buttons. Without that, a drawing with no jump button would have made a game that couldn't be played by touch.
+- `seed_get_project_setup` returns `syntaxFiles`, the paths of the notes of the extensions a book uses. Notes of an installed extension that is switched off aren't listed.
+- Problem messages have a short table in the drawing section instead of a section of their own; the block's messages already say what to do.
+
 ## Decided (author, 2026-12-29)
 
 1. `make-drawing.mjs` may supply a standard case, score digits and buttons, only when it is run and never over an existing drawing.

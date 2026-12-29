@@ -1,7 +1,11 @@
 // Checks a game's rules, then has simple players try it:
 //   node check-game.mjs game.lcd
-// No drawing is needed. Prints what is wrong, how each player got on, and warnings.
-import { existsSync, readFileSync } from 'node:fs';
+//   node check-game.mjs game.lcd game.svg --pictures folder
+// Prints what is wrong, how each player got on, and warnings. Given a drawing, it
+// checks that too, and with --pictures shows it: the opening, and every shape lit.
+// The rules need only Node; a drawing needs Playwright (check-drawing.mjs).
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import './parse.js';
 import './engine.js';
 const { parse, shapes } = globalThis.LcdParse;
@@ -220,17 +224,34 @@ export function check(text, { games: count = GAMES, share = 1 } = {}) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const file = process.argv[2];
-  if (!file || file.startsWith('-') || !existsSync(file)) {
-    console.error(`${file && !file.startsWith('-') ? `There is no file ${file}.\n` : ''}Usage: node check-game.mjs game.lcd`);
+  const args = process.argv.slice(2);
+  const usage = message => {
+    console.error(`${message ? `${message}\n` : ''}Usage: node check-game.mjs game.lcd [game.svg] [--pictures folder]`);
     process.exit(2);
-  }
+  };
+  const flag = args.indexOf('--pictures');
+  const folder = flag < 0 ? null : args.splice(flag, 2)[1];
+  if (flag >= 0 && !folder) usage('--pictures needs a folder to put them in.');
+  const [file, svg] = args;
+  if (!file || args.length > 2 || args.some(a => a.startsWith('-'))) usage();
+  for (const f of args) if (!existsSync(f)) usage(`There is no file ${f}.`);
+  if (folder && !svg) usage('Pictures need a drawing.');
   const text = readFileSync(file, 'utf8');
   const { def, problems, players, warnings, notes } = check(text);
   if (problems.length) {
     console.log(`${problems.length} problem${problems.length > 1 ? 's' : ''}:`);
     for (const { line, message } of problems) console.log(line ? `  line ${line}: ${text.split('\n')[line - 1].trim()}\n    ${message}` : `  ${message}`);
     process.exit(1);
+  }
+  // The drawing first: its mistakes are the ones that stop the game.
+  if (svg) {
+    const { checkDrawing } = await import('./check-drawing.mjs');
+    if (folder) mkdirSync(folder, { recursive: true });
+    const seen = await checkDrawing(text, readFileSync(svg, 'utf8'), folder && join(folder, basename(svg).replace(/\.[^.]*$/, ''))).catch(error => usage(error.message));
+    console.log(seen.problems.length ? `The drawing needs changes:\n${seen.problems.map(p => `  - ${p}`).join('\n')}` : `The drawing has every shape and button the game needs, ${seen.shapes} shapes, and none overlap.`);
+    if (seen.files.length) console.log(`Look at ${seen.files.join(' and ')}. Only a picture shows whether things look like what they are.`);
+    console.log('');
+    if (seen.problems.length) process.exitCode = 1;
   }
   console.log(`${def.title || 'Untitled'}: the rules read correctly. It needs at least ${shapes(def).size} shapes, and score digits.\n`);
   console.log(`${GAMES} games each, at most ${LONGEST} s (${LONGEST_BLIND} s for the players who don't look); middle values.\n`);
