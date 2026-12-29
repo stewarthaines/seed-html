@@ -33,3 +33,5 @@ The reader drags the 100 by 100 pixel square in the page's **bottom right corner
 - Pictures are drawn at their own size.
 - Lines that can't be read and pictures that aren't in the book are listed over the page. The other layers are still drawn.
 - Without scripts, a page shows its opening picture. Make sure that makes sense on its own.
+
+The extension also has a visual editor: **Edit Picklet** above the chapter text opens it on the first block in the chapter. It works on blocks fenced with backticks or tildes, not on `bc(picklet).`, and writes the same lines.

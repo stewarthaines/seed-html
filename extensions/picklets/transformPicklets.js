@@ -25,6 +25,9 @@ function transformDOM(document, idref, ctx) {
   const chapter = ctx.manifest.find(item => item.id === idref);
   const here = chapter ? chapter.href : `Text/${idref}.xhtml`;
   const next = nextPage(idref, ctx);
+  const pictures = ctx.manifest
+    .filter(item => item.mediaType.startsWith('image/'))
+    .map(item => item.href);
   const page = ctx.viewport || { width: 320, height: 480 };
 
   for (const block of blocks) {
@@ -36,17 +39,17 @@ function transformDOM(document, idref, ctx) {
     for (const { line, layer, error } of pickletNotation.read(block.textContent)) {
       if (error) notes.push(`Line ${line}: ${error}.`);
       if (!layer) continue;
-      const found = findPictures(layer.image, ctx.manifest);
+      const found = pickletNotation.find(layer.image, pictures);
       if (found.length !== 1) {
         notes.push(
           found.length === 0
             ? `Line ${line}: the book has no picture called ${layer.image}.`
-            : `Line ${line}: ${found.map(item => item.href).join(' and ')} share the name ${layer.image}.`
+            : `Line ${line}: ${found.join(' and ')} share the name ${layer.image}.`
         );
         continue;
       }
       const img = document.createElement('img');
-      img.setAttribute('src', relative(here, found[0].href));
+      img.setAttribute('src', relative(here, found[0]));
       img.setAttribute('alt', layer.words || '');
       img.setAttribute('style', numbers(layer));
       picklet.append(img);
@@ -81,30 +84,6 @@ function nextPage(idref, ctx) {
   if (at === -1) return undefined;
   const next = ctx.spine.slice(at + 1).find(item => item.linear !== 'no' && item.linear !== false);
   return next && ctx.manifest.find(item => item.id === next.idref);
-}
-
-/** Pictures called `name`: with no ending, with its ending, or by its whole path. */
-function findPictures(name, manifest) {
-  const pictures = manifest.filter(item => item.mediaType.startsWith('image/'));
-  const called = pictures.map(item => {
-    const path = decode(item.href);
-    const file = path.split('/').pop();
-    return { item, names: [path, path.replace(/^Images\//, ''), file, file.replace(/\.[^.]*$/, '')] };
-  });
-  // The closest match wins, so a full path settles two files of one name.
-  for (const i of [0, 1, 2, 3]) {
-    const found = called.filter(({ names }) => names[i] === name);
-    if (found.length > 0) return found.map(({ item }) => item);
-  }
-  return [];
-}
-
-function decode(href) {
-  try {
-    return decodeURIComponent(href);
-  } catch {
-    return href;
-  }
 }
 
 /** One manifest href as seen from another. */

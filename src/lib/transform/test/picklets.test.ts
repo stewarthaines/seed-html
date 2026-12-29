@@ -18,6 +18,8 @@ type Layer = {
 type Notation = {
   read: (source: string) => { line: number; text: string; layer?: Layer; error?: string }[];
   write: (layer: Layer) => string;
+  find: (name: string, hrefs: string[]) => string[];
+  nameOf: (href: string, hrefs: string[]) => string | undefined;
 };
 type Ctx = {
   viewport: { width: number; height: number } | null;
@@ -221,5 +223,27 @@ describe('picklet sample', () => {
 
   it('writes a Textile block', () => {
     expect(generateText(CTX, { format: 'textile' })).toMatch(/^bc\(picklet\)\. background 0,0\n/);
+  });
+});
+
+describe('the names of pictures', () => {
+  const hrefs = [
+    'Images/a.png',
+    'Images/b.png',
+    'Images/b.jpg',
+    'Images/x/c.png',
+    'c.png',
+    'Images/my%20cat.png',
+  ];
+
+  it.each([
+    ['Images/a.png', 'a'],
+    ['Images/b.png', 'b.png'],
+    ['Images/x/c.png', 'x/c.png'],
+    ['c.png', 'c.png'],
+    ['Images/my%20cat.png', undefined],
+  ])('%s is written %s', (href, name) => {
+    expect(notation.nameOf(href, hrefs)).toBe(name);
+    if (name) expect(notation.find(name, hrefs)).toEqual([href]);
   });
 });

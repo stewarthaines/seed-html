@@ -16,6 +16,9 @@
  * of one layer, and `write(read(line))` is the line again, given single spaces
  * and numbers without padding.
  *
+ * `find` gives the pictures a name stands for, and `nameOf` the shortest name
+ * for a picture. Both work on addresses such as Images/face-2.png.
+ *
  * @typedef {{ x: number, y: number, turn?: number }} Place  turn is in degrees, clockwise
  * @typedef {{ image: string, start: Place, end?: Place, pivot?: { x: number, y: number }, faded?: number, words?: string }} Layer
  * @typedef {{ line: number, text: string, layer?: Layer, error?: string }} Line
@@ -105,5 +108,49 @@ var pickletNotation = (function () {
     return text;
   }
 
-  return { read: read, write: write };
+  function decode(href) {
+    try {
+      return decodeURIComponent(href);
+    } catch {
+      return href;
+    }
+  }
+
+  /** What a picture may be called, the longest first. */
+  function namesOf(href) {
+    var path = decode(href);
+    var file = path.split('/').pop();
+    return [path, path.replace(/^Images\//, ''), file, file.replace(/\.[^.]*$/, '')];
+  }
+
+  /**
+   * The pictures called `name`: with no ending, with its ending, or by its whole
+   * path. The closest match wins, so a full path settles two files of one name.
+   * @param {string} name @param {string[]} hrefs @returns {string[]}
+   */
+  function find(name, hrefs) {
+    for (var i = 0; i < 4; i++) {
+      var found = hrefs.filter(function (href) {
+        return namesOf(href)[i] === name;
+      });
+      if (found.length > 0) return found;
+    }
+    return [];
+  }
+
+  /**
+   * The shortest name that means this picture and no other, or undefined when
+   * its file name has something in it that a line can't hold, such as a space.
+   * @param {string} href @param {string[]} hrefs @returns {string | undefined}
+   */
+  function nameOf(href, hrefs) {
+    return namesOf(href)
+      .reverse()
+      .find(function (name) {
+        var found = find(name, hrefs);
+        return /^[^\s">,]+$/.test(name) && found.length === 1 && found[0] === href;
+      });
+  }
+
+  return { read: read, write: write, find: find, nameOf: nameOf };
 })();

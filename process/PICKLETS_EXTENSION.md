@@ -1,6 +1,6 @@
 # Picklets: an extension that brings its own editor
 
-Status: direction agreed 2026-12-29 (the extension carries the editor); reviewed by Fable and corrected the same day. Phase 0 is on `main`; phases 1 and 2 are done (branch `picklets-extension`). Written against `4a2718d`.
+Status: direction agreed 2026-12-29 (the extension carries the editor); reviewed by Fable and corrected the same day. Phase 0 is on `main`; phases 1 and 2 are done (branch `picklets-extension`), and phase 3 is built (branch `extension-editors`). Written against `4a2718d`.
 
 ## Summary
 
@@ -116,7 +116,7 @@ B is the quickest route to a good editor and the sensible fallback if C goes wro
 ### What the extension declares
 
 ```json
-"files": ["picklet-notation.js", "editor.js", "editor.css"],
+"files": ["editor.js", "editor.css"],
 "editors": [
   { "id": "picklet", "name": "Picklet", "block": "picklet", "scripts": ["picklet-notation.js", "editor.js"], "styles": ["editor.css"], "api": 1 }
 ]
@@ -128,7 +128,7 @@ B is the quickest route to a good editor and the sensible fallback if C goes wro
 
 ### What the app does
 
-- Finds the block, and offers the editor when the chapter's text is open. It is not offered while a book's scripts are held.
+- Finds the block, and offers the editor when the chapter's text is open.
 - Keeps the block's boundaries itself. The editor can't change anything outside them, and text that would close the block early is refused.
 - Puts each change into the chapter's text store, so saving and the preview work as they do for typing.
 - Turns the Changes view off when the editor opens. A search result in the chapter closes the editor, so that the match can be seen.
@@ -154,7 +154,7 @@ Nothing else is planned. A feature that needs more than this should be a plugin.
 
 The frame gets the same treatment as transforms: `sandbox="allow-scripts"` and a policy that blocks requests. That keeps it from storage, other books and the app's page.
 
-**It can still leak what it is given.** A frame can send text out by navigating itself to an address, and in Chromium and Firefox the app may never know. So an editor in a hostile book could send out its own block and the book's images, but nothing else. That is why it isn't offered until the author has allowed a received book's scripts.
+**It can't send out what it is given.** This plan first said it could, by navigating itself, and so held editors back in received books. The fence built for transforms since then (`9c6e4fe`) closes that, and the editor uses the same one. Twelve ways out were tried from an editor in Chromium, Firefox and WebKit, and none worked; WebKit's `preconnect` hint is the one gap left, as it is for transforms. So the editor is offered in received books too, where transforms already run unasked. The first rule would also have hidden it for good in a Picklet book opened from a file: its scripts are all known, so the app never asks about them.
 
 An editor can also write what it likes into its own block. That is no more than a transform can do now.
 
@@ -213,7 +213,7 @@ Each phase is useful if the next is never built.
 0. **The Update button.** Small, separate, and it speeds up everything after it.
 1. **The extension, without an editor.** Built 2026-12-29 in `extensions/picklets/`, with the notation in its `SYNTAX.md`. Two differences from this plan: the page is the book's own size, with the thumb in its bottom right corner, and the sample is a generator that lays out pictures already in the book, since an extension can't bring sample pictures without shipping them in every book. The parser, transform, `picklets.css` and drag script, including the hidden link that turns the page. The styles must live under `.picklet`, because this book's copy is in `page.css` and assumes it owns the page. Add unit tests, a sample chapter, an entry in the known-scripts list and an `enhances` selector.
 2. **Convert "Mummy in the house!"** with the existing converter, adapted to read its JSON, as a private test. It is Peter Nishitani's work, so publishing it would need their permission. It has 19 pages, 140 layers and off-centre turning points. Done 2026-12-29 in `~/Projects/2026_mummy/`: all 136 visible layers are within 0.011 px of the 2012 player, the packaged book passes epubcheck, and in READ.html a full drag turns the page in Chromium, Firefox and WebKit.
-3. **The editor.** First the app side: the `editors` field, the frame, the messages, moving between pages, and undo. Prove it with a trivial editor that only moves one layer. If the frame or the messages turn out badly, fall back to B there. Then build the full editor. Update `docs/EXTENSIONS.md` and `src/lib/extensions/API.md`, and record the editor contract in `DECISIONS.md`.
+3. **The editor.** First the app side: the `editors` field, the frame, the messages, moving between pages, and undo. Prove it with a trivial editor that only moves one layer. If the frame or the messages turn out badly, fall back to B there. Then build the full editor. Built 2026-12-29: the one-layer editor proved the frame, moving between pages and undo in Chromium, Firefox and WebKit, so the fallback wasn't needed, and the full editor passed its checks in the same three. Still to do by hand: Safari, an iPad with touch and Pencil, and the editor opened from disk. Update `docs/EXTENSIONS.md` and `src/lib/extensions/API.md`, and record the editor contract in `DECISIONS.md`.
 
 ## Checks
 

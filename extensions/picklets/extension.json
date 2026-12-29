@@ -6,6 +6,17 @@
   "enhances": ".picklet",
   "licenseName": "MIT",
   "scripts": ["picklet-notation.js"],
+  "files": ["editor.js", "editor.css"],
+  "editors": [
+    {
+      "id": "picklet",
+      "name": "Picklet",
+      "block": "picklet",
+      "scripts": ["picklet-notation.js", "editor.js"],
+      "styles": ["editor.css"],
+      "api": 1
+    }
+  ],
   "domTransforms": ["transformPicklets.js"],
   "stage": "blocks",
   "textTransforms": [],
