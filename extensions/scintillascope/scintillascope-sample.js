@@ -1,6 +1,6 @@
 /**
  * Generator: insert Slow Bloom, a complete scintillascope, in the code block
- * syntax the project writes in. Its swatch, Images/scintillascope-swatch.png,
+ * syntax the project writes in. Its swatch, Images/scintillascope-swatch-rows.png,
  * comes with the extension.
  *
  * Options:
@@ -19,17 +19,17 @@ function generateText(ctx, options) {
 
 const PAINTING = `---
 title: Slow Bloom
-swatch: Images/scintillascope-swatch.png
+swatch: Images/scintillascope-swatch-rows.png, 24 rows
 turn: 120s
 ---
 OSCILLATORS
-a   ring 225   speed 0.7
-b   ring 225   speed 1.1
-c   ring 225   speed 0.3
-d   ring 175   speed 1.3
-e   ring 175   speed 1.7
-f   ring 85    speed 0.1
-g   ring 30    speed 0.2
+a   row 1   speed 0.7
+b   row 1   speed 1.1
+c   row 1   speed 0.3
+d   row 2   speed 1.3
+e   row 2   speed 1.7
+f   row 3   speed 0.1
+g   row 4   speed 0.2
 
 BRUSHES
 disc

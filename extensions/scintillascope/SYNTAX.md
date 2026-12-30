@@ -1,6 +1,6 @@
 # Scintillascope: how to make one
 
-A `scintillascope` block and a swatch make a painting that keeps painting itself. The swatch is an image among the book's images. Oscillators circle over it like the needle of a record player, each reading the colour beneath it. Brushes use those readings to decide where to make a mark, how big, in what colour and how solid. Nothing is ever wiped away, so marks build into trails.
+A `scintillascope` block and a swatch make a painting that keeps painting itself. The swatch is an image among the book's images. Oscillators travel over it, each reading the colour beneath it: along a row and round again, or in a circle like the needle of a record player. Brushes use those readings to decide where to make a mark, how big, in what colour and how solid. Nothing is ever wiped away, so marks build into trails.
 
 The painting fills one page of a **fixed-layout** book, and a page holds one. It covers everything else on the page, so a heading above the block names the chapter without being seen.
 
@@ -12,13 +12,13 @@ It follows the original Scintillascope, a web app of 2013. This version has its 
 ``` scintillascope
 ---
 title: Slow Bloom
-swatch: Images/scintillascope-swatch.png
+swatch: Images/scintillascope-swatch-rows.png, 24 rows
 turn: 120s
 ---
 OSCILLATORS
-a   ring 225   speed 0.7
-b   ring 225   speed 1.1
-c   ring 85    speed 0.1
+a   row 1   speed 0.7
+b   row 1   speed 1.1
+c   row 3   speed 0.1
 
 BRUSHES
 disc
@@ -34,9 +34,9 @@ disc
 Between `---` lines, one to a line. Only `swatch` is required. `#` followed by a space starts a comment.
 
 - `title`: what a screen reader calls the painting.
-- `swatch`: the image, as it is named in the book.
+- `swatch`: the image, as it is named in the book. If it is drawn as rows, say how many after a comma: `Images/swatch.png, 24 rows`.
 - `background`: the colour before anything is painted, such as `#000000`, which is what it is if you leave it out.
-- `turn`: how long an oscillator of speed 1 takes to go round once. `60s` if left out. Longer is slower.
+- `turn`: how long an oscillator of speed 1 takes to go along its row, or round its ring, once. `60s` if left out. Longer is slower.
 - `marks`: how many marks each brush makes in a second, up to 60. `6` if left out, which leaves separate discs along a path. More of them run together into smooth, solid tubes, and faint brushes build up sooner.
 - `still`: how far in the picture is taken for print, and for readers where scripts don't run. `200s` if left out. The page starts from this picture.
 
@@ -44,10 +44,13 @@ Between `---` lines, one to a line. Only `swatch` is required. `#` followed by a
 
 One to a line: a name, which is one lowercase letter other than x, then
 
-- `ring`: how far from the swatch's middle it circles. Every swatch counts as 512 across, whatever its real size, so 256 is the edge.
-- `speed`: turns in the time set by `turn`. Below zero goes anticlockwise.
-- `start`: where it begins, in degrees clockwise from the top. 0 if left out.
-- `centre`: two numbers, if it circles somewhere other than the middle, `256 256`.
+- `row`: which row of the swatch it reads, counted from 1 at the top. It goes left to right, then starts again at the left.
+- `ring`: instead of a row, how far from the swatch's middle it circles. Every swatch counts as 512 across, whatever its real size, so 256 is the edge.
+- `speed`: turns in the time set by `turn`. Below zero goes backwards: right to left, or anticlockwise.
+- `start`: where it begins, in degrees: 90 is a quarter of the way along a row, or clockwise from the top of a ring. 0 if left out.
+- `centre`: only with a ring, two numbers, if it circles somewhere other than the middle, `256 256`.
+
+Rows suit a swatch drawn for the purpose. Rings suit a photograph, or any picture found by chance, since a circle always joins up with itself.
 
 Speeds that are different prime numbers, such as 0.3, 0.7, 1.1 and 1.3, take a long time to line up again, so the painting goes a long time without repeating.
 
@@ -89,13 +92,38 @@ For any of these, a value is a number, or an oscillator. All of them run from 0 
 - `a x 0.5`: half as much. `a x 0.5 + 0.2` also adds to it, so it runs from 0.2 to 0.7.
 - `flip a`: high where a is low.
 
+## The swatch that comes with it
+
+`Images/scintillascope-swatch-rows.png` has 24 rows. In a black and white row, white is 1 and black is 0.
+
+| Rows | What they hold | Good for |
+|---|---|---|
+| 1, 2 | colours that change slowly, and busily | `at`, `size`, `colour` |
+| 3, 4 | the rainbow, and eight colours blended together | `colour` |
+| 5, 6 | one slow wave, and three | `size`, `opacity` |
+| 7, 8, 9, 11 | gates, white for a while and then black: one short, half and half, four, and three with soft edges | `opacity`, for separate strokes |
+| 10 | three levels, with soft steps between | `at`, `size` |
+| 12, 13, 14 | spikes, white for a moment: one, four and sixteen | `size` with a `+`, for beads on a line; `opacity`, for single dabs |
+| 15, 16 | spikes in an uneven rhythm, and spikes that come quicker and quicker | the same |
+| 17, 18 | plucks, which jump to white and fade: four, and an uneven seven | `opacity`, for strokes that fade |
+| 19 | three swells, which build and then cut | `opacity`, `size` |
+| 20, 21 | five levels, and sixteen, with a jump between | `at`, for a few places; `frame` |
+| 22 | wandering greys | `at`, `size` |
+| 23, 24 | gates, and spikes, with a different rhythm in each of red, green and blue | three rhythms from one oscillator; `colour` |
+
+A spike lasts 1.5 hundredths of a turn, or 0.7 in row 16. At a high speed with few `marks`, that can fall between two marks and be missed: raise `marks`, or slow the oscillator.
+
+`make-swatch.mjs`, beside this file, draws it from a list of settings.
+
 ## Drawing a swatch
 
-What matters is each ring, not the picture. A ring that changes smoothly makes smooth movement; one in hard steps makes jumps; fine texture makes a scatter. Red, green and blue can each do something different on one ring, which is how `at a, a.green` can draw a curve from one oscillator. Make a ring's end meet its beginning, or marks will jump there once a turn. Save as PNG: JPEG blurs the colours together.
+For rows, rule the picture into bands of the same height, one below another. Each is read through its middle, at 1024 places, so 1024 pixels across is as fine as it gets. Its right end meets its left, so make them match, or marks will jump there once a turn.
+
+What matters is each row or ring, not the picture. One that changes smoothly makes smooth movement; one in hard steps makes jumps; fine texture makes a scatter. Red, green and blue can each do something different, which is how `at a, a.green` can draw a curve from one oscillator. Save as PNG: JPEG blurs the colours together.
 
 ## Flashing
 
-Large, solid discs and sprites that change quickly between light and dark can flash, which can cause seizures. Nothing checks for this. Keep large marks faint (`opacity` under 0.1) or on smooth rings, and watch the page before publishing it.
+Large, solid discs and sprites that change quickly between light and dark can flash, which can cause seizures. Nothing checks for this. Keep large marks faint (`opacity` under 0.1) or on smooth rows or rings, and watch the page before publishing it.
 
 ## The editor
 

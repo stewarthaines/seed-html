@@ -56,13 +56,18 @@
     return lines.join('\n');
   }
 
-  /** An oscillator's line with its numbers changed, and nothing else. */
+  /** An oscillator's line with its numbers changed, and nothing else. A row can become a ring, and a ring a row. */
   function oscillatorLine(raw, o) {
     const { indent, words: old, tail } = split(raw);
     const tokens = old.split(/(\s+)/);
     const gap = tokens[1] || '   ';
     const seen = new Set();
     tokens[0] = o.name;
+    const place = tokens.findIndex(word => word === 'row' || word === 'ring');
+    tokens[place] = o.row ? 'row' : 'ring';
+    const centre = tokens.indexOf('centre');
+    // With the space before it, and its two numbers.
+    if (o.row && centre > -1) tokens.splice(centre - 1, 6);
     for (let i = 2; i < tokens.length; i += 2) {
       seen.add(tokens[i]);
       for (const n of [].concat(o[tokens[i]])) {
@@ -72,7 +77,7 @@
       }
     }
     if (!seen.has('start') && o.start) tokens.push(gap, 'start', ' ', num(o.start));
-    if (!seen.has('centre') && o.centre.some(n => n !== 256)) tokens.push(gap, 'centre', ' ', num(o.centre[0]), ' ', num(o.centre[1]));
+    if (!o.row && !seen.has('centre') && o.centre.some(n => n !== 256)) tokens.push(gap, 'centre', ' ', num(o.centre[0]), ' ', num(o.centre[1]));
     return indent + tokens.join('') + tail;
   }
 

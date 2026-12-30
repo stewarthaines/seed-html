@@ -29,7 +29,7 @@
   const seconds = text => (/^\d+(\.\d+)?s$/.test(text) && parseFloat(text)) || null;
 
   function parse(text) {
-    const def = { title: '', swatch: '', background: '#000000', turn: 60, marks: 6, still: 200, oscillators: [], brushes: [] };
+    const def = { title: '', swatch: '', rows: 0, background: '#000000', turn: 60, marks: 6, still: 200, oscillators: [], brushes: [] };
     const problems = [];
     const uses = [];
     const lineOf = new Map();
@@ -43,7 +43,12 @@
     function setting(words) {
       const [, key, value] = /^([a-z]+):\s*(.*)$/.exec(words) || [];
       where.settings[key] = line - 1;
-      if (key === 'title' || key === 'swatch') def[key] = value;
+      if (key === 'title') def.title = value;
+      else if (key === 'swatch') {
+        const [, file, rows] = /^(.*?)(?:\s*,\s*(\d+)\s+rows?)?$/.exec(value);
+        if (rows && !Number(rows)) wrong('A swatch has at least 1 row, such as "Images/swatch.png, 24 rows".');
+        else Object.assign(def, { swatch: file, rows: Number(rows || 0) });
+      }
       else if (key === 'background') {
         if (/^#[0-9a-f]{6}$/i.test(value)) def.background = value;
         else wrong(`The background is a colour such as #000000, not "${value}".`);
@@ -62,17 +67,21 @@
       const [name, ...rest] = words.split(/\s+/);
       if (!/^[a-wyz]$/.test(name)) return wrong(`An oscillator's name is one lowercase letter other than x, not "${name}".`);
       if (def.oscillators.some(o => o.name === name)) return wrong(`Two oscillators are called ${name}.`);
-      const o = { name, ring: null, speed: null, start: 0, centre: [256, 256] };
+      const o = { name, speed: null, start: 0 };
       while (rest.length) {
         const key = rest.shift();
-        const count = { ring: 1, speed: 1, start: 1, centre: 2 }[key];
-        if (!count) return wrong(`"${key}" isn't something an oscillator has. It has a ring, speed, start and centre.`);
+        const count = { row: 1, ring: 1, speed: 1, start: 1, centre: 2 }[key];
+        if (!count) return wrong(`"${key}" isn't something an oscillator has. It has a row or a ring, a speed, a start, and with a ring a centre.`);
         const numbers = rest.splice(0, count).map(Number);
         if (numbers.length < count || !numbers.every(Number.isFinite)) return wrong(`"${key}" needs ${count === 1 ? 'a number' : 'two numbers'} after it.`);
         o[key] = count === 1 ? numbers[0] : numbers;
       }
-      if (o.ring === null || o.speed === null) return wrong(`Oscillator ${name} needs a ring and a speed.`);
-      if (o.ring < 0 || o.centre.some(c => c - o.ring < 0 || c + o.ring > 512)) return wrong(`Oscillator ${name}'s ring goes off the swatch, which is 512 across.`);
+      if ((o.row === undefined && o.ring === undefined) || o.speed === null) return wrong(`Oscillator ${name} needs a row or a ring, and a speed.`);
+      if (o.row !== undefined) {
+        if (o.ring !== undefined || o.centre) return wrong(`Oscillator ${name} reads a row, so it can't have a ${o.centre ? 'centre' : 'ring'}.`);
+        if (!Number.isInteger(o.row) || o.row < 1) return wrong(`Rows are counted from 1, so there is no row ${o.row}.`);
+      } else o.centre = o.centre || [256, 256];
+      if (o.ring < 0 || (o.centre || []).some(c => c - o.ring < 0 || c + o.ring > 512)) return wrong(`Oscillator ${name}'s ring goes off the swatch, which is 512 across.`);
       def.oscillators.push(o);
       where.oscillators.push(line - 1);
     }
@@ -158,6 +167,11 @@
     if (!def.swatch) wrong('The settings need a swatch, such as "swatch: Images/swatch.png".', null);
     if (!def.brushes.length) wrong('There are no brushes, so nothing would be drawn.', null);
     for (const { from, line: at } of uses) if (!def.oscillators.some(o => o.name === from)) wrong(`There is no oscillator ${from}.`, at);
+    def.oscillators.forEach(({ name, row }, i) => {
+      if (!row || row <= def.rows) return;
+      const why = def.rows ? `The swatch has ${def.rows} row${def.rows > 1 ? 's' : ''}` : 'The swatch needs its number of rows, such as "Images/swatch.png, 24 rows"';
+      wrong(`${why}, so oscillator ${name} can't read row ${row}.`, where.oscillators[i] + 1);
+    });
     for (const b of def.brushes) {
       const missing = NEEDS[b.kind].filter(key => b[key] === null);
       if (missing.length) wrong(`This ${b.kind} needs ${missing.join(' and ')}.`, lineOf.get(b));
