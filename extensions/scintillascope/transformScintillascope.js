@@ -8,8 +8,8 @@
  * What it writes: in place of the block, div.scintillascope, holding
  * - img, a still of the painting some seconds in, which is all that shows where
  *   scripts don't run and in print;
- * - div.scintillascope-data, hidden: the definition, the colours around each
- *   oscillator's ring, and the step the still reached, for player.js to carry on;
+ * - div.scintillascope-data, hidden: the definition, the colours each oscillator
+ *   reads in a turn, and the step the still reached, for player.js to carry on;
  * - div.scintillascope-sheets, hidden, only with sprites: an img for each sheet,
  *   linked from the chapter, its data-sheet the name the block gives it.
  * and the class scintillascope-page on the body. The painting covers the whole
@@ -86,9 +86,8 @@ function pixels(image) {
 }
 
 function painted(document, def, swatch, images, { width, height }, chapter) {
-  const { Painting, sampleRing, pack } = Scintillascope;
-  const read = pixels(swatch);
-  const rings = Object.fromEntries(def.oscillators.map(o => [o.name, sampleRing(read, o)]));
+  const { Painting, sample, pack } = Scintillascope;
+  const rings = sample(pixels(swatch), def);
   const painting = new Painting(def, rings, images);
   const canvas = globalThis.document.createElement('canvas');
   Object.assign(canvas, { width, height });

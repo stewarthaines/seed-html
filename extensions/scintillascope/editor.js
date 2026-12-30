@@ -19,6 +19,8 @@ const SWAP_MS = 170;
 const SPEEDS = [0.3, 0.7, 1.1, 1.3, 1.7, 1.9, 2.3, 2.9, 3.1, 3.7];
 const LETTERS = 'abcdefghijklmnopqrstuvwyz';
 const CHANNELS = ['red', 'green', 'blue'];
+/** The swatch that comes with the extension, and how many rows it has. */
+const OURS = { file: /(^|\/)scintillascope-swatch-rows\.png$/, rows: 24 };
 
 const MARKUP = `
 <div class="bar">
@@ -65,6 +67,9 @@ const MARKUP = `
     <form id="painting" class="tab">
       <label class="wide">Title, for screen readers <input type="text" data-setting="title"></label>
       <label class="wide">Swatch <select data-setting="swatch"></select></label>
+      <div class="row"><b id="l-rows">Its rows</b>
+        <input type="number" min="0" max="500" step="1" data-setting="rows" aria-labelledby="l-rows">
+        <small>For a swatch drawn as rows. 0 for a picture that oscillators circle over.</small></div>
       <div class="row"><b id="l-background">Background</b>
         <input type="color" data-setting="background" aria-labelledby="l-background"></div>
       <div class="row"><b id="l-turn">Turn</b>
@@ -81,7 +86,7 @@ const MARKUP = `
         <small>How far in the picture for print is taken. The page starts from it.</small></div>
     </form>
     <div id="oscillators" class="tab" hidden>
-      <div class="over"><canvas id="swatch" width="512" height="512" role="img" aria-label="The swatch, with each oscillator's ring and the place it is reading"></canvas></div>
+      <div class="over"><canvas id="swatch" width="512" height="512" role="img" aria-label="The swatch, with the place each oscillator is reading"></canvas></div>
       <div id="rings"></div>
       <div class="tools"><button type="button" id="add-oscillator">Add an oscillator</button></div>
     </div>
@@ -107,7 +112,7 @@ const MARKUP = `
 function startEditor(port) {
   const { parse } = ScintillascopeParse;
   const W = ScintillascopeWrite;
-  const { Painting, sampleRing, POINTS } = Scintillascope;
+  const { Painting, sample, POINTS } = Scintillascope;
   document.body.innerHTML = MARKUP;
   const $ = id => document.getElementById(id);
   const esc = text => String(text).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -194,7 +199,7 @@ function startEditor(port) {
   let job = null;
   let stale = false;
   let swapped = 0;
-  /** The colours around each oscillator's ring, and a painting of every brush, for the readings. */
+  /** The colours each oscillator reads in a turn, and a painting of every brush, for the readings. */
   let rings = null;
   let probe = null;
   /** What is in the way of painting, for the author to put right. */
@@ -203,7 +208,7 @@ function startEditor(port) {
   const repaint = () => (stale = true);
   const shown = () => read.def.brushes.filter((brush, i) => (solo.size ? solo.has(i) : !muted.has(i)));
 
-  /** Get ready to paint the block as it now is: its rings, its sheets, and what is missing. */
+  /** Get ready to paint the block as it now is: what its oscillators read, its sheets, and what is missing. */
   function prepare() {
     const { def, problems } = read;
     rings = probe = null;
@@ -215,7 +220,7 @@ function startEditor(port) {
     const known = names.map(picture);
     names.forEach((name, i) => known[i].missing && needs.push(`There is no picture ${name} in the book, or it can't be read.`));
     const swatch = def.swatch && pictures.get(def.swatch);
-    if (swatch && swatch.img) rings = Object.fromEntries(def.oscillators.map(o => [o.name, sampleRing(pixelsOf(swatch), o)]));
+    if (swatch && swatch.img) rings = sample(pixelsOf(swatch), def);
     if (needs.length) return null;
     if (known.some(({ img }) => !img)) return (needs = ['Fetching the pictures…']) && null;
     const sheets = Object.fromEntries(names.map((name, i) => [name, known[i].img]));
@@ -567,13 +572,13 @@ function startEditor(port) {
   function drawOscillators() {
     const { def } = read;
     const free = [...LETTERS].filter(letter => !def.oscillators.some(o => o.name === letter));
-    const key = JSON.stringify([def.oscillators.map(o => [o.name, uses(o.name)]), removing]);
+    const key = JSON.stringify([def.oscillators.map(o => [o.name, uses(o.name), Boolean(o.row)]), Boolean(def.rows), removing]);
     if (key !== ringsKey) {
       ringsKey = key;
       rebuild(
         $('rings'),
         def.oscillators
-          .map(({ name }, i) => {
+          .map(({ name, row }, i) => {
             const at = `data-o="${i}"`;
             const used = uses(name);
             const others = def.oscillators.filter(o => o.name !== name);
@@ -587,26 +592,28 @@ function startEditor(port) {
             return `<fieldset class="osc" ${at}><legend><span class="chip" data-chip="${name}"></span> Oscillator ${name}</legend>
               <div class="row">
                 <label>Name <select ${at} data-part="name">${[name, ...free].map(letter => `<option>${letter}</option>`).join('')}</select></label>
-                <label>Ring <input type="number" min="0" max="256" step="1" ${at} data-part="ring"></label>
+                ${row || def.rows ? `<label>Reads <select ${at} data-part="kind"><option value="row">a row</option><option value="ring">a ring</option></select></label>` : ''}
+                ${row ? `<label>Row <input type="number" min="1" step="1" ${at} data-part="row"></label>` : `<label>Ring <input type="number" min="0" max="256" step="1" ${at} data-part="ring"></label>`}
                 <label>Speed <input type="number" step="0.1" ${at} data-part="speed"></label>
                 <label>Start <input type="number" step="5" ${at} data-part="start"> °</label>
-                <span class="pair" role="group" aria-label="Centre">Centre <input type="number" min="0" max="512" step="1" ${at} data-part="cx" aria-label="Centre, across">
-                  <input type="number" min="0" max="512" step="1" ${at} data-part="cy" aria-label="Centre, down"></span>
+                ${row ? '' : `<span class="pair" role="group" aria-label="Centre">Centre <input type="number" min="0" max="512" step="1" ${at} data-part="cx" aria-label="Centre, across">
+                  <input type="number" min="0" max="512" step="1" ${at} data-part="cy" aria-label="Centre, down"></span>`}
               </div>
               <div class="strip"><canvas width="256" height="1" data-strip="${name}"></canvas><i data-head="${name}"></i></div>
               <div class="row"><small>${used ? `Read by ${used} value${used > 1 ? 's' : ''}` : 'Nothing reads it yet'}</small>
                 <button type="button" ${at} data-part="remove" aria-label="Remove oscillator ${name}">Remove</button></div>
               ${asking}</fieldset>`;
           })
-          .join('') || '<p class="quiet">No oscillators yet. Each circles over the swatch, reading the colour beneath it.</p>',
+          .join('') || '<p class="quiet">No oscillators yet. Each travels over the swatch, reading the colour beneath it.</p>',
         $('add-oscillator')
       );
     }
-    for (const input of $('rings').querySelectorAll('input, select[data-part="name"]')) {
+    for (const input of $('rings').querySelectorAll('input, select[data-part="name"], select[data-part="kind"]')) {
       if (input === typing && input === document.activeElement) continue;
       const o = def.oscillators[input.dataset.o];
       const { part } = input.dataset;
-      input.value = part === 'cx' ? o.centre[0] : part === 'cy' ? o.centre[1] : o[part];
+      input.value = part === 'cx' ? o.centre[0] : part === 'cy' ? o.centre[1] : part === 'kind' ? (o.row ? 'row' : 'ring') : o[part];
+      if (part === 'row' && def.rows) input.max = def.rows;
     }
     for (const canvas of $('rings').querySelectorAll('[data-strip]')) {
       const ring = rings && rings[canvas.dataset.strip];
@@ -756,7 +763,99 @@ function startEditor(port) {
     }
   }
 
-  /** What moves with time: the clock, the readings, and the heads on their rings. */
+  /** A swatch in rows, each with its number, and where each oscillator is along its row. */
+  function drawRows(canvas, picture, def, turns, colourOf) {
+    const { rows, oscillators } = def;
+    const high = Math.max(4, Math.min(14, 320 / rows));
+    canvas.style.height = `${high * rows}px`;
+    const sharp = devicePixelRatio || 1;
+    const wide = canvas.clientWidth;
+    const [w, h] = [Math.round(wide * sharp), Math.round(high * rows * sharp)];
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    const c = canvas.getContext('2d');
+    c.setTransform(sharp, 0, 0, sharp, 0, 0);
+    c.clearRect(0, 0, wide, high * rows);
+    const left = 24;
+    const across = wide - left;
+    c.imageSmoothingEnabled = false;
+    if (picture && picture.img) c.drawImage(picture.img, left, 0, across, high * rows);
+    c.textBaseline = 'middle';
+    c.textAlign = 'right';
+    c.font = '11px system-ui, sans-serif';
+    const styles = getComputedStyle(canvas);
+    const every = high >= 11 ? 1 : 5;
+    const inUse = new Set(oscillators.map(o => o.row));
+    for (let row = 1; row <= rows; row++) {
+      if (row % every && !inUse.has(row)) continue;
+      c.globalAlpha = inUse.has(row) ? 1 : 0.65;
+      c.fillStyle = styles.color;
+      c.fillText(row, left - 5, (row - 0.5) * high);
+    }
+    c.globalAlpha = 1;
+    for (const [i, o] of oscillators.entries()) {
+      if (!o.row || o.row > rows) continue;
+      const top = (o.row - 1) * high;
+      if (i === lit) {
+        c.strokeStyle = styles.getPropertyValue('--focus') || '#06c';
+        c.lineWidth = 3;
+        c.strokeRect(left + 1, top, across - 2, high);
+      }
+      const share = ((turns(o) % 1) + 1) % 1;
+      const x = left + share * across;
+      c.fillStyle = '#000';
+      c.fillRect(x - 2.5, top - 1, 5, high + 2);
+      c.fillStyle = colourOf(o);
+      c.fillRect(x - 1.5, top, 3, high);
+      // The name goes on whichever side of the mark has room.
+      c.textAlign = share > 0.5 ? 'right' : 'left';
+      c.font = 'bold 13px system-ui, sans-serif';
+      c.lineWidth = 3;
+      c.strokeStyle = '#000';
+      const beside = x + (share > 0.5 ? -5 : 5);
+      c.strokeText(o.name, beside, top + high / 2);
+      c.fillStyle = '#fff';
+      c.fillText(o.name, beside, top + high / 2);
+    }
+  }
+
+  /** A picture, with each oscillator's ring and where it is on it. */
+  function drawRings(canvas, swatch, def, turns, colourOf) {
+    canvas.style.height = '';
+    if (canvas.width !== 512 || canvas.height !== 512) Object.assign(canvas, { width: 512, height: 512 });
+    const c = canvas.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, 512, 512);
+    if (swatch && swatch.img) c.drawImage(swatch.img, 0, 0, 512, 512);
+    const both = act => [['#000', 5], ['#fff', 2]].forEach(([colour, width]) => (c.strokeStyle = colour, c.lineWidth = width, act()));
+    c.font = 'bold 22px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    for (const [i, o] of def.oscillators.entries()) {
+      if (o.row) continue;
+      const angle = turns(o) * 2 * Math.PI;
+      const [x, y] = [o.centre[0] + o.ring * Math.sin(angle), o.centre[1] - o.ring * Math.cos(angle)];
+      const ring = () => (c.beginPath(), c.arc(o.centre[0], o.centre[1], o.ring, 0, 2 * Math.PI), c.stroke());
+      both(ring);
+      // The one whose numbers the keyboard is in stands out from the rest.
+      if (i === lit) {
+        c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--focus') || '#06c';
+        c.lineWidth = 5;
+        ring();
+      }
+      c.fillStyle = colourOf(o);
+      both(() => (c.beginPath(), c.arc(x, y, 11, 0, 2 * Math.PI), c.stroke()));
+      c.fill();
+      // The name sits inside the ring, where it can't leave the swatch.
+      const [tx, ty] = [x - 24 * Math.sin(angle), y + 24 * Math.cos(angle)];
+      c.lineWidth = 4;
+      c.strokeStyle = '#000';
+      c.strokeText(o.name, tx, ty);
+      c.fillStyle = '#fff';
+      c.fillText(o.name, tx, ty);
+    }
+  }
+
+  /** What moves with time: the clock, the readings, and the heads on their rows or rings. */
   function drawNow() {
     const { def } = read;
     const time = $('time');
@@ -766,42 +865,18 @@ function startEditor(port) {
     const step = seconds * def.marks;
     const readings = probe ? probe.readings(step) : null;
     const turns = o => o.start / 360 + (o.speed * seconds) / def.turn;
+    const colourOf = o => (readings && readings[o.name] ? `rgb(${readings[o.name].map(v => Math.round(v * 255)).join(',')})` : '#888');
     if (tab === 'oscillators') {
-      const c = $('swatch').getContext('2d');
-      const swatch = def.swatch && pictures.get(def.swatch);
-      c.clearRect(0, 0, 512, 512);
-      if (swatch && swatch.img) c.drawImage(swatch.img, 0, 0, 512, 512);
-      const both = act => [['#000', 5], ['#fff', 2]].forEach(([colour, width]) => (c.strokeStyle = colour, c.lineWidth = width, act()));
-      c.font = 'bold 22px system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      for (const [i, o] of def.oscillators.entries()) {
-        const angle = turns(o) * 2 * Math.PI;
-        const [x, y] = [o.centre[0] + o.ring * Math.sin(angle), o.centre[1] - o.ring * Math.cos(angle)];
-        const ring = () => (c.beginPath(), c.arc(o.centre[0], o.centre[1], o.ring, 0, 2 * Math.PI), c.stroke());
-        both(ring);
-        // The one whose numbers the keyboard is in stands out from the rest.
-        if (i === lit) {
-          c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--focus') || '#06c';
-          c.lineWidth = 5;
-          ring();
-        }
-        const colour = readings && readings[o.name] ? `rgb(${readings[o.name].map(v => Math.round(v * 255)).join(',')})` : '#888';
-        c.fillStyle = colour;
-        both(() => (c.beginPath(), c.arc(x, y, 11, 0, 2 * Math.PI), c.stroke()));
-        c.fill();
-        // The name sits inside the ring, where it can't leave the swatch.
-        const [tx, ty] = [x - 24 * Math.sin(angle), y + 24 * Math.cos(angle)];
-        c.lineWidth = 4;
-        c.strokeStyle = '#000';
-        c.strokeText(o.name, tx, ty);
-        c.fillStyle = '#fff';
-        c.fillText(o.name, tx, ty);
+      for (const o of def.oscillators) {
         const head = $('rings').querySelector(`[data-head="${o.name}"]`);
         if (head) head.style.insetInlineStart = `${((((turns(o) % 1) + 1) % 1) * 100).toFixed(2)}%`;
         const chip = $('rings').querySelector(`[data-chip="${o.name}"]`);
-        if (chip) chip.style.background = colour;
+        if (chip) chip.style.background = colourOf(o);
       }
+      const swatch = def.swatch && pictures.get(def.swatch);
+      $('swatch').classList.toggle('in-rows', def.rows > 0);
+      if (def.rows) drawRows($('swatch'), swatch, def, turns, colourOf);
+      else drawRings($('swatch'), swatch, def, turns, colourOf);
     }
     const mark = tab === 'brushes' && probe && def.brushes[chosen] ? probe.marks(Math.floor(step))[chosen] : null;
     $('here').hidden = !mark || !live;
@@ -838,6 +913,8 @@ function startEditor(port) {
 
   // ---- The painting's settings ----------------------------------------------
 
+  const swatchWords = (file, rows) => file + (rows ? `, ${rows} row${rows > 1 ? 's' : ''}` : '');
+
   $('painting').addEventListener('submit', event => event.preventDefault());
   $('painting').addEventListener('input', ({ target }) => {
     const { setting } = target.dataset;
@@ -847,10 +924,15 @@ function startEditor(port) {
     else if (target.type !== 'color' && setting !== 'swatch') {
       const n = Number(value);
       const top = setting === 'marks' ? 60 : 600;
+      if (setting === 'rows') {
+        if (value === '' || !(Number.isInteger(n) && n >= 0 && n <= 500) || !read.def.swatch) return flag(target, true);
+        return flag(target, !edit('setting/rows', W.setSetting(text, 'swatch', swatchWords(read.def.swatch, n))));
+      }
       if (value === '' || !(n > 0 && n <= top)) return flag(target, true);
       value = W.num(n) + (setting === 'marks' ? '' : 's');
     }
     if (setting === 'swatch' && !value) return;
+    if (setting === 'swatch') value = swatchWords(value, OURS.file.test(value) ? OURS.rows : read.def.rows);
     flag(target, !edit(`setting/${setting}`, W.setSetting(text, setting, value)));
   });
 
@@ -871,6 +953,12 @@ function startEditor(port) {
       if (part === 'cx') o.centre[0] = n;
       else if (part === 'cy') o.centre[1] = n;
       else o[part] = n;
+    } else if (part === 'kind') {
+      const { row, ring, centre, ...rest } = o;
+      if (target.value === 'row' ? row : ring !== undefined) return;
+      const next = target.value === 'row' ? { ...rest, row: 1 } : { ...rest, ring: 225, centre: [256, 256] };
+      edit(null, W.setOscillator(text, index, next));
+      return;
     } else o.name = target.value;
     flag(target, !edit(`o/${index}/${part}`, W.setOscillator(text, index, o)));
   });
@@ -897,9 +985,12 @@ function startEditor(port) {
     const name = [...LETTERS].find(letter => !oscillators.some(o => o.name === letter));
     // A speed no other has: speeds that are different primes take a long time to line up again.
     const speed = SPEEDS.find(n => !oscillators.some(o => Math.abs(o.speed) === n)) || 0.5;
-    const ring = [225, 175, 125, 85, 45][oscillators.length % 5];
-    edit(null, W.addOscillator(text, { name, ring, speed, start: 0, centre: [256, 256] }));
-    const made = $('rings').querySelector(`[data-o="${read.def.oscillators.length - 1}"][data-part="ring"]`);
+    const { rows } = read.def;
+    // The first row nothing reads yet.
+    const row = 1 + Math.max(0, Array.from({ length: rows }, (_, i) => i + 1).findIndex(n => !oscillators.some(o => o.row === n)));
+    const place = rows ? { row } : { ring: [225, 175, 125, 85, 45][oscillators.length % 5], centre: [256, 256] };
+    edit(null, W.addOscillator(text, { name, speed, start: 0, ...place }));
+    const made = $('rings').querySelector(`[data-o="${read.def.oscillators.length - 1}"][data-part="${rows ? 'row' : 'ring'}"]`);
     if (made) made.focus();
   };
 
@@ -1052,8 +1143,13 @@ function startEditor(port) {
   $('begin').onclick = () => {
     const hrefs = page.images.map(image => image.href);
     const reads = (from, channel = 0, times = 1) => ({ from, channel, flip: false, times, plus: 0 });
-    let next = read.def.swatch ? text : W.setSetting(text, 'swatch', hrefs.find(href => /swatch/i.test(href)) || hrefs[0]);
-    [['a', 225, 0.7], ['b', 225, 1.1], ['c', 85, 0.1]].forEach(([name, ring, speed]) => (next = W.addOscillator(next, { name, ring, speed, start: 0, centre: [256, 256] })));
+    const ours = hrefs.find(href => OURS.file.test(href));
+    let next = read.def.swatch ? text : W.setSetting(text, 'swatch', ours ? swatchWords(ours, OURS.rows) : hrefs.find(href => /swatch/i.test(href)) || hrefs[0]);
+    const { rows } = parse(next).def;
+    [['a', 1, 225, 0.7], ['b', 1, 225, 1.1], ['c', 3, 85, 0.1]].forEach(([name, row, ring, speed]) => {
+      const place = rows ? { row: Math.min(row, rows) } : { ring, centre: [256, 256] };
+      next = W.addOscillator(next, { name, speed, start: 0, ...place });
+    });
     next = W.addBrush(next, 'disc', [['at', [reads('a'), reads('b', 1)]], ['size', reads('a', 2, 0.3)], ['colour', CHANNELS.map((_, channel) => reads('c', channel))], ['opacity', 0.1]]);
     edit(null, next);
     $('play').focus();

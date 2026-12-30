@@ -45,6 +45,6 @@
     { "file": "engine.js", "target": "Scripts/scintillascope-engine.js", "media": "application/javascript" },
     { "file": "player.js", "target": "Scripts/scintillascope-player.js", "media": "application/javascript" },
     { "file": "scintillascope.css", "target": "Styles/scintillascope.css", "media": "text/css" },
-    { "file": "swatch.png", "target": "Images/scintillascope-swatch.png", "media": "image/png" }
+    { "file": "swatch-rows.png", "target": "Images/scintillascope-swatch-rows.png", "media": "image/png" }
   ]
 }

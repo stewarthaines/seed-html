@@ -9,10 +9,11 @@ import { describe, expect, it } from 'vitest';
 type Value = number | { from: string; channel: number; flip: boolean; times: number; plus: number };
 interface Oscillator {
   name: string;
-  ring: number;
+  row?: number;
+  ring?: number;
   speed: number;
   start: number;
-  centre: number[];
+  centre?: number[];
 }
 interface Read {
   def: {
@@ -189,6 +190,21 @@ describe('oscillators', () => {
     expect(changes(after)).toEqual({ added: ['d   ring 40   speed 1.3'], gone: [] });
     expect(lines(after)[10]).toBe('d   ring 40   speed 1.3');
     expect(sound(after).oscillators[3]).toEqual(d);
+  });
+
+  it('turns a ring into a row and back, keeping the rest of the line', () => {
+    const inRows = W.setSetting(BLOCK, 'swatch', 'Images/a.png, 24 rows');
+    const [, , c] = parse(inRows).def.oscillators;
+    const row = W.setOscillator(inRows, 2, { name: 'c', row: 13, speed: 0.1, start: 0 });
+    expect(changes(row, inRows)).toEqual({
+      added: ['c   row 13    speed 0.1'],
+      gone: ['c   ring 85    speed 0.1   centre 200 300'],
+    });
+    expect(sound(row).oscillators[2]).toEqual({ name: 'c', row: 13, speed: 0.1, start: 0 });
+    expect(sound(W.setOscillator(row, 2, c)).oscillators[2]).toEqual(c);
+    const added = W.addOscillator(inRows, { name: 'd', row: 2, speed: 1.3, start: 30 });
+    expect(changes(added, inRows).added).toEqual(['d   row 2   speed 1.3   start 30']);
+    sound(added);
   });
 
   it('starts the section when there is none, before the brushes', () => {

@@ -16,7 +16,15 @@ interface Definition {
   turn: number;
   marks: number;
   still: number;
-  oscillators: { name: string; ring: number; speed: number; start: number; centre: number[] }[];
+  rows: number;
+  oscillators: {
+    name: string;
+    row?: number;
+    ring?: number;
+    speed: number;
+    start: number;
+    centre?: number[];
+  }[];
   brushes: {
     at: Value[];
     size: Value;
@@ -49,7 +57,7 @@ interface Globals {
   };
   Scintillascope: {
     POINTS: number;
-    sampleRing(image: Image, oscillator: { ring: number; centre: number[] }): Uint8Array;
+    sample(image: Image, def: Pick<Definition, 'oscillators' | 'rows'>): Record<string, Uint8Array>;
     pack(bytes: Uint8Array): string;
     unpack(text: string): Uint8Array;
     Painting: new (
@@ -67,7 +75,9 @@ const source = (file: string) => readFileSync(`extensions/scintillascope/${file}
 for (const file of ['parse.js', 'engine.js']) (0, eval)(source(file));
 const { ScintillascopeParse, Scintillascope } = globalThis as unknown as Globals;
 const { parse } = ScintillascopeParse;
-const { POINTS, sampleRing, pack, unpack, Painting } = Scintillascope;
+const { POINTS, sample, pack, unpack, Painting } = Scintillascope;
+const sampleRing = (image: Image, place: { ring: number; centre: number[] }) =>
+  sample(image, { rows: 0, oscillators: [{ name: 'a', speed: 1, start: 0, ...place }] }).a;
 
 const HEAD = '---\nswatch: Images/a.png\n---\n';
 const BLOCK = `${HEAD}OSCILLATORS
@@ -88,6 +98,18 @@ sprite
   at 0.5, 0.25
   size 0.2
   angle a.green x 0.5
+`;
+const ROWS = `---
+swatch: Images/a, b.png, 3 rows
+---
+OSCILLATORS
+a  row 3  speed 1
+b  ring 50  speed 2  start 90
+BRUSHES
+disc
+  at a, b
+  size 0.1
+  colour a
 `;
 const messages = (text: string) => parse(text).problems.map(p => `${p.line ?? '-'}: ${p.message}`);
 
@@ -127,6 +149,32 @@ describe('the notation', () => {
     const whole = parse(SPRITE.replace(', 4 x 3', '').replace('size 0.2', 'size 0.2, a')).def;
     expect(whole.brushes[0]).toMatchObject({ sheet: 'Images/b, c.png', grid: [1, 1] });
     expect(whole.brushes[0].size).toHaveLength(2);
+  });
+
+  it('reads rows, and how many the swatch has', () => {
+    const { def, problems } = parse(ROWS);
+    expect(problems).toEqual([]);
+    expect(def).toMatchObject({ swatch: 'Images/a, b.png', rows: 3 });
+    expect(def.oscillators).toEqual([
+      { name: 'a', row: 3, speed: 1, start: 0 },
+      { name: 'b', ring: 50, speed: 2, start: 90, centre: [256, 256] },
+    ]);
+  });
+
+  it('explains mistakes with rows', () => {
+    const cases: [string, string, RegExp][] = [
+      [', 3 rows', '', /^5: The swatch needs its number of rows, .* can't read row 3/],
+      ['row 3', 'row 4', /^5: The swatch has 3 rows, so oscillator a can't read row 4/],
+      ['row 3', 'row 0', /^5: Rows are counted from 1/],
+      ['row 3', 'row 1.5', /^5: Rows are counted from 1/],
+      ['row 3', 'row 3 ring 9', /^5: Oscillator a reads a row, so it can't have a ring/],
+      ['row 3', 'row 3 centre 9 9', /^5: Oscillator a reads a row, so it can't have a centre/],
+      ['3 rows', '0 rows', /^2: A swatch has at least 1 row/],
+    ];
+    for (const [from, to, message] of cases) {
+      expect(ROWS).toContain(from);
+      expect(messages(ROWS.replace(from, to)).join('\n')).toMatch(new RegExp(message, 'm'));
+    }
   });
 
   it('explains a sprite’s mistakes', () => {
@@ -200,10 +248,32 @@ describe('the engine', () => {
     }
   });
 
+  it('reads a row through its middle, left to right, whatever the swatch’s size', () => {
+    // Red counts the columns, green the rows, and only the middle line of a row has blue.
+    for (const [width, high] of [
+      [1024, 3],
+      [2048, 5],
+    ]) {
+      const data = new Uint8ClampedArray(width * high * 4 * 4);
+      for (let y = 0; y < high * 4; y++)
+        for (let x = 0; x < width; x++)
+          data.set(
+            [(x / width) * 256, Math.floor(y / high), y % high === (high - 1) / 2 ? 255 : 0, 255],
+            (y * width + x) * 4
+          );
+      const oscillators = [1, 4].map(row => ({ name: 'ab'[+(row > 1)], row, speed: 1, start: 0 }));
+      const read = sample({ width, height: high * 4, data }, { rows: 4, oscillators });
+      expect(read.a).toHaveLength(POINTS * 3);
+      expect([...read.a.slice(0, 3)]).toEqual([0, 0, 255]);
+      expect([...read.b.slice(-3)]).toEqual([255, 3, 255]);
+      expect([...read.b.slice((POINTS / 2) * 3, (POINTS / 2) * 3 + 3)]).toEqual([128, 3, 255]);
+    }
+  });
+
   it('moves oscillators by speed, start and turn, and applies scale, flip and plus', () => {
     const { def } = parse(BLOCK);
     const image = quarters(512);
-    const rings = Object.fromEntries(def.oscillators.map(o => [o.name, sampleRing(image, o)]));
+    const rings = sample(image, def);
     rings.b = sampleRing(image, { ring: 50, centre: [256, 256] });
     const painting = new Painting(def, rings);
     // An eighth of a turn in: a is on red; b, going back from 90 degrees, too.
@@ -272,7 +342,7 @@ describe('the page', () => {
       "There is no picture Images/a.png in the book, or it can't be read.",
     ]);
     expect(await listed(BLOCK.replace('speed 1', ''), page)).toContain(
-      'Line 5: Oscillator a needs a ring and a speed.'
+      'Line 5: Oscillator a needs a row or a ring, and a speed.'
     );
   });
 
@@ -344,4 +414,19 @@ it('makes a block from an original project', async () => {
   expect(block).toContain('at       a, flip b.green');
   expect(block).toContain('colour   1, 0, a.blue x 0.5');
   expect(block).toContain('blend    lighter');
+});
+
+it('comes with the swatch its builder draws', async () => {
+  const { inflateSync } = await import('node:zlib');
+  const tool = pathToFileURL(resolve('extensions/scintillascope/make-swatch.mjs')).href;
+  const { ROWS: rows, lines } = (await import(/* @vite-ignore */ tool)) as {
+    ROWS: object[];
+    lines(): Uint8Array;
+  };
+  const png = readFileSync('extensions/scintillascope/swatch-rows.png');
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 384]);
+  expect(rows).toHaveLength(24);
+  const from = png.indexOf('IDAT');
+  const data = inflateSync(png.subarray(from + 4, from + 4 + png.readUInt32BE(from - 4)));
+  expect(Buffer.compare(data, Buffer.from(lines()))).toBe(0);
 });

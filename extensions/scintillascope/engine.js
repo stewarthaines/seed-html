@@ -2,7 +2,7 @@
 // same marks, so a page can be painted ahead of time and carried on from there.
 (function (root) {
   'use strict';
-  /** Points kept around each ring, each a red, green and blue byte. */
+  /** Points kept for one turn, each a red, green and blue byte. */
   const POINTS = 1024;
   const clamp = n => Math.min(1, Math.max(0, n));
 
@@ -22,13 +22,32 @@
     }
     return out;
   }
+
+  /**
+   * The colours along one row of a swatch ruled in rows, left to right, read through the row's middle.
+   * @param {{ width: number, height: number, data: ArrayLike<number> }} image
+   */
+  function sampleRow(image, row, rows) {
+    const out = new Uint8Array(POINTS * 3);
+    const y = Math.min(image.height - 1, Math.floor(((row - 0.5) / rows) * image.height));
+    for (let i = 0; i < POINTS; i++) {
+      const from = (y * image.width + Math.floor(((i + 0.5) / POINTS) * image.width)) * 4;
+      for (let c = 0; c < 3; c++) out[i * 3 + c] = image.data[from + c];
+    }
+    return out;
+  }
+
+  /** The colours each oscillator reads in one turn, by its name. */
+  const sample = (image, { oscillators, rows }) =>
+    Object.fromEntries(oscillators.map(o => [o.name, o.row ? sampleRow(image, o.row, Math.max(rows, o.row)) : sampleRing(image, o)]));
+
   const pack = bytes => btoa(String.fromCharCode(...bytes));
   const unpack = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
   class Painting {
     /**
      * @param {object} def - from parse.js
-     * @param {Record<string, Uint8Array>} rings - by oscillator name
+     * @param {Record<string, Uint8Array>} rings - what each oscillator reads in a turn, from `sample`
      * @param {Record<string, HTMLImageElement>} sheets - loaded sprite sheets, by the names the block gives them
      */
     constructor(def, rings, sheets = {}) {
@@ -119,5 +138,5 @@
     }
   }
 
-  root.Scintillascope = { POINTS, sampleRing, pack, unpack, Painting };
+  root.Scintillascope = { POINTS, sample, pack, unpack, Painting };
 })(globalThis);

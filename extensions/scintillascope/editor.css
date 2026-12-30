@@ -449,6 +449,12 @@ input[type='color'] {
   background: var(--panel);
 }
 
+#swatch.in-rows {
+  width: calc(100% - 16px);
+  border: 0;
+  background: none;
+}
+
 .osc {
   min-width: 0;
   margin: 0 0 8px;
@@ -491,7 +497,7 @@ input[type='color'] {
   max-width: 84px;
 }
 
-/* The colours around the ring, laid out flat, and where the oscillator is on it. */
+/* The colours of one turn, laid out flat, and where the oscillator is in it. */
 .strip {
   position: relative;
   height: 14px;
