@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MIDI note entry keeps its connection to your keyboard when you close the panel or change chapters.
 - In READ.html, a book whose interactive features are off can no longer run scripts hidden in frames, links or other files.
 - In READ.html, links between pages work in fixed-layout books.
 - A book you fetch with Get it now offers Update when a newer copy appears where it came from.

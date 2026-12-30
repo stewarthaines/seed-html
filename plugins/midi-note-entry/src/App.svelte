@@ -109,12 +109,20 @@
 
   let session: MidiSession | null = null;
 
+  // The app's page holds the connection, not the panel, so that it outlives the
+  // panel. macOS stops its MIDI service soon after the last program lets go of
+  // it, and Firefox can't then connect again until it is restarted.
+  const page = window.parent as Window & { seedhtmlMidi?: MIDIAccess };
+  async function midiAccess(): Promise<MidiAccessLike> {
+    page.seedhtmlMidi ??= await page.navigator.requestMIDIAccess({ sysex: false });
+    return page.seedhtmlMidi as unknown as MidiAccessLike;
+  }
+
   async function connect(): Promise<void> {
     phase = 'asking';
     try {
-      const access = await navigator.requestMIDIAccess({ sysex: false });
       session = new MidiSession(
-        access as unknown as MidiAccessLike,
+        await midiAccess(),
         (list, id) => {
           devices = list;
           chosen = id;
@@ -146,12 +154,11 @@
   }
   void connectIfAllowed();
 
-  // A browser can go on holding a connection to a MIDI service that has since
-  // restarted, and it then lists no keyboard however long it waits. Asking for
-  // access again would share that connection; loading the panel afresh drops it,
-  // and `connectIfAllowed` connects again. The settings are kept in storage.
+  // Ask the browser afresh, in place of the connection the page holds. The panel
+  // loads again, and `connectIfAllowed` connects; the settings are in storage.
   function lookAgain(): void {
     session?.close();
+    delete page.seedhtmlMidi;
     window.location.reload();
   }
 
@@ -173,6 +180,10 @@
       mixolydian: $t('Mixolydian'),
       locrian: $t('Locrian'),
     })[m];
+
+  // Closing the panel removes its frame, and `onDestroy` doesn't run then. The
+  // page's connection lives on, so stop listening to it.
+  window.addEventListener('pagehide', () => session?.close());
 
   onDestroy(() => {
     session?.close();
