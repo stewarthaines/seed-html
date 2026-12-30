@@ -146,6 +146,15 @@
   }
   void connectIfAllowed();
 
+  // A browser can go on holding a connection to a MIDI service that has since
+  // restarted, and it then lists no keyboard however long it waits. Asking for
+  // access again would share that connection; loading the panel afresh drops it,
+  // and `connectIfAllowed` connects again. The settings are kept in storage.
+  function lookAgain(): void {
+    session?.close();
+    window.location.reload();
+  }
+
   // A new key starts a new bar's worth of accidentals.
   $effect(() => {
     void tonic;
@@ -191,6 +200,7 @@
     <div class="row">
       {#if devices.length === 0}
         <span class="status" role="status">{$t('No MIDI keyboard is connected.')}</span>
+        <button type="button" class="btn btn-sm" onclick={lookAgain}>{$t('Look again')}</button>
       {:else}
         <label class="field">
           <span>{$t('Keyboard')}</span>

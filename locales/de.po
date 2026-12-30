@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29\n"
-"PO-Revision-Date: 2026-12-29\n"
+"POT-Creation-Date: 2026-12-30\n"
+"PO-Revision-Date: 2026-12-30\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -3234,6 +3234,10 @@ msgstr "Gesperrt, solange die Änderungsverfolgung aktiv ist"
 
 #: plugins/midi-note-entry/src/App.svelte
 msgid "Locrian"
+msgstr ""
+
+#: plugins/midi-note-entry/src/App.svelte
+msgid "Look again"
 msgstr ""
 
 #: plugins/audio-clip-editor/src/App.svelte

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A book that comes from someone else asks before running scripts this browser doesn't know. Your answer stays with the book when you update it. Books already in your browser run theirs as before.
 - READ.html's question about a book's interactive features says what they can reach, and is asked again when an update comes from a different site than the book did.
 - READ.html also asks about a book that has interactive features without declaring them.
+- MIDI note entry has a Look again button for when it can't find your keyboard.
 
 ### Fixed
 

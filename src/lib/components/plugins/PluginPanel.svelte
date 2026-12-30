@@ -75,8 +75,10 @@
   // internally beyond that). Until the first measurement the CSS fallback
   // height applies.
   let contentHeight = $state<number | null>(null);
+  // A plugin may reload itself; each load has a new document to watch.
+  let pluginLoads = $state(0);
   $effect(() => {
-    if (!pluginReady || pluginFailed) return;
+    if (!pluginLoads || !pluginReady || pluginFailed) return;
     const body = pluginFrame?.contentDocument?.body;
     if (!body) return;
     const observer = new ResizeObserver(() => {
@@ -96,6 +98,7 @@
       if (event.origin !== window.location.origin) return;
       if (isPluginReadyMessage(event.data)) {
         pluginReady = true;
+        pluginLoads += 1;
         clearTimeout(readyTimer);
         clearTimeout(capTimer);
         void sendPluginInit();
