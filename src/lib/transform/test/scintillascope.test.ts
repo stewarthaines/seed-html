@@ -472,7 +472,7 @@ it('makes a block from an original project', async () => {
     'Br.3.sprite: opacity was inverted, which the original always painted solid',
   ]);
   // Speed 1 went round in 4 pi squared seconds, at 30 marks a second, on grey.
-  expect(block).toContain('turn: 39.48s\nmarks: 30\nbackground: #808080');
+  expect(block).toContain('turn: 39.48s\nmarks: 30\nstill: 40s\nbackground: #808080');
   expect(block).toContain('sheet    Images/birds.png, 6 x 5\n  frame    b\n  at       b, a');
   // As wide as the whole sheet, times its scale.
   expect(block).toContain('size     a x 0.54, a x 0.27\n  opacity  1');

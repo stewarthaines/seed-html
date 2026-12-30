@@ -160,12 +160,14 @@ function startEditor(port) {
     const url = URL.createObjectURL(new Blob([bytes], { type: mediaType }));
     const img = new Image();
     img.onload = () => {
+      URL.revokeObjectURL(url);
       known.img = img;
       repaint();
       fieldsKey = '';
       draw();
     };
     img.onerror = () => {
+      URL.revokeObjectURL(url);
       // Not asked for again until the page is next sent, or it would be asked for forever.
       known.missing = known.broken = true;
       repaint();
