@@ -7,7 +7,7 @@
   const clamp = n => Math.min(1, Math.max(0, n));
 
   /**
-   * The colours around one oscillator's ring, clockwise from the top.
+   * The colours around one oscillator's ring, clockwise from the top. Off the swatch it reads black.
    * @param {{ width: number, height: number, data: ArrayLike<number> }} image
    */
   function sampleRing(image, { ring, centre }) {
@@ -15,9 +15,10 @@
     const at = (n, size) => Math.min(size - 1, Math.max(0, Math.floor((n / 512) * size)));
     for (let i = 0; i < POINTS; i++) {
       const angle = (i / POINTS) * 2 * Math.PI;
-      const x = at(centre[0] + ring * Math.sin(angle), image.width);
-      const y = at(centre[1] - ring * Math.cos(angle), image.height);
-      const from = (y * image.width + x) * 4;
+      const [x, y] = [centre[0] + ring * Math.sin(angle), centre[1] - ring * Math.cos(angle)];
+      // A ring that only touches the edge is still on the swatch.
+      if (Math.min(x, y) < -0.5 || Math.max(x, y) > 512.5) continue;
+      const from = (at(y, image.height) * image.width + at(x, image.width)) * 4;
       for (let c = 0; c < 3; c++) out[i * 3 + c] = image.data[from + c];
     }
     return out;
@@ -85,7 +86,7 @@
       };
       return this.def.brushes.map(b => {
         const mark = { x: get(b.at[0]), y: get(b.at[1]), opacity: clamp(get(b.opacity)), blend: b.blend };
-        if (b.kind === 'disc') return { ...mark, size: Math.max(0, get(b.size)), colour: b.colour.map(v => Math.round(clamp(get(v)) * 255)) };
+        if (b.kind === 'disc') return { ...mark, size: Math.max(0, get(b.size)), colour: (b.colour || [0, 0, 0]).map(v => Math.round(clamp(get(v)) * 255)) };
         const frames = b.grid[0] * b.grid[1];
         const frame = typeof b.frame === 'number' ? b.frame - 1 : Math.min(frames - 1, Math.floor(clamp(get(b.frame)) * frames));
         return { ...mark, sheet: b.sheet, grid: b.grid, frame, size: b.size.map(v => Math.max(0, get(v))), angle: get(b.angle), pivot: b.pivot.map(get) };
@@ -109,32 +110,44 @@
           if (!mark.opacity) continue;
           context.globalAlpha = mark.opacity;
           context.globalCompositeOperation = mark.blend;
-          if (mark.sheet) {
-            this.stamp(context, mark, mark.x * width, mark.y * height, unit);
-            continue;
+          const [x, y] = [mark.x * width, mark.y * height];
+          let reach = (mark.size * unit) / 2;
+          if (mark.sheet) reach = this.stamp(context, mark, x, y, unit);
+          else {
+            context.fillStyle = `rgb(${mark.colour.join(',')})`;
+            context.beginPath();
+            context.arc(x, y, reach, 0, 2 * Math.PI);
+            context.fill();
           }
-          context.fillStyle = `rgb(${mark.colour.join(',')})`;
-          context.beginPath();
-          context.arc(mark.x * width, mark.y * height, (mark.size * unit) / 2, 0, 2 * Math.PI);
-          context.fill();
+          if (mark.blend === 'destination-out') this.mend(context, x, y, reach);
         }
       }
     }
 
-    /** Draws one frame of a sheet with its pivot at x, y, turned about that point. */
+    /** Puts the background behind what an erasing mark has rubbed out, so that the painting has no holes. */
+    mend(context, x, y, reach) {
+      const half = Math.ceil(reach) + 2;
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = this.def.background;
+      context.fillRect(Math.floor(x) - half, Math.floor(y) - half, 2 * half + 1, 2 * half + 1);
+    }
+
+    /** Draws one frame of a sheet with its pivot at x, y, turned about that point. Returns how far from there it reaches. */
     stamp(context, { sheet, grid: [across, down], frame, size, angle, pivot }, x, y, unit) {
       const image = this.sheets[sheet];
       const [from, tall] = [image.naturalWidth / across, image.naturalHeight / down];
       const wide = size[0] * unit;
       // One size keeps the frame's shape.
       const high = size.length > 1 ? size[1] * unit : (wide * tall) / from;
-      if (!wide || !high) return;
+      if (!wide || !high) return 0;
       context.save();
       context.imageSmoothingQuality = 'high';
       context.translate(x, y);
       context.rotate(angle * 2 * Math.PI);
       context.drawImage(image, (frame % across) * from, Math.floor(frame / across) * tall, from, tall, -pivot[0] * wide, -pivot[1] * high, wide, high);
       context.restore();
+      return Math.hypot(Math.max(Math.abs(pivot[0]), Math.abs(1 - pivot[0])) * wide, Math.max(Math.abs(pivot[1]), Math.abs(1 - pivot[1])) * high);
     }
   }
 

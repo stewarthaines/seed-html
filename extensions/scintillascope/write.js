@@ -7,7 +7,7 @@
   const { parse, DRIVEN } = root.ScintillascopeParse;
   const CHANNELS = ['red', 'green', 'blue'];
   /** The engine's name for each blend, back to the word the block uses. */
-  const BLENDS = { 'source-over': 'normal', lighter: 'lighter', darken: 'darker', multiply: 'multiply', screen: 'screen' };
+  const BLENDS = { 'source-over': 'normal', lighter: 'lighter', darken: 'darker', multiply: 'multiply', screen: 'screen', 'destination-out': 'erase' };
 
   const num = n => String(Math.round(n * 10000) / 10000 || 0);
   const read = text => ({ lines: text === '' ? [] : text.split('\n'), ...parse(text) });

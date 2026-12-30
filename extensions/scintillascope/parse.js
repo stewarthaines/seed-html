@@ -6,7 +6,7 @@
     `^(flip\\s+)?([a-wyz])(?:\\.(red|green|blue))?(?:\\s*[x×]\\s*(${NUMBER}))?(?:\\s*\\+\\s*(${NUMBER}))?$`
   );
   const CHANNELS = ['red', 'green', 'blue'];
-  const BLENDS = { normal: 'source-over', lighter: 'lighter', darker: 'darken', multiply: 'multiply', screen: 'screen' };
+  const BLENDS = { normal: 'source-over', lighter: 'lighter', darker: 'darken', multiply: 'multiply', screen: 'screen', erase: 'destination-out' };
   /** How many values each property of a brush takes. */
   const COUNTS = {
     disc: { at: [2], size: [1], colour: [1, 3], opacity: [1] },
@@ -81,7 +81,7 @@
         if (o.ring !== undefined || o.centre) return wrong(`Oscillator ${name} reads a row, so it can't have a ${o.centre ? 'centre' : 'ring'}.`);
         if (!Number.isInteger(o.row) || o.row < 1) return wrong(`Rows are counted from 1, so there is no row ${o.row}.`);
       } else o.centre = o.centre || [256, 256];
-      if (o.ring < 0 || (o.centre || []).some(c => c - o.ring < 0 || c + o.ring > 512)) return wrong(`Oscillator ${name}'s ring goes off the swatch, which is 512 across.`);
+      if (o.ring < 0) return wrong(`Oscillator ${name}'s ring is a distance, so it can't be below 0.`);
       def.oscillators.push(o);
       where.oscillators.push(line - 1);
     }
@@ -173,7 +173,8 @@
       wrong(`${why}, so oscillator ${name} can't read row ${row}.`, where.oscillators[i] + 1);
     });
     for (const b of def.brushes) {
-      const missing = NEEDS[b.kind].filter(key => b[key] === null);
+      // An eraser has no colour of its own.
+      const missing = NEEDS[b.kind].filter(key => b[key] === null && !(key === 'colour' && b.blend === BLENDS.erase));
       if (missing.length) wrong(`This ${b.kind} needs ${missing.join(' and ')}.`, lineOf.get(b));
       // A plain number names one frame; an oscillator runs over all of them.
       const frames = b.sheet && b.grid[0] * b.grid[1];
