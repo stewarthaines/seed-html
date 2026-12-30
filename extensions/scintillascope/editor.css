@@ -1,0 +1,617 @@
+/* The Scintillascope editor. The app sends the colours, as --background, --text and so on.
+   It is laid out like the Picklet editor, so that the two work alike. */
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--background);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+button,
+input,
+select {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed='true'],
+.switch input:checked + span {
+  color: var(--background);
+  background: var(--text);
+}
+
+button.main {
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+small,
+.quiet {
+  color: var(--quietText);
+}
+
+/* The bar */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#play {
+  min-width: 58px;
+}
+
+.switch {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switch label {
+  position: relative;
+  flex: 1;
+  text-align: center;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  display: block;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+.switch input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The painting */
+
+.work {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+#page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  outline: 1px solid var(--border);
+}
+
+#paint {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Where the chosen brush is marking. A thin line in two tones, to show on any colour. */
+#here {
+  position: absolute;
+  border: 1px dashed white;
+  border-radius: 50%;
+  outline: 1px dashed black;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#guide {
+  max-width: 34em;
+  max-height: 100%;
+  padding: 16px;
+  overflow: auto;
+}
+
+#guide ul {
+  margin: 0 0 12px;
+  padding-inline-start: 18px;
+}
+
+#guide li {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+#busy {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+}
+
+.slide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.slide input {
+  flex: 1;
+  min-width: 90px;
+}
+
+#clock {
+  min-width: 3.2em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+#note {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--quietText);
+}
+
+#note:empty {
+  display: none;
+}
+
+/* The side: the painting's settings, its oscillators or its brushes */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  width: clamp(290px, 46%, 350px);
+  min-height: 0;
+  border-inline-start: 1px solid var(--border);
+}
+
+.tabs {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+#said {
+  margin: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.tab {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+#painting,
+#fields,
+#rings {
+  padding: 8px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+
+.row > b {
+  width: 76px;
+  font-weight: 600;
+}
+
+.row small {
+  width: 100%;
+}
+
+.row input[type='range'] {
+  flex: 1;
+  min-width: 70px;
+}
+
+input[type='text'],
+input[type='number'],
+select {
+  min-height: 28px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+}
+
+input[type='number'] {
+  width: 56px;
+}
+
+input[type='color'] {
+  width: 44px;
+  height: 28px;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+}
+
+[aria-invalid='true'] {
+  border-color: #c2410c;
+  outline: 1px solid #c2410c;
+}
+
+.wide {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.wide input,
+.wide select {
+  display: block;
+  width: 100%;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A value: its name and what it is now, then where it comes from and what is made of that. */
+.value {
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.head b {
+  flex: 1;
+  font-weight: 600;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  width: 55%;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: linear-gradient(var(--panel), var(--panel));
+  position: relative;
+  overflow: hidden;
+}
+
+.now i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--quietText);
+  opacity: 0.55;
+}
+
+.now span {
+  position: relative;
+  padding-inline-start: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.caution {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid #c2410c;
+  border-radius: 4px;
+}
+
+.frames {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 52px));
+  gap: 3px;
+  max-height: 180px;
+  margin-bottom: 8px;
+  padding: 2px;
+  overflow: auto;
+}
+
+.frames button {
+  min-height: 0;
+  padding: 1px;
+  background: repeating-conic-gradient(#ddd 0 25%, white 0 50%) 0 0 / 10px 10px;
+}
+
+.frames button[aria-pressed='true'] {
+  outline: 3px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.frames canvas {
+  display: block;
+  width: 100%;
+}
+
+/* Oscillators */
+
+/* The swatch stays in view while the oscillators under it are changed. */
+.over {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+#swatch {
+  display: block;
+  width: min(100% - 16px, 210px);
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.osc {
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 6px 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.osc legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.osc .row:last-of-type small {
+  flex: 1;
+  width: auto;
+}
+
+.chip {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.value .pair input {
+  width: 48px;
+}
+
+.value select[data-part='from'] {
+  max-width: 84px;
+}
+
+/* The colours around the ring, laid out flat, and where the oscillator is on it. */
+.strip {
+  position: relative;
+  height: 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+}
+
+.strip canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.strip i {
+  position: absolute;
+  inset-block: -3px;
+  width: 3px;
+  margin-inline-start: -1px;
+  border: 1px solid black;
+  background: white;
+}
+
+.ask {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+/* Brushes */
+
+#list {
+  max-height: 132px;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+#list:focus-visible {
+  outline-offset: -2px;
+}
+
+#list p {
+  margin: 12px;
+  color: var(--quietText);
+}
+
+#list [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+#list [aria-selected='true'] {
+  color: var(--background);
+  background: var(--text);
+}
+
+#list [aria-selected='true'] small {
+  color: inherit;
+}
+
+#list span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#list .left-out span {
+  opacity: 0.6;
+}
+
+#brushes {
+  display: flex;
+  flex-direction: column;
+}
+
+#brushes[hidden] {
+  display: none;
+}
+
+#fields {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* A narrow pane puts the controls under the painting. */
+@media (max-width: 540px) {
+  .work {
+    flex-direction: column;
+  }
+
+  .view {
+    flex: 0 0 46%;
+  }
+
+  .side {
+    flex: 1;
+    width: auto;
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  #swatch {
+    width: 140px;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  input[type='text'],
+  input[type='number'],
+  select {
+    min-height: 40px;
+  }
+
+  .switch span {
+    padding: 10px 12px;
+  }
+}

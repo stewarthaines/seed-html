@@ -34,7 +34,7 @@ An extension needs `id`, `name`, and at least one of scripts, transforms, genera
 
 ## An editor for your code block
 
-An extension whose text is hard to write by hand can bring a visual editor for it. The author chooses **Edit** (or **New**, in a chapter without such a block) and it takes the text pane's place, with the preview still beside it. It stays open from chapter to chapter until they choose Done. `extensions/picklets/editor.js` is the worked example, and `src/lib/extensions/test/fixtures/one-layer/editor.js` the smallest one that works.
+An extension whose text is hard to write by hand can bring a visual editor for it. The author chooses **Edit** (or **New**, in a chapter without such a block) and it takes the text pane's place, with the preview still beside it. It stays open from chapter to chapter until they choose Done. `extensions/picklets/editor.js` is the worked example, and `src/lib/extensions/test/fixtures/one-layer/editor.js` the smallest one that works. `extensions/scintillascope/editor.js` is a second: it draws with the script the book's pages draw with, changes the block through `write.js`, one line at a time, and tests that in `src/lib/transform/test/scintillascope-editor.test.ts`.
 
 ```json
 "files": ["editor.js", "editor.css"],

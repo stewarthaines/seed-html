@@ -27,6 +27,8 @@ export const PHASE0_ENHANCES = [
   '.when-solved',
   // lcd
   '.lcd-game',
+  // scintillascope
+  '.scintillascope',
   // reader-choices
   '.rc-scope[data-rc-scope]',
   '.rc-choose',

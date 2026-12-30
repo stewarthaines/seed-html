@@ -77,6 +77,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[Neumes](extensions/neumes/)**: Turns lines of direction marks and syllables in code blocks into manuscript-style singing notation.
 - **[Picklets](extensions/picklets/)**: Pages of layered pictures that move as the reader drags a thumb, for fixed-layout books.
 - **[PuzzleScript](extensions/puzzlescript/)**: Playable puzzle games in the page, written in PuzzleScript, with a picture of the first level where a reading app runs no scripts.
+- **[Scintillascope](extensions/scintillascope/)**: Pages that keep painting themselves, from a swatch image and a few lines of settings, for fixed-layout books.
 
 #### Chapter content
 
