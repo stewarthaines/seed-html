@@ -22,6 +22,7 @@ One line is one layer. **The first line is at the back.** The parts of a line, i
 - `> 86,9 turn 0`: place and turn at the end of the drag. Without it the layer stays still; without `turn`, it keeps its opening turn. More of them are more poses, evenly spaced: `turn 0 > 90,10 turn 20 > 90,10 turn 0` goes there and back. Each needs its place.
 - `pivot 72,131`: the point the picture turns about, in pixels from the picture's own top left corner. Without it, its middle.
 - `faded 0.58`: how opaque it is, from 0 to 1. It doesn't change during the drag.
+- `drag`: the reader drags this picture. See The thumb, below.
 - `"Words"`: the text in the picture, for readers who can't see it. Give it for every picture of words. Pictures without it are treated as decoration.
 
 ## Puppets
@@ -47,7 +48,24 @@ head on torso 30,-95 pivot 40,90
 
 ## The thumb
 
-The reader drags the 100 by 100 pixel square in the page's **bottom right corner**, 200 pixels to the left. The extension draws nothing there: add a layer with a picture of a thumb in that corner, and `>` the same place with 200 less for x. Letting go part way springs everything back; letting go at the end turns the page.
+`drag` marks the picture the reader drags:
+
+````
+``` picklet
+background 0,0
+thumb 500,690 > 0,690 drag "Drag to the left"
+```
+````
+
+- **It goes from its start to its end**, staying under the finger, and the rest of the page moves with it. Here that is all the way across a page 600 wide.
+- **Any straight way will do**: left, right, up, down or slanting. The end place decides.
+- **The reader takes hold of the picture itself**, or 44 by 44 pixels if it is smaller.
+- With `frames`, the picture being dragged still moves smoothly.
+- There is one on a page. It can't be `on` another picture.
+
+Without `drag`, the reader drags the 100 by 100 pixel square in the page's **bottom right corner**, 200 pixels to the left, and nothing is drawn there.
+
+Letting go part way springs everything back; letting go at the end turns the page.
 
 ## Good to know
 
@@ -56,4 +74,8 @@ The reader drags the 100 by 100 pixel square in the page's **bottom right corner
 - Lines that can't be read and pictures that aren't in the book are listed over the page. The other layers are still drawn.
 - Without scripts, a page shows its opening picture. Make sure that makes sense on its own.
 
-The extension also has a visual editor: **Edit Picklet** above the chapter text opens it on the first block in the chapter. It works on blocks fenced with backticks or tildes, not on `bc(picklet).`, and writes the same lines. It doesn't open blocks with `on`, `frames` or more than two poses yet.
+The extension also has a visual editor: **Edit Picklet** above the chapter text opens it on the first block in the chapter. It works on blocks fenced with backticks or tildes, not on `bc(picklet).`, and writes the same lines.
+
+- **Pinned to** pins a picture to another, and leaves it where it is on the page. **Point to it** places its pin.
+- **Add pose** gives the chosen picture, and everything it is pinned with, a pose between its start and end. The poses are then on a strip under the page, where Page Up and Page Down go from one to the next, and **Ghost** shows the pose before. Other pictures keep their start and end, unless **Poses of its own** is on.
+- **Copy** takes a picture with everything pinned to it.

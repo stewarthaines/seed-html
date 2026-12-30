@@ -1,15 +1,20 @@
-/* global pickletNotation */
+/* global pickletNotation, pickletPoses */
 /**
  * The visual editor for a `picklet` block (process/PICKLETS_EXTENSION.md). The
  * app runs it in a fenced frame over the chapter's text and gives it one block
  * and the book's pictures; docs/EXTENSIONS.md has the messages. Lines are read
  * and written by picklet-notation.js, and only the ones the author changes are
- * written again.
+ * written again. picklet-poses.js does the sums for places, poses and pins.
+ *
+ * Most layers have a start and an end, and are moved by those. A layer with
+ * poses of its own is moved one pose at a time, on the strip under the page,
+ * which is only there when some layer has them.
  */
 
-/** How far the reader drags the thumb, and the corner it starts in: picklets.js. */
+/** Without a picture to drag, how far the reader drags the corner, and its size: picklets.js. */
 const TRAVEL = 200;
 const THUMB = 100;
+const FINGER = 44;
 
 const MARKUP = `
 <div class="bar">
@@ -18,26 +23,39 @@ const MARKUP = `
     <button type="button" id="undo">Undo</button>
     <button type="button" id="redo">Redo</button>
   </span>
-  <fieldset class="group switch">
+  <fieldset class="group switch" id="ends">
     <legend>Move</legend>
     <label><input type="radio" name="moves" value="start"><span>Start</span></label>
     <label><input type="radio" name="moves" value="both" checked><span>Both</span></label>
     <label><input type="radio" name="moves" value="end"><span>End</span></label>
   </fieldset>
+  <fieldset class="group switch" id="which" hidden>
+    <legend>Move</legend>
+    <label><input type="radio" name="reach" value="pose" checked><span>This pose</span></label>
+    <label><input type="radio" name="reach" value="every"><span>Every pose</span></label>
+  </fieldset>
   <button type="button" id="try" aria-pressed="false">Try it</button>
   <button type="button" id="far" aria-pressed="false" title="For layers that go past the edge">More room</button>
+  <button type="button" id="ghosts" aria-pressed="true" title="Show the pose before, faintly" hidden>Ghost</button>
+  <label class="group">Steps <input type="number" id="steps" min="1" max="99" placeholder="smooth" title="How many steps the reader sees"></label>
 </div>
 <div class="work">
   <div class="view">
     <div id="stage" tabindex="0" role="group" aria-label="The page. Arrow keys move the chosen layer, ten pixels at a time with Shift.">
       <div id="page">
         <div id="layers"></div>
+        <div id="ghost"></div>
         <div id="edge"></div>
         <svg id="marks" aria-hidden="true"></svg>
         <div id="thumb" hidden></div>
       </div>
     </div>
     <label class="slide"><span>Start</span><input type="range" id="slide" min="0" max="1" step="0.01" value="0" aria-label="How far the page has been dragged"><span aria-hidden="true">End</span></label>
+    <div class="poses">
+      <div id="strip" role="listbox" tabindex="0" aria-label="Poses" aria-orientation="horizontal" title="Page Up and Page Down go from pose to pose" hidden></div>
+      <button type="button" id="add-pose">Add pose</button>
+      <button type="button" id="remove-pose" hidden>Remove pose</button>
+    </div>
   </div>
   <div class="side">
     <div class="tools">
@@ -55,24 +73,33 @@ const MARKUP = `
     </div>
     <div id="list" role="listbox" tabindex="0" aria-label="Layers, front to back"></div>
     <form id="fields" hidden>
-      <div class="row" role="group" aria-label="Start"><b>Start</b>
-        <label>x <input type="number" data-field="start.x"></label>
-        <label>y <input type="number" data-field="start.y"></label>
+      <div class="row" id="pose-row" role="group" aria-labelledby="pose-name"><b id="pose-name"></b>
+        <label>x <input type="number" step="any" data-field="pose.x"></label>
+        <label>y <input type="number" step="any" data-field="pose.y"></label>
+        <label>turn <input type="number" step="any" data-field="pose.turn"></label></div>
+      <div class="row" id="start-row" role="group" aria-label="Start"><b>Start</b>
+        <label>x <input type="number" step="any" data-field="start.x"></label>
+        <label>y <input type="number" step="any" data-field="start.y"></label>
         <label>turn <input type="number" step="any" data-field="start.turn"></label></div>
-      <div class="row" role="group" aria-label="End"><b>End</b>
-        <label>x <input type="number" data-field="end.x"></label>
-        <label>y <input type="number" data-field="end.y"></label>
+      <div class="row" id="end-row" role="group" aria-label="End"><b>End</b>
+        <label>x <input type="number" step="any" data-field="end.x"></label>
+        <label>y <input type="number" step="any" data-field="end.y"></label>
         <label>turn <input type="number" step="any" data-field="end.turn"></label></div>
       <div class="row" role="group" aria-label="Turns about"><b>Turns about</b>
         <label>x <input type="number" step="any" data-field="pivot.x"></label>
         <label>y <input type="number" step="any" data-field="pivot.y"></label>
-        <button type="button" id="middle">Middle</button></div>
+        <button type="button" id="middle">Middle</button>
+        <button type="button" id="place-pin" aria-pressed="false">Point to it</button></div>
+      <label class="tick"><input type="checkbox" id="drag"> The reader drags this</label>
+      <label class="wide">Pinned to <select id="on"></select></label>
+      <button type="button" id="own" aria-pressed="false" hidden>Poses of its own</button>
       <div class="row"><b id="faded">Faded</b>
         <input type="number" min="0" max="1" step="0.05" placeholder="1" aria-labelledby="faded" data-field="faded"></div>
       <label class="wide">Words in the picture <input type="text" data-field="words"></label>
     </form>
   </div>
 </div>
+<p id="told" role="alert" hidden></p>
 <div id="said" role="status" class="unseen"></div>`;
 
 /** Called by the app once the scripts are loaded. @param {MessagePort} port */
@@ -92,7 +119,10 @@ function startEditor(port) {
   let lines = [];
   let chosen = null; // a line's id
   let slid = 0; // how far the page has been dragged, 0 to 1
-  let moves = 'both';
+  let moves = 'both'; // the ends that a move changes: start, both or end
+  let reach = 'pose'; // and for a layer with poses: this pose, or every one
+  let ghosts = true;
+  let pinning = false; // the next press on the page places the chosen layer's pin
   let trying = false;
   let far = false; // the page drawn small, with room around it
   let drag = null;
@@ -134,6 +164,7 @@ function startEditor(port) {
       known.width = img.naturalWidth;
       known.height = img.naturalHeight;
       known.alpha = alphaOf(img);
+      known.small = smaller(img);
       for (const then of known.waiting.splice(0)) then(known);
       draw();
     };
@@ -160,8 +191,6 @@ function startEditor(port) {
     };
   }
 
-  const puppetry = ({ layer, frames }) => frames || layer?.on !== undefined || layer?.through;
-
   const hrefs = () => page.images.map(image => image.href);
 
   function pictureOf(layer) {
@@ -171,29 +200,49 @@ function startEditor(port) {
 
   // ---- Places ---------------------------------------------------------------
 
+  const layers = () => lines.flatMap(line => (line.layer ? [line.layer] : []));
+  const { posed, list: placesIn, put: setPlaces } = pickletPoses;
+
   /** Where a layer starts and ends, with every number filled in. */
-  function placesOf({ start, end }) {
-    const from = { x: start.x, y: start.y, turn: start.turn || 0 };
-    const to = end ? { x: end.x, y: end.y, turn: end.turn === undefined ? from.turn : end.turn } : from;
-    return [from, to];
+  function placesOf(layer) {
+    const all = placesIn(layer);
+    return [all[0], all[all.length - 1]];
   }
 
-  /** Put them back, leaving out what goes without saying. */
-  function setPlaces(layer, from, to) {
-    const still = from.x === to.x && from.y === to.y && from.turn === to.turn;
-    layer.start = { x: from.x, y: from.y };
-    if (from.turn !== 0) layer.start.turn = from.turn;
-    if (still) delete layer.end;
-    else {
-      layer.end = { x: to.x, y: to.y };
-      if (to.turn !== from.turn) layer.end.turn = to.turn;
-    }
+  /** How many poses the page has, or 0, and the one being shown, counted from 0. */
+  const poseCount = () => pickletPoses.count(layers());
+  const poseNow = () => Math.round(slid * (poseCount() - 1));
+
+  /** The line of the picture that a layer is on, if there is just the one. */
+  function parentOf(line) {
+    if (line.layer.on === undefined) return undefined;
+    const found = lines.filter(other => other.layer?.image === line.layer.on);
+    return found.length === 1 ? found[0] : undefined;
+  }
+  const childrenOf = line => lines.filter(other => other.layer && parentOf(other) === line);
+
+  /** A line and everything on it, near and far. */
+  function withChildren(line, found = new Set()) {
+    if (found.has(line)) return found;
+    found.add(line);
+    for (const child of childrenOf(line)) withChildren(child, found);
+    return found;
+  }
+
+  /** The frame a layer's places are in when the page is dragged `t` of the way. */
+  function frameAround(line, t, seen = [line]) {
+    const parent = parentOf(line);
+    if (!parent || seen.includes(parent)) return pickletPoses.NOWHERE;
+    return frameOf(parent, t, [...seen, parent]);
+  }
+
+  function frameOf(line, t, seen = [line]) {
+    return pickletPoses.frame(placeAt(line.layer, t), pivotOf(line.layer), frameAround(line, t, seen));
   }
 
   function placeAt(layer, t) {
-    const [from, to] = placesOf(layer);
-    const between = key => from[key] + (to[key] - from[key]) * t;
-    return { x: between('x'), y: between('y'), turn: between('turn') };
+    const [x, y, turn] = pickletNotation.poseAt(pickletNotation.posesOf(layer), t);
+    return { x, y, turn };
   }
 
   /** The point in the picture that it turns about. */
@@ -203,22 +252,35 @@ function startEditor(port) {
     return { x: width / 2, y: height / 2 };
   }
 
-  /** A point of the picture, as a point of the page. */
-  function onPage(place, pivot, x, y) {
-    const angle = (place.turn * Math.PI) / 180;
-    const [dx, dy] = [x - pivot.x, y - pivot.y];
-    return {
-      x: place.x + pivot.x + dx * Math.cos(angle) - dy * Math.sin(angle),
-      y: place.y + pivot.y + dx * Math.sin(angle) + dy * Math.cos(angle),
-    };
-  }
-
-  /** Change the ends of a move that `which` names. */
+  /** Change the ends of a move that `which` names: start, both or end. */
   function change(layer, which, how) {
     let [from, to] = placesOf(layer);
     if (which !== 'end') from = how(from);
     if (which !== 'start') to = how(to);
-    setPlaces(layer, from, to);
+    setPlaces(layer, [from, to]);
+  }
+
+  /** Change the pose being shown, or every pose. */
+  function changePose(layer, how) {
+    const now = poseNow();
+    const places = pickletPoses.spread(layer, poseCount());
+    setPlaces(layer, places.map((at, i) => (reach === 'every' || i === now ? how(at) : at)));
+  }
+
+  /** Show the nearest pose, before one is changed. */
+  function settle() {
+    const many = poseCount();
+    if (many) slid = poseNow() / (many - 1);
+  }
+
+  /** A picture that turns with others on it has to say where its pin is. */
+  function pinParents() {
+    for (const line of lines) {
+      if (!line.layer || line.layer.pivot || !pictureOf(line.layer)?.url) continue;
+      if (placesIn(line.layer).every(at => at.turn === 0) || childrenOf(line).length === 0) continue;
+      line.layer.pivot = pivotOf(line.layer);
+      line.changed = true;
+    }
   }
 
   const shift = (dx, dy) => at => ({
@@ -233,13 +295,14 @@ function startEditor(port) {
   const chosenLine = () => lineOf(chosen);
   const textOf = () => lines.map(line => line.text).join('\n');
   const snapshot = () => lines.map(line => ({ ...line, layer: line.layer && structuredClone(line.layer) }));
-  const state = () => ({ lines: snapshot(), chosen });
+  const state = () => ({ lines: snapshot(), chosen, slid });
 
   /** Make a change: one step of undo, or part of the last when `key` repeats. */
   function edit(key, act) {
     const before = state();
     const textBefore = textOf();
     act();
+    pinParents();
     for (const line of lines) if (line.changed) write(line);
     record(key, before, textBefore);
   }
@@ -269,7 +332,10 @@ function startEditor(port) {
   function step(from, to) {
     if (from.length === 0 || drag) return;
     to.push(state());
-    ({ lines, chosen } = from.pop());
+    const many = poseCount();
+    const was = from.pop();
+    ({ lines, chosen } = was);
+    if (poseCount() !== many) slid = was.slid;
     lastKey = null;
     send();
     draw();
@@ -279,6 +345,7 @@ function startEditor(port) {
 
   function choose(id) {
     chosen = id;
+    pinning = false;
     draw();
   }
 
@@ -291,8 +358,13 @@ function startEditor(port) {
     drawPage();
     drawMarks();
     drawList();
+    drawStrip();
     drawFields();
     const line = chosenLine();
+    const posing = line ? posed(line.layer) : poseCount() > 0;
+    $('ends').hidden = posing;
+    $('which').hidden = !posing;
+    if ($('steps') !== document.activeElement) $('steps').value = framesLine()?.frames ?? '';
     const at = lines.indexOf(line);
     $('undo').disabled = done.length === 0;
     $('redo').disabled = undone.length === 0;
@@ -317,6 +389,8 @@ function startEditor(port) {
     });
     const kept = new Set();
     let before = null;
+    const attached = pickletNotation.attach(lines);
+    const shown = stepped();
     for (const line of lines) {
       if (!line.layer) continue;
       const known = pictureOf(line.layer);
@@ -329,12 +403,10 @@ function startEditor(port) {
       }
       kept.add(line.id);
       if (known?.url && img.src !== known.url) img.src = known.url;
-      const place = placeAt(line.layer, slid);
-      const pivot = pivotOf(line.layer);
-      img.hidden = !known?.url || !!line.hidden;
+      line.wrong = attached.get(line).error;
+      img.hidden = !known?.url || !!line.hidden || !!line.wrong;
       img.style.opacity = line.layer.faded ?? '';
-      img.style.transformOrigin = `${pivot.x}px ${pivot.y}px`;
-      img.style.transform = `translate(${place.x}px, ${place.y}px) rotate(${place.turn}deg)`;
+      img.style.transform = cssOf(frameOf(line, line.layer.drag && trying ? slid : shown));
       const next = before ? before.nextSibling : $('layers').firstChild;
       if (next !== img) $('layers').insertBefore(img, next);
       before = img;
@@ -344,51 +416,101 @@ function startEditor(port) {
       img.remove();
       shapes.delete(id);
     }
+    drawGhost();
     const thumb = $('thumb');
+    const held = thumbNow();
     thumb.hidden = !trying;
     Object.assign(thumb.style, {
-      left: `${width - THUMB - slid * TRAVEL}px`,
-      top: `${height - THUMB}px`,
-      width: `${THUMB}px`,
-      height: `${THUMB}px`,
+      left: `${held.x + held.way.x * slid}px`,
+      top: `${held.y + held.way.y * slid}px`,
+      width: `${held.wide}px`,
+      height: `${held.high}px`,
     });
     $('stage').classList.toggle('trying', trying);
     $('try').setAttribute('aria-pressed', String(trying));
     if (Number($('slide').value) !== slid) $('slide').value = slid;
   }
 
-  /** The chosen layer's two places: an outline, a pin and a turning handle for each. */
+  /** What the reader drags: where it starts, how big it is and which way it goes. */
+  function thumbNow() {
+    const { width, height } = page.size;
+    const held = lines.find(line => line.layer?.drag);
+    const way = held && pickletNotation.wayOf(held.layer);
+    const known = held && pictureOf(held.layer);
+    if (!way || way.error || !known?.url) {
+      return { x: width - THUMB, y: height - THUMB, wide: THUMB, high: THUMB, way: { x: -TRAVEL, y: 0 } };
+    }
+    const [wide, high] = [Math.max(FINGER, known.width), Math.max(FINGER, known.height)];
+    const { x, y } = held.layer.start;
+    return { x: x - (wide - known.width) / 2, y: y - (high - known.height) / 2, wide, high, way };
+  }
+
+  const cssOf = ({ x, y, turn }) => `translate(${x}px, ${y}px) rotate(${turn}deg)`;
+  const framesLine = () => lines.find(line => line.frames);
+
+  /** How far along the page is drawn: in the reader's steps, but a pose just as it was made. */
+  function stepped() {
+    const frames = framesLine()?.frames;
+    const many = poseCount();
+    const atPose = many > 0 && Math.abs(slid * (many - 1) - poseNow()) < 0.001;
+    return !frames || (atPose && !trying) ? slid : Math.round(slid * frames) / frames;
+  }
+
+  /** The pose before, of the layers that have moved since. */
+  function drawGhost() {
+    const many = poseCount();
+    const now = poseNow();
+    const shown = [];
+    if (many && ghosts && !trying && now > 0) {
+      for (const line of lines) {
+        if (!line.layer || line.hidden || line.wrong || !pictureOf(line.layer)?.url) continue;
+        const before = cssOf(frameOf(line, (now - 1) / (many - 1)));
+        if (before === cssOf(frameOf(line, now / (many - 1)))) continue;
+        const img = shapes.get(line.id).cloneNode();
+        img.style.transform = before;
+        shown.push(img);
+      }
+    }
+    $('ghost').replaceChildren(...shown);
+  }
+
+  /** The chosen layer: an outline, a pin and a turning handle for each end, or for its pose. */
   function drawMarks() {
     const marks = $('marks');
     marks.replaceChildren();
     const line = chosenLine();
     const known = line && pictureOf(line.layer);
-    if (!known?.url || trying) return;
+    if (!known?.url || trying || line.wrong) return;
     const { width, height } = known;
-    const pivot = pivotOf(line.layer);
-    const [from, to] = placesOf(line.layer);
+    const { layer } = line;
+    const pivot = pivotOf(layer);
     const px = 1 / scale;
     marks.style.setProperty('--px', `${px}px`);
     const add = (name, attributes) => marks.appendChild(svg(name, attributes));
-    const centre = place => onPage(place, pivot, pivot.x, pivot.y);
+    const centre = t => pickletPoses.out(frameOf(line, t), pivot);
 
-    const one = from === to || !line.layer.end;
-    const ends = one ? [[from, moves]] : [[to, 'end'], [from, 'start']];
-    if (!one) {
-      const [a, b] = [centre(from), centre(to)];
-      add('line', { class: 'path', x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    const one = posed(layer) || !layer.end;
+    // Each is where to draw it, what its handles move, and its colour.
+    const ends = one ? [[slid, posed(layer) ? 'pose' : moves, 'start']] : [[1, 'end', 'end'], [0, 'start', 'start']];
+    // The way its pin goes, which bends when it is on something that turns.
+    const many = poseCount();
+    const parts = posed(layer) ? many - 1 : layer.on === undefined ? 1 : 12;
+    if (posed(layer) || !one) {
+      const way = Array.from({ length: parts + 1 }, (_, i) => centre(i / parts));
+      add('polyline', { class: 'path', points: way.map(({ x, y }) => `${x},${y}`).join(' ') });
+      if (posed(layer)) for (const { x, y } of way) add('circle', { class: 'dot', cx: x, cy: y, r: 2 * px });
     }
-    for (const [place, which] of ends) {
+    for (const [t, , kind] of ends) {
+      const frame = frameOf(line, t);
       const corners = [[0, 0], [width, 0], [width, height], [0, height]]
-        .map(([x, y]) => onPage(place, pivot, x, y))
+        .map(([x, y]) => pickletPoses.out(frame, { x, y }))
         .map(({ x, y }) => `${x},${y}`);
-      const kind = one ? 'start' : which;
       add('polygon', { class: `outline ${kind}`, points: corners.join(' ') });
     }
-    for (const [place, which] of ends) {
-      const kind = one ? 'start' : which;
-      const middle = centre(place);
-      const top = onPage(place, pivot, pivot.x, pivot.y - 44 * px);
+    for (const [t, which, kind] of ends) {
+      const frame = frameOf(line, t);
+      const middle = pickletPoses.out(frame, pivot);
+      const top = pickletPoses.out(frame, { x: pivot.x, y: pivot.y - 44 * px });
       add('line', { class: `stem ${kind}`, x1: middle.x, y1: middle.y, x2: top.x, y2: top.y });
       // A second, unseen circle makes each one big enough for a finger.
       for (const [handle, at, size] of [['turn', top, 6], ['pin', middle, 8]]) {
@@ -396,9 +518,162 @@ function startEditor(port) {
         const grip = add('circle', { class: 'grip', cx: at.x, cy: at.y, r: 16 * px });
         grip.dataset.handle = handle;
         grip.dataset.which = which;
+        grip.dataset.t = t;
       }
     }
   }
+
+  // ---- The strip of poses ---------------------------------------------------
+
+  const TALL = 60; // a small page on the strip
+
+  /** The picture drawn small, once, for the strip. */
+  function smaller(img) {
+    const by = Math.min(1, (2 * TALL) / page.size.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.ceil(img.naturalWidth * by));
+    canvas.height = Math.max(1, Math.ceil(img.naturalHeight * by));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  function drawStrip() {
+    const strip = $('strip');
+    const many = poseCount();
+    strip.hidden = $('ghosts').hidden = $('remove-pose').hidden = many === 0;
+    $('add-pose').disabled = many === 0 && !chosenLine();
+    $('add-pose').title = $('add-pose').disabled ? 'Choose a layer first' : '';
+    while (strip.children.length > many) strip.lastChild.remove();
+    while (strip.children.length < many) {
+      const item = document.createElement('div');
+      item.id = `pose-${strip.children.length}`;
+      item.setAttribute('role', 'option');
+      item.append(document.createElement('canvas'), document.createElement('span'));
+      strip.append(item);
+    }
+    [...strip.children].forEach((item, i) => {
+      item.lastChild.textContent = i + 1;
+      item.setAttribute('aria-label', `Pose ${i + 1} of ${many}`);
+      drawSmall(item.firstChild, i / (many - 1));
+    });
+    markPose();
+  }
+
+  function markPose() {
+    const strip = $('strip');
+    if (strip.hidden) return;
+    const now = poseNow();
+    [...strip.children].forEach((item, i) => item.setAttribute('aria-selected', String(i === now)));
+    strip.setAttribute('aria-activedescendant', `pose-${now}`);
+    strip.children[now].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function drawSmall(canvas, t) {
+    const { width, height } = page.size;
+    const by = (2 * TALL) / height;
+    canvas.width = Math.round(width * by);
+    canvas.height = 2 * TALL;
+    const context = canvas.getContext('2d');
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    for (const line of lines) {
+      const known = line.layer && !line.hidden && !line.wrong && pictureOf(line.layer);
+      if (!known?.small) continue;
+      const frame = frameOf(line, t);
+      context.setTransform(by, 0, 0, by, 0, 0);
+      context.translate(frame.x, frame.y);
+      context.rotate((frame.turn * Math.PI) / 180);
+      context.globalAlpha = line.layer.faded ?? 1;
+      context.drawImage(known.small, 0, 0, known.width, known.height);
+    }
+  }
+
+  function goTo(pose) {
+    const many = poseCount();
+    if (many) slide(Math.min(many - 1, Math.max(0, pose)) / (many - 1));
+  }
+
+  /** The first pose goes to the chosen layer and all it is pinned with; later ones to every posed layer. */
+  function addPose() {
+    const line = chosenLine();
+    const many = poseCount();
+    if (!many && !line) return;
+    settle();
+    const at = many ? poseNow() : 0;
+    edit(null, () => {
+      let root = line;
+      if (!many) for (const seen = []; parentOf(root) && !seen.includes(root); ) {
+        seen.push(root);
+        root = parentOf(root);
+      }
+      const taking = many ? lines.filter(other => other.layer && posed(other.layer)) : withChildren(root);
+      for (const other of taking) {
+        setPlaces(other.layer, pickletPoses.add(pickletPoses.spread(other.layer, many || 2), at));
+        other.changed = true;
+      }
+    });
+    goTo(at + 1);
+    draw();
+    $('said').textContent = `Pose ${at + 2} of ${poseCount()} added.`;
+  }
+
+  function removePose() {
+    const many = poseCount();
+    if (!many) return;
+    settle();
+    const at = poseNow();
+    edit(null, () => {
+      for (const line of lines) {
+        if (!line.layer || !posed(line.layer)) continue;
+        setPlaces(line.layer, pickletPoses.spread(line.layer, many).filter((_, i) => i !== at));
+        line.changed = true;
+      }
+    });
+    if (poseCount()) goTo(Math.min(at, poseCount() - 1));
+    else slide(at === 0 ? 0 : 1);
+    draw();
+  }
+
+  $('add-pose').onclick = addPose;
+  $('remove-pose').onclick = removePose;
+  $('strip').addEventListener('click', event => {
+    const item = event.target.closest('[role=option]');
+    if (item) goTo(Number(item.id.slice(5)));
+  });
+  $('strip').addEventListener('keydown', event => {
+    const now = poseNow();
+    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: poseCount() - 1 }[event.key];
+    if (to !== undefined) goTo(to);
+    else if (event.key === 'Delete' || event.key === 'Backspace') removePose();
+    else return;
+    event.preventDefault();
+  });
+  $('ghosts').onclick = () => {
+    ghosts = !ghosts;
+    $('ghosts').setAttribute('aria-pressed', String(ghosts));
+    drawPage();
+  };
+  $('own').onclick = () => {
+    const line = chosenLine();
+    settle();
+    edit(null, () => {
+      const places = placesIn(line.layer);
+      if (posed(line.layer)) setPlaces(line.layer, [places[0], places[places.length - 1]]);
+      else setPlaces(line.layer, pickletPoses.spread(line.layer, poseCount()));
+      line.changed = true;
+    });
+  };
+  $('steps').oninput = ({ target }) => {
+    const frames = target.value === '' ? undefined : Number(target.value);
+    if (!target.validity.valid || (frames !== undefined && !Number.isInteger(frames))) return;
+    edit('steps', () => {
+      const line = framesLine();
+      if (frames === undefined) lines = lines.filter(other => other !== line);
+      else if (line) Object.assign(line, { frames, text: `frames ${frames}` });
+      else lines.unshift({ id: nextId++, frames, text: `frames ${frames}` });
+      if (lines.length === 0) lines.push({ id: nextId++, text: '' });
+    });
+  };
 
   function drawList() {
     const list = $('list');
@@ -417,7 +692,18 @@ function startEditor(port) {
         const name = document.createElement('span');
         name.textContent = line.layer.image;
         const note = document.createElement('small');
-        note.textContent = !known ? 'not in the book' : line.hidden ? 'hidden here' : line.layer.end ? '' : 'still';
+        note.textContent = !known
+          ? 'not in the book'
+          : line.wrong
+            ? 'can’t be pinned'
+            : line.hidden
+              ? 'hidden here'
+              : line.layer.on !== undefined
+                ? `on ${line.layer.on}`
+                : line.layer.end
+                  ? ''
+                  : 'still';
+        if (line.wrong) row.title = `${line.wrong}.`;
         row.append(small, name, note);
         return row;
       })
@@ -440,7 +726,22 @@ function startEditor(port) {
     if (!line) return;
     const [start, end] = placesOf(line.layer);
     const pivot = pivotOf(line.layer);
-    const values = { start, end, pivot, faded: line.layer.faded, words: line.layer.words };
+    const many = poseCount();
+    const own = posed(line.layer);
+    const pose = own ? placeAt(line.layer, poseNow() / (many - 1)) : start;
+    $('pose-row').hidden = !own;
+    $('start-row').hidden = $('end-row').hidden = own;
+    $('pose-name').textContent = reach === 'every' ? 'Every pose' : `Pose ${poseNow() + 1}`;
+    $('drag').checked = !!line.layer.drag;
+    const way = pickletNotation.wayOf(line.layer);
+    $('drag').disabled = !line.layer.drag && !!way.error;
+    $('drag').parentElement.title = way.error ? `${way.error[0].toUpperCase()}${way.error.slice(1)}.` : '';
+    $('own').hidden = many === 0;
+    $('own').setAttribute('aria-pressed', String(own));
+    $('place-pin').setAttribute('aria-pressed', String(pinning));
+    $('stage').classList.toggle('pinning', pinning);
+    drawPinnedTo(line);
+    const values = { start, end, pose, pivot, faded: line.layer.faded, words: line.layer.words };
     for (const input of $('fields').querySelectorAll('[data-field]')) {
       const [name, key] = input.dataset.field.split('.');
       const value = key ? values[name][key] : values[name];
@@ -451,6 +752,80 @@ function startEditor(port) {
     $('middle').disabled = !line.layer.pivot;
   }
 
+  /** The layers a picture can go on: not itself or what is on it, nor one of two alike. */
+  function drawPinnedTo(line) {
+    if ($('on') === document.activeElement) return;
+    const taken = withChildren(line);
+    const names = layers().map(layer => layer.image);
+    const free = lines
+      .filter(other => other.layer && !taken.has(other))
+      .map(other => other.layer.image)
+      .filter(name => names.filter(other => other === name).length === 1)
+      .reverse();
+    const { on } = line.layer;
+    if (on !== undefined && !free.includes(on)) free.unshift(on);
+    $('on').replaceChildren(
+      new Option('nothing', ''),
+      ...free.map(name => new Option(name, name))
+    );
+    $('on').value = on ?? '';
+  }
+
+  /** Pin a layer to another, or to nothing, leaving it where it is on the page being shown. */
+  function pinTo(line, name) {
+    const from = frameAround(line, slid);
+    if (name === '') delete line.layer.on;
+    else {
+      line.layer.on = name;
+      delete line.layer.drag;
+    }
+    const to = frameAround(line, slid);
+    const pivot = pivotOf(line.layer);
+    setPlaces(line.layer, placesIn(line.layer).map(at => tidy(pickletPoses.carry(at, pivot, from, to))));
+    line.changed = true;
+  }
+
+  const tidy = ({ x, y, turn }) => ({ x: round(x), y: round(y), turn: round(turn) });
+  const round = value => Math.round(value * 100) / 100 || 0;
+
+  $('on').onchange = ({ target }) => {
+    const line = chosenLine();
+    settle();
+    target.blur();
+    edit(null, () => pinTo(line, target.value));
+  };
+  $('drag').onchange = ({ target }) =>
+    edit(null, () => {
+      // There is only one on a page.
+      for (const line of lines) {
+        const drags = line.id === chosen && target.checked;
+        if (!line.layer || !!line.layer.drag === drags) continue;
+        if (drags) line.layer.drag = true;
+        else delete line.layer.drag;
+        line.changed = true;
+      }
+    });
+  $('place-pin').onclick = () => {
+    pinning = !pinning;
+    draw();
+    if (pinning) tell('Press the place on the picture where the pin goes.');
+  };
+
+  /** Turn about another point of the picture, leaving it where it is. */
+  function setPivot(layer, pivot) {
+    const was = pivotOf(layer);
+    setPlaces(layer, placesIn(layer).map(at => tidy(pickletPoses.repin(at, was, pivot))));
+    layer.pivot = pivot;
+  }
+
+  let telling = 0;
+  function tell(text) {
+    $('told').textContent = text;
+    $('told').hidden = false;
+    clearTimeout(telling);
+    telling = setTimeout(() => ($('told').hidden = true), 6000);
+  }
+
   // ---- The fields -----------------------------------------------------------
 
   let typing = null;
@@ -458,7 +833,7 @@ function startEditor(port) {
   $('fields').addEventListener('submit', event => event.preventDefault());
   $('fields').addEventListener('input', ({ target }) => {
     const line = chosenLine();
-    if (!line) return;
+    if (!line || !target.dataset.field) return;
     typing = target;
     const [name, key] = target.dataset.field.split('.');
     const value = target.value === '' ? undefined : Number(target.value);
@@ -476,7 +851,11 @@ function startEditor(port) {
     } else if (value === undefined || !Number.isFinite(value)) {
       return;
     } else if (name === 'pivot') {
-      setField(line, target, layer => (layer.pivot = { ...pivotOf(layer), [key]: value }));
+      setField(line, target, layer => setPivot(layer, { ...pivotOf(layer), [key]: value }));
+    } else if (name === 'pose') {
+      settle();
+      const by = value - placeAt(line.layer, slid)[key];
+      setField(line, target, layer => changePose(layer, at => ({ ...at, [key]: round(at[key] + by) })));
     } else {
       const still = !line.layer.end;
       setField(line, target, layer => {
@@ -501,7 +880,13 @@ function startEditor(port) {
   });
   $('middle').onclick = () =>
     edit(null, () => {
-      delete chosenLine().layer.pivot;
+      const { layer } = chosenLine();
+      const was = layer.pivot;
+      delete layer.pivot;
+      const middle = pivotOf(layer);
+      Object.assign(layer, { pivot: was });
+      setPivot(layer, middle);
+      delete layer.pivot;
       chosenLine().changed = true;
     });
 
@@ -514,16 +899,10 @@ function startEditor(port) {
 
   /** The front layer that can be seen at a point. */
   function layerAt(point) {
-    return lines.findLast(({ layer, hidden }) => {
-      const known = layer && !hidden && pictureOf(layer);
+    return lines.findLast(line => {
+      const known = line.layer && !line.hidden && !line.wrong && pictureOf(line.layer);
       if (!known?.url) return false;
-      const place = placeAt(layer, slid);
-      const pivot = pivotOf(layer);
-      const about = { x: place.x + pivot.x, y: place.y + pivot.y };
-      const angle = (-place.turn * Math.PI) / 180;
-      const [dx, dy] = [point.x - about.x, point.y - about.y];
-      const x = pivot.x + dx * Math.cos(angle) - dy * Math.sin(angle);
-      const y = pivot.y + dx * Math.sin(angle) + dy * Math.cos(angle);
+      const { x, y } = pickletPoses.into(frameOf(line, slid), point);
       if (x < 0 || y < 0 || x >= known.width || y >= known.height) return false;
       return known.alpha ? known.alpha(x, y) > 20 : true;
     });
@@ -532,10 +911,22 @@ function startEditor(port) {
   $('stage').addEventListener('pointerdown', event => {
     if (event.button !== 0 || drag || !page) return;
     const point = pointOnPage(event);
-    const { handle, which } = event.target.dataset;
+    const { handle, which, t } = event.target.dataset;
+    if (pinning && chosenLine()) {
+      const line = chosenLine();
+      const { x, y } = pickletPoses.into(frameOf(line, slid), point);
+      pinning = false;
+      $('told').hidden = true;
+      edit(null, () => {
+        setPivot(line.layer, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+        line.changed = true;
+      });
+      event.preventDefault();
+      return;
+    }
     if (trying) {
       if (event.target.id !== 'thumb') return;
-      drag = { kind: 'try', from: event.clientX / scale + slid * TRAVEL };
+      drag = { kind: 'try', point, slid, way: thumbNow().way };
     } else {
       const line = handle ? chosenLine() : layerAt(point);
       if (!line) {
@@ -543,20 +934,27 @@ function startEditor(port) {
         return;
       }
       if (line.id !== chosen) choose(line.id);
-      const [from, to] = placesOf(line.layer);
+      if (posed(line.layer)) {
+        settle();
+        drawPage();
+      }
+      // A handle stays with its own end, which may be on something that has turned since.
+      const seen = handle && !posed(line.layer) ? Number(t) : slid;
       drag = {
         kind: handle || 'move',
         // A layer that has moved apart follows the switch; its pins move their own end.
         which: which || moves,
         id: line.id,
         point,
-        places: [from, to],
+        layer: structuredClone(line.layer),
+        around: frameAround(line, seen),
+        middle: pickletPoses.out(frameOf(line, seen), pivotOf(line.layer)),
         before: state(),
         textBefore: textOf(),
         turned: 0,
         angle: null,
       };
-      if (handle === 'turn') drag.angle = angleTo(line.layer, which, point);
+      if (handle === 'turn') drag.angle = angleTo(drag.middle, point);
     }
     drag.pointer = event.pointerId;
     event.preventDefault();
@@ -564,40 +962,43 @@ function startEditor(port) {
     $('stage').setPointerCapture(event.pointerId);
   });
 
-  function angleTo(layer, which, point) {
-    const place = placesOf(layer)[which === 'end' ? 1 : 0];
-    const pivot = pivotOf(layer);
-    return (Math.atan2(point.y - place.y - pivot.y, point.x - place.x - pivot.x) * 180) / Math.PI;
-  }
+  const angleTo = (middle, point) => (Math.atan2(point.y - middle.y, point.x - middle.x) * 180) / Math.PI;
 
   $('stage').addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.pointer) return;
     if (drag.kind === 'try') {
-      slide((drag.from - event.clientX / scale) / TRAVEL);
+      const at = pointOnPage(event);
+      const { x, y } = drag.way;
+      const along = (at.x - drag.point.x) * x + (at.y - drag.point.y) * y;
+      slide(drag.slid + along / (x * x + y * y));
       return;
     }
     const line = lineOf(drag.id);
     const point = pointOnPage(event);
     if (drag.kind === 'turn') {
-      const angle = angleTo(line.layer, drag.which, point);
+      const angle = angleTo(drag.middle, point);
       // The short way round, so that going past the half turn carries on.
       drag.turned += ((angle - drag.angle + 540) % 360) - 180;
       drag.angle = angle;
     }
     const [dx, dy] = [Math.round(point.x - drag.point.x), Math.round(point.y - drag.point.y)];
+    // The way the picture it is on is turned, a move across the page is another way for it.
+    const by = pickletPoses.spin({ x: dx, y: dy }, -drag.around.turn);
     const act =
       drag.kind === 'turn'
         ? at => {
             const turn = at.turn + drag.turned;
             return { ...at, turn: event.shiftKey ? Math.round(turn / 15) * 15 : Math.round(turn) };
           }
-        : shift(dx, dy);
-    setPlaces(line.layer, ...drag.places);
+        : shift(by.x, by.y);
     // A press that never moves leaves the line as it was written.
     if (dx !== 0 || dy !== 0 || drag.moved) {
       drag.moved = true;
-      change(line.layer, drag.which, act);
+      line.layer = structuredClone(drag.layer);
+      if (posed(line.layer)) changePose(line.layer, act);
+      else change(line.layer, drag.which, act);
       line.changed = true;
+      pinParents();
     }
     drawPage();
     drawMarks();
@@ -613,7 +1014,7 @@ function startEditor(port) {
       return;
     }
     const line = lineOf(id);
-    if (line.changed) write(line);
+    for (const other of lines) if (other.changed) write(other);
     record(null, before, textBefore);
     say(line);
   }
@@ -635,6 +1036,9 @@ function startEditor(port) {
   function slide(to) {
     slid = Math.min(1, Math.max(0, to));
     drawPage();
+    drawMarks();
+    markPose();
+    if (chosenLine()) drawFields();
   }
 
   $('stage').addEventListener('keydown', event => {
@@ -643,8 +1047,13 @@ function startEditor(port) {
     const line = chosenLine();
     if (!by[event.key] || !line || trying || drag || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
-    edit(`${line.id} nudge ${moves}`, () => {
-      change(line.layer, moves, shift(...by[event.key]));
+    const own = posed(line.layer);
+    if (own) settle();
+    const [x, y] = by[event.key];
+    const way = pickletPoses.spin({ x, y }, -frameAround(line, slid).turn);
+    edit(`${line.id} nudge ${own ? `${reach} ${slid}` : moves}`, () => {
+      if (own) changePose(line.layer, shift(way.x, way.y));
+      else change(line.layer, moves, shift(way.x, way.y));
       line.changed = true;
     });
     say(line);
@@ -652,6 +1061,11 @@ function startEditor(port) {
 
   function say({ layer }) {
     const [start, end] = placesOf(layer);
+    if (posed(layer)) {
+      const now = placeAt(layer, slid);
+      $('said').textContent = `${layer.image}, pose ${poseNow() + 1}: ${now.x}, ${now.y}, turned ${now.turn}`;
+      return;
+    }
     const at = place => `${place.x}, ${place.y}${place.turn ? `, turned ${place.turn}` : ''}`;
     $('said').textContent = `${layer.image}: starts at ${at(start)}` + (layer.end ? `; ends at ${at(end)}` : '');
   }
@@ -681,6 +1095,13 @@ function startEditor(port) {
     };
   }
 
+  for (const input of document.getElementsByName('reach')) {
+    input.onchange = () => {
+      reach = input.value;
+      draw();
+    };
+  }
+
   /** Swap with the next layer forward (1) or back (-1). */
   function reorder(by) {
     const line = chosenLine();
@@ -696,7 +1117,10 @@ function startEditor(port) {
     if (!line) return;
     const at = lines.indexOf(line);
     const near = lines.slice(0, at).findLast(other => other.layer) || lines.slice(at + 1).find(other => other.layer);
+    settle();
     edit(null, () => {
+      // What was pinned to it stays where it is, loose.
+      for (const child of childrenOf(line)) pinTo(child, '');
       lines = lines.filter(other => other !== line);
       chosen = near ? near.id : null;
     });
@@ -705,13 +1129,21 @@ function startEditor(port) {
   /** Add layers in front of the chosen one, or in front of everything. */
   function insert(layers) {
     if (layers.length === 0) return;
+    // The name wouldn't say which of two alike the others are on.
+    const taken = layers.find(({ image }) => lines.some(line => line.layer?.on === image));
+    if (taken && lines.some(line => line.layer?.image === taken.image)) {
+      tell(`There can only be one ${taken.image} here, because other pictures are pinned to it.`);
+      return;
+    }
     edit(null, () => {
       const line = chosenLine();
       const at = line ? lines.indexOf(line) + 1 : lines.length;
       const added = layers.map(layer => ({ id: nextId++, text: pickletNotation.write(layer), layer }));
       lines.splice(at, 0, ...added);
       // An empty block is one blank line, which a layer takes the place of.
-      if (lines.every(other => other.layer || other.text === '')) lines = lines.filter(other => other.layer);
+      if (lines.every(other => other.layer || other.frames || other.text === '')) {
+        lines = lines.filter(other => other.layer || other.frames);
+      }
       chosen = added[added.length - 1].id;
     });
   }
@@ -751,10 +1183,15 @@ function startEditor(port) {
   document.addEventListener('beforecopy', event => {
     if (!inField() && chosen !== null) event.preventDefault();
   });
+  /** A layer goes with everything pinned to it, in the page's order. */
+  function copyOf(line) {
+    const going = withChildren(line);
+    return lines.filter(other => going.has(other)).map(other => other.text).join('\n');
+  }
   document.addEventListener('copy', event => {
     const line = chosenLine();
     if (inField() || !line) return;
-    copied = line.text;
+    copied = copyOf(line);
     event.clipboardData.setData('text/plain', copied);
     event.preventDefault();
     draw();
@@ -766,14 +1203,14 @@ function startEditor(port) {
   });
   function pasteText(text) {
     const read = pickletNotation.read(text.trim());
-    if (read.some(line => line.error || puppetry(line))) {
-      $('said').textContent = 'What was copied is not a layer.';
+    if (read.some(line => line.error)) {
+      tell('What was copied is not a layer.');
       return;
     }
     insert(read.flatMap(line => (line.layer ? [line.layer] : [])));
   }
   $('copy').onclick = () => {
-    copied = chosenLine().text;
+    copied = copyOf(chosenLine());
     document.execCommand('copy');
     draw();
   };
@@ -847,7 +1284,14 @@ function startEditor(port) {
       if (!$('pictures').hidden) {
         showPictures(false);
         $('add').focus();
+      } else if (pinning) {
+        pinning = false;
+        $('told').hidden = true;
+        draw();
       } else if (trying) $('try').click();
+    } else if (poseCount() && !trying && (event.key === 'PageUp' || event.key === 'PageDown')) {
+      event.preventDefault();
+      goTo(poseNow() + (event.key === 'PageDown' ? 1 : -1));
     } else if ((event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y')) {
       event.preventDefault();
       typing = null;
@@ -860,8 +1304,7 @@ function startEditor(port) {
 
   function open(message) {
     const read = pickletNotation.read(message.text);
-    // Attached layers, poses and frames can't be shown here yet, and moving them would spoil them.
-    const wrong = read.find(line => line.error || puppetry(line));
+    const wrong = read.find(line => line.error);
     const same = page && message.text === textOf();
     document.documentElement.style.colorScheme = message.dark ? 'dark' : 'light';
     for (const name in message.colors) {
@@ -874,9 +1317,10 @@ function startEditor(port) {
     }
     drag = null;
     typing = null;
+    pinning = false;
     // The same lines sent again, for a new look or new pictures, keep their undo.
     if (!same) {
-      lines = read.map(({ text, layer }) => ({ id: nextId++, text, layer }));
+      lines = read.map(({ text, layer, frames }) => ({ id: nextId++, text, layer, frames }));
       chosen = null;
       slid = 0;
       done = [];

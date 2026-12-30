@@ -16,7 +16,8 @@
  * `on` and the name of another layer attach this one to it, as with a pin: its
  * places are then in that picture, from its top left corner, and it goes where
  * that picture goes. More `>` places are more poses, evenly spaced over the drag.
- * A line `frames 12` shows the drag as that many steps.
+ * `drag`, before the words, marks the picture the reader drags, from its start to
+ * its end. A line `frames 12` shows the drag as that many steps.
  *
  * `read` never throws: a line it can't follow comes back with an `error`, and
  * its text as it was, so an editor can leave it alone. `write` gives the text
@@ -26,11 +27,12 @@
  * `find` gives the pictures a name stands for, and `nameOf` the shortest name
  * for a picture. Both work on addresses such as Images/face-2.png.
  *
+ * `posesOf` lists a layer's poses and `poseAt` gives the place between them.
  * `attach` works out what each layer is on, and `transformAt` the CSS transform
  * that puts it in its place.
  *
  * @typedef {{ x: number, y: number, turn?: number }} Place  turn is in degrees, clockwise
- * @typedef {{ image: string, on?: string, start: Place, through?: Place[], end?: Place, pivot?: { x: number, y: number }, faded?: number, words?: string }} Layer
+ * @typedef {{ image: string, on?: string, start: Place, through?: Place[], end?: Place, pivot?: { x: number, y: number }, faded?: number, drag?: boolean, words?: string }} Layer
  * @typedef {{ line: number, text: string, layer?: Layer, frames?: number, error?: string }} Line
  */
 // eslint-disable-next-line no-unused-vars
@@ -77,6 +79,7 @@ var pickletNotation = (function () {
       layer.faded = Number(need(ONE, 'a number from 0 to 1 after "faded"')[1]);
       if (layer.faded < 0 || layer.faded > 1) throw new Error('"faded" goes from 0 to 1');
     }
+    if (take(/^drag(?=\s|$)/)) layer.drag = true;
     var words = take(/^"([^"]*)"/);
     if (words) layer.words = words[1];
     if (rest) throw new Error('"' + rest + '" is not expected here');
@@ -125,6 +128,7 @@ var pickletNotation = (function () {
     });
     if (layer.pivot) text += ' pivot ' + number(layer.pivot.x) + ',' + number(layer.pivot.y);
     if (layer.faded !== undefined) text += ' faded ' + number(layer.faded);
+    if (layer.drag) text += ' drag';
     // A quote mark would end the words early, and a line break the layer.
     if (layer.words !== undefined) {
       text += ' "' + layer.words.replace(/"/g, '”').replace(/\s*\n\s*/g, ' ') + '"';
@@ -174,6 +178,20 @@ var pickletNotation = (function () {
         var found = find(name, hrefs);
         return /^[^\s">,]+$/.test(name) && found.length === 1 && found[0] === href;
       });
+  }
+
+  /**
+   * The way the reader drags a layer marked `drag`: how far across and down from
+   * its start to its end, or why it can't be dragged.
+   * @param {Layer} layer @returns {{ x?: number, y?: number, error?: string }}
+   */
+  function wayOf(layer) {
+    if (layer.on !== undefined) return { error: 'a picture that is on another can’t be the one to drag' };
+    var way = layer.end && { x: layer.end.x - layer.start.x, y: layer.end.y - layer.start.y };
+    if (!way || (way.x === 0 && way.y === 0)) {
+      return { error: 'the picture to drag needs a different place after ">"' };
+    }
+    return way;
   }
 
   /** Every pose of a layer, as [x, y, turn]. A pose without a turn keeps the one before. */
@@ -232,6 +250,17 @@ var pickletNotation = (function () {
     );
   }
 
+  /** Where evenly spaced poses put a layer when the page is dragged `t` of the way. */
+  function poseAt(poses, t) {
+    var along = t * (poses.length - 1);
+    var i = Math.min(Math.floor(along), Math.max(0, poses.length - 2));
+    var from = poses[i];
+    var to = poses[i + 1] || from;
+    return from.map(function (value, k) {
+      return Math.round((value + (to[k] - value) * (along - i)) * 1000) / 1000;
+    });
+  }
+
   /**
    * The CSS transform of a layer when the page is dragged `t` of the way, about
    * the picture's top left corner. picklets.js has the same sum.
@@ -239,13 +268,7 @@ var pickletNotation = (function () {
   function transformAt(chain, t) {
     return chain
       .map(function (link) {
-        var along = t * (link.poses.length - 1);
-        var i = Math.min(Math.floor(along), Math.max(0, link.poses.length - 2));
-        var from = link.poses[i];
-        var to = link.poses[i + 1] || from;
-        var at = from.map(function (value, k) {
-          return Math.round((value + (to[k] - value) * (along - i)) * 1000) / 1000;
-        });
+        var at = poseAt(link.poses, t);
         var pin = link.pivot ? link.pivot[0] + 'px,' + link.pivot[1] + 'px' : '50%,50%';
         var back = link.pivot ? -link.pivot[0] + 'px,' + -link.pivot[1] + 'px' : '-50%,-50%';
         var place = 'translate(' + at[0] + 'px,' + at[1] + 'px)';
@@ -264,6 +287,9 @@ var pickletNotation = (function () {
     write: write,
     find: find,
     nameOf: nameOf,
+    wayOf: wayOf,
+    posesOf: posesOf,
+    poseAt: poseAt,
     attach: attach,
     transformAt: transformAt,
   };

@@ -17,6 +17,9 @@
  * transform written out instead, and data-chain, the poses and pins it hangs
  * from, for picklets.js to move it by. `frames 12` is data-frames on the div.
  *
+ * The picture marked `drag` has data-way, how far across and down the reader drags
+ * it, then where it starts: "-455,0,475,671". Without one, picklets.js makes a place to drag in the corner.
+ *
  * The page is the book's own size. A picture is named without its folder and
  * ending; with them, too, when two share a name. Lines that can't be read and
  * pictures the book doesn't have are listed over the page, and the rest is
@@ -46,6 +49,7 @@ function transformDOM(document, idref, ctx) {
     if (frames.length > 0) picklet.setAttribute('data-frames', frames[0].frames);
     if (frames.length > 1) notes.push(`Line ${frames[1].line}: "frames" is here twice.`);
 
+    let dragged = false;
     for (const read of lines) {
       const { line, layer, error } = read;
       if (error) notes.push(`Line ${line}: ${error}.`);
@@ -73,6 +77,13 @@ function transformDOM(document, idref, ctx) {
         const opening = pickletNotation.transformAt(chain, 0);
         img.setAttribute('style', `transform-origin:0 0;transform:${opening}${faded}`);
         img.setAttribute('data-chain', JSON.stringify(chain));
+      }
+      if (layer.drag) {
+        const way = pickletNotation.wayOf(layer);
+        if (dragged) notes.push(`Line ${line}: another picture is already the one to drag.`);
+        else if (way.error) notes.push(`Line ${line}: ${way.error}.`);
+        else img.setAttribute('data-way', `${way.x},${way.y},${layer.start.x},${layer.start.y}`);
+        dragged = true;
       }
       picklet.append(img);
     }

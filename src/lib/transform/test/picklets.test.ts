@@ -98,6 +98,8 @@ describe('picklet notation', () => {
     'turn 0,0 turn 5',
     'head on torso 30,-95 turn 0 > 30,-95 turn 8 > 30,-95 turn 0 pivot 40,90 "Oh"',
     'on on frames 1,2',
+    'thumb 500,690 > 0,690 faded 0.5 drag "Pull"',
+    'drag 1,2 > 3,4 drag',
     'frames 1,2',
   ])('writes back what it read: %s', line => {
     expect(notation.write(notation.read(line)[0].layer!)).toBe(line);
@@ -329,6 +331,54 @@ hand on arm 40,0 turn 12`;
   });
 });
 
+describe('the picture to drag', () => {
+  it('is marked with its way and where it starts', () => {
+    const picklet = draw('background 0,0\nface-2 300,500 > 0,450 drag');
+    const [back, face] = picklet.querySelectorAll('img');
+    expect(back.hasAttribute('data-way')).toBe(false);
+    expect(face.getAttribute('data-way')).toBe('-300,-50,300,500');
+    expect(notes(picklet)).toEqual([]);
+  });
+
+  it('says why a picture can’t be the one', () => {
+    expect(notes(draw('background 0,0 drag'))).toEqual([
+      'Line 1: the picture to drag needs a different place after ">".',
+    ]);
+    expect(notes(draw('background 0,0\nface-2 on background 0,0 > 9,9 drag'))).toEqual([
+      'Line 2: a picture that is on another can’t be the one to drag.',
+    ]);
+    expect(notes(draw('background 0,0 > 5,5 drag\nface-2 0,0 > 9,9 drag'))).toEqual([
+      'Line 2: another picture is already the one to drag.',
+    ]);
+  });
+
+  it.each([
+    ['left', '300,100 > 0,100 drag', [-150, 40], 'ArrowLeft'],
+    ['right', '0,100 > 300,100 drag', [150, 40], 'ArrowRight'],
+    ['down', '50,0 > 50,400 drag', [40, 200], 'ArrowDown'],
+    ['up', '50,400 > 50,0 drag', [40, -200], 'ArrowUp'],
+    ['the corner, 200 to the left', '0,0 > 9,9', [-100, 40], 'ArrowLeft'],
+  ])('is dragged %s', (_, places, [dx, dy], key) => {
+    document.body.replaceChildren(document.importNode(draw(`face-2 ${places}`), true));
+    new Function(file('picklets.js'))();
+    const picklet = document.querySelector<HTMLElement>('.picklet')!;
+    const thumb = picklet.querySelector('.picklet-thumb')!;
+    const t = () => Number(picklet.style.getPropertyValue('--t'));
+    const mouse = (type: string, x: number, y: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0 });
+      Object.defineProperties(event, { pageX: { value: x }, pageY: { value: y } });
+      (type === 'mousedown' ? thumb : window).dispatchEvent(event);
+    };
+    mouse('mousedown', 350, 350);
+    mouse('mousemove', 350 + dx, 350 + dy);
+    expect(t()).toBeCloseTo(0.5, 5);
+    mouse('mouseup', 0, 0);
+    expect(t()).toBe(0);
+    thumb.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    expect(t()).toBeCloseTo(0.1, 5);
+  });
+});
+
 describe('picklet sample', () => {
   it('makes a page from the book’s pictures that draws without notes', () => {
     const ctx = { ...CTX, manifest: [...CTX.manifest, image('Images/thumb.png')] };
@@ -336,7 +386,7 @@ describe('picklet sample', () => {
     const picklet = draw(lines, ctx);
     expect(picklet.querySelectorAll('img')).toHaveLength(3);
     expect(notes(picklet)).toEqual([]);
-    expect(lines).toContain('thumb 310,510 > 110,510');
+    expect(lines).toContain('thumb 310,510 > 10,510 drag');
   });
 
   it('writes a Textile block', () => {

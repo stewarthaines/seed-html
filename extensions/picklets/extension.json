@@ -6,13 +6,13 @@
   "enhances": ".picklet",
   "licenseName": "MIT",
   "scripts": ["picklet-notation.js"],
-  "files": ["editor.js", "editor.css"],
+  "files": ["picklet-poses.js", "editor.js", "editor.css"],
   "editors": [
     {
       "id": "picklet",
       "name": "Picklet",
       "block": "picklet",
-      "scripts": ["picklet-notation.js", "editor.js"],
+      "scripts": ["picklet-notation.js", "picklet-poses.js", "editor.js"],
       "styles": ["editor.css"],
       "api": 1
     }
