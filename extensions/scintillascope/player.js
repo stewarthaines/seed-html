@@ -32,13 +32,16 @@
     const button = document.createElement('button');
     button.type = 'button';
     let playing = false;
+    let next = 0;
     let previous = null;
     let owed = 0;
     function set(on) {
       playing = on;
       previous = null;
       button.textContent = on ? 'Pause' : 'Play';
-      if (on) requestAnimationFrame(frame);
+      // Pause and Play within one frame would otherwise leave two loops running.
+      cancelAnimationFrame(next);
+      if (on) next = requestAnimationFrame(frame);
     }
     function frame(now) {
       // SEED.html's preview puts each new page in the same window.
@@ -51,7 +54,7 @@
         painting.paint(context, canvas.width, canvas.height, steps);
       }
       previous = now;
-      requestAnimationFrame(frame);
+      next = requestAnimationFrame(frame);
     }
     button.addEventListener('click', () => set(!playing));
 

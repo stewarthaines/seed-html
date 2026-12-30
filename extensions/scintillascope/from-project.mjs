@@ -10,8 +10,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 const LETTERS = 'abcdefghijklmnopqrstuvwyz';
-/** The original turned speed 1 by 1/(2 pi) radians a second, and painted every second frame of a 60 Hz screen. */
-const SETTINGS = [`turn: ${(4 * Math.PI ** 2).toFixed(2)}s`, 'marks: 30', 'background: #808080'];
+/**
+ * The original turned speed 1 by 1/(2 pi) radians a second, and painted every second frame of a 60 Hz screen.
+ * Everything up to the still is painted before the page shows, so it comes sooner than usual: 1200 steps, as in
+ * a painting that leaves out both settings.
+ */
+const SETTINGS = [`turn: ${(4 * Math.PI ** 2).toFixed(2)}s`, 'marks: 30', 'still: 40s', 'background: #808080'];
 /** Discs and sprites were sized in pixels, whatever the painting's size. This is the height of its first page. */
 const HIGH = 512;
 const BLENDS = { lighter: 'lighter', darker: 'darker', 'destination-out': 'erase' };
