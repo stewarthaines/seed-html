@@ -1501,7 +1501,7 @@
                     availableExtensions.some(entry => entry.id === extension.name)
                       ? () => handleUpdateExtension(extension.name)
                       : undefined}
-                    updating={updatingExtensionId !== null}
+                    updatingId={updatingExtensionId}
                   />
                 {/if}
               {/each}
