@@ -315,8 +315,9 @@ select {
   background: var(--background);
 }
 
+/* Room for 0.035 beside the arrows, which take the most space in Firefox. */
 input[type='number'] {
-  width: 56px;
+  width: 72px;
 }
 
 input[type='color'] {
@@ -487,10 +488,6 @@ input[type='color'] {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.value .pair input {
-  width: 48px;
 }
 
 .value select[data-part='from'] {
