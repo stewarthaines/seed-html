@@ -201,7 +201,7 @@ describe('the notation', () => {
       expect.stringContaining('no brushes'),
     ]);
     const cases: [string, string, RegExp][] = [
-      ['ring 100', 'ring 300', /^5: Oscillator a's ring goes off/],
+      ['ring 100', 'ring -3', /^5: Oscillator a's ring is a distance/],
       ['ring 100', 'wing 100', /^5: "wing" isn't something/],
       ['b  ring', 'a  ring', /^6: Two oscillators are called a/],
       ['b  ring', 'x  ring', /^6: An oscillator's name/],
@@ -246,6 +246,46 @@ describe('the engine', () => {
       ]);
       expect(unpack(pack(ring))).toEqual(ring);
     }
+  });
+
+  it('reads black where a ring runs off the swatch', () => {
+    const ring = sampleRing(quarters(512), { ring: 100, centre: [512, 256] });
+    const at = (turn: number) => [...ring.slice(turn * POINTS * 3, turn * POINTS * 3 + 3)];
+    expect([0.125, 0.375, 0.625, 0.875].map(at)).toEqual([
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 255, 0],
+      [255, 0, 0],
+    ]);
+    // Touching the edge isn't off it.
+    const edge = sampleRing(quarters(512), { ring: 256, centre: [256, 256] });
+    expect([...edge.slice((POINTS / 4) * 3, (POINTS / 4) * 3 + 3)]).not.toEqual([0, 0, 0]);
+  });
+
+  it('puts the background behind what an eraser rubs out', () => {
+    const { def, problems } = parse(
+      `${HEAD}BRUSHES\ndisc\n  at 0.5, 0.5\n  size 0.2\n  opacity 0.4\n  blend erase`
+    );
+    expect(problems).toEqual([]);
+    const calls: unknown[][] = [];
+    const context: Record<string, unknown> = {
+      beginPath: () => undefined,
+      arc: (...args: number[]) => calls.push(args.slice(0, 3)),
+      fill: () => calls.push([context.globalCompositeOperation, context.globalAlpha]),
+      fillRect: (...args: number[]) =>
+        calls.push([
+          context.globalCompositeOperation,
+          context.globalAlpha,
+          context.fillStyle,
+          ...args,
+        ]),
+    };
+    new Painting(def, {}).paint(context, 100, 200, 1);
+    expect(calls).toEqual([
+      [50, 100, 10],
+      ['destination-out', 0.4],
+      ['destination-over', 1, '#000000', 38, 88, 25, 25],
+    ]);
   });
 
   it('reads a row through its middle, left to right, whatever the swatch’s size', () => {
@@ -361,8 +401,14 @@ describe('the page', () => {
 
 it('makes a block from an original project', async () => {
   const tool = pathToFileURL(resolve('extensions/scintillascope/from-project.mjs')).href;
-  const { blockFrom } = (await import(/* @vite-ignore */ tool)) as {
-    blockFrom(project: object, title: string, swatch: string): { block: string; left: string[] };
+  const { blockFrom, pictureSize } = (await import(/* @vite-ignore */ tool)) as {
+    blockFrom(
+      project: object,
+      title: string,
+      swatch: string,
+      sizeOf?: (sheet: string) => number[] | null
+    ): { block: string; left: string[] };
+    pictureSize(data: Uint8Array): number[] | null;
   };
   const p = (value: number, driver_id = -1, driver_output = 0, scale = 1, invert = false) => ({
     value,
@@ -401,14 +447,41 @@ it('makes a block from an original project', async () => {
     frame: p(0, 1, 1),
     opacity: p(1),
   };
+  // Frame 128 of 256 is halfway through the sheet's 24, whose size can't be found.
+  const eraser = {
+    ...sprite,
+    title: 'Br.3.sprite',
+    sprite_sheet: 'sprites/lost.png',
+    rows: p(4),
+    frame: p(128),
+    opacity: p(1, 1, 1, 0.5, true),
+    xoffset: p(128),
+    yoffset: p(100),
+    blend_mode: 'destination-out',
+  };
   const { block, left } = blockFrom(
-    { oscillators: [osc(255), osc(200)], brushes: [disc, sprite] },
+    { oscillators: [osc(255), osc(200)], brushes: [disc, sprite, eraser] },
     'Old',
-    'Images/a.jpg'
+    'Images/a.jpg',
+    sheet => (sheet === 'sprites/birds.png' ? [1024, 512] : null)
   );
-  expect(left).toEqual(['Br.1: radius followed the sound, and now stays still']);
+  expect(left).toEqual([
+    'Br.1: radius followed the sound, and now stays still',
+    "Br.3.sprite: its size is a guess, because sprites/lost.png wasn't found",
+    'Br.3.sprite: its offset, which "pivot" does now',
+    'Br.3.sprite: opacity was inverted, which the original always painted solid',
+  ]);
+  // Speed 1 went round in 4 pi squared seconds, at 30 marks a second, on grey.
+  expect(block).toContain('turn: 39.48s\nmarks: 30\nbackground: #808080');
   expect(block).toContain('sheet    Images/birds.png, 6 x 5\n  frame    b\n  at       b, a');
-  expect(block).toContain('size     a x 0.27\n  opacity  1');
+  // As wide as the whole sheet, times its scale.
+  expect(block).toContain('size     a x 0.54, a x 0.27\n  opacity  1');
+  expect(block).toContain(
+    'frame    13\n  at       b, a\n  size     a x 0.27\n  opacity  1\n  blend    erase'
+  );
+  expect(pictureSize(readFileSync('extensions/scintillascope/swatch-rows.png'))).toEqual([
+    1024, 384,
+  ]);
   expect(messages(block)).toEqual([]);
   expect(block).toContain('b   ring 170   speed 0.3   centre 200 255');
   expect(block).toContain('at       a, flip b.green');

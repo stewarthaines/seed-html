@@ -593,7 +593,7 @@ function startEditor(port) {
               <div class="row">
                 <label>Name <select ${at} data-part="name">${[name, ...free].map(letter => `<option>${letter}</option>`).join('')}</select></label>
                 ${row || def.rows ? `<label>Reads <select ${at} data-part="kind"><option value="row">a row</option><option value="ring">a ring</option></select></label>` : ''}
-                ${row ? `<label>Row <input type="number" min="1" step="1" ${at} data-part="row"></label>` : `<label>Ring <input type="number" min="0" max="256" step="1" ${at} data-part="ring"></label>`}
+                ${row ? `<label>Row <input type="number" min="1" step="1" ${at} data-part="row"></label>` : `<label>Ring <input type="number" min="0" max="512" step="1" ${at} data-part="ring"></label>`}
                 <label>Speed <input type="number" step="0.1" ${at} data-part="speed"></label>
                 <label>Start <input type="number" step="5" ${at} data-part="start"> °</label>
                 ${row ? '' : `<span class="pair" role="group" aria-label="Centre">Centre <input type="number" min="0" max="512" step="1" ${at} data-part="cx" aria-label="Centre, across">
@@ -679,7 +679,8 @@ function startEditor(port) {
     const hrefs = page.images.map(image => image.href);
     const mode = brush.kind === 'disc' ? colourMode(brush) : '';
     const kindOf = value => (value === null ? 'n' : typeof value === 'object' ? `o${value.from}` : 'f');
-    const key = JSON.stringify([chosen, brush.kind, mode, brush.sheet, brush.grid, hrefs, def.oscillators.map(o => o.name), Object.values(brush).flat().map(kindOf), typeof brush.frame === 'number' && brush.frame]);
+    const erases = brush.blend === 'destination-out';
+    const key = JSON.stringify([chosen, brush.kind, erases, mode, brush.sheet, brush.grid, hrefs, def.oscillators.map(o => o.name), Object.values(brush).flat().map(kindOf), typeof brush.frame === 'number' && brush.frame]);
     if (key !== fieldsKey) {
       fieldsKey = key;
       const html = [];
@@ -707,14 +708,18 @@ function startEditor(port) {
       html.push(control('at.0', 'Across', valueAt(brush, 'at.0')), control('at.1', 'Down', valueAt(brush, 'at.1')));
       if (brush.kind === 'disc') {
         html.push(
-          control('size', 'Size', valueAt(brush, 'size')),
+          control('size', 'Size', valueAt(brush, 'size'))
+        );
+      }
+      if (brush.kind === 'disc' && !erases) {
+        html.push(
           `<div class="row"><b id="l-colour">Colour</b><select data-f="colour-mode" aria-labelledby="l-colour">
             <option value="whole">an oscillator’s colour</option><option value="one">one colour</option><option value="apart">red, green and blue apart</option></select>
             ${mode === 'one' ? '<input type="color" data-f="colour" aria-label="The colour">' : ''}</div>`
         );
         if (mode === 'whole') html.push(control('colour', 'Reads', brush.colour ? brush.colour[0] : null, { whole: true }));
         if (mode === 'apart') html.push(...CHANNELS.map((name, i) => control(`colour.${i}`, name[0].toUpperCase() + name.slice(1), valueAt(brush, `colour.${i}`))));
-      } else {
+      } else if (brush.kind === 'sprite') {
         const stretched = brush.size && brush.size.length > 1;
         html.push(
           control('size.0', stretched ? 'Width' : 'Size', valueAt(brush, 'size.0')),
@@ -1076,7 +1081,12 @@ function startEditor(port) {
     if (target.tagName === 'INPUT' && target.type !== 'checkbox') typing = target;
     let made = true;
     if (v) made = changeValue(target);
-    else if (f === 'blend') made = edit(null, W.setProperty(text, chosen, 'blend', target.value));
+    else if (f === 'blend') {
+      let next = W.setProperty(text, chosen, 'blend', target.value);
+      // An eraser may have no colour, and any other disc needs one.
+      if (brush.kind === 'disc' && !brush.colour && target.value !== 'erase') next = W.setProperty(next, chosen, 'colour', [1, 1, 1]);
+      made = edit(null, next);
+    }
     else if (f === 'colour-mode') {
       apart = target.value === 'apart' ? chosen : null;
       const [a] = read.def.oscillators;

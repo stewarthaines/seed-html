@@ -1,6 +1,6 @@
 # Scintillascope: how to make one
 
-A `scintillascope` block and a swatch make a painting that keeps painting itself. The swatch is an image among the book's images. Oscillators travel over it, each reading the colour beneath it: along a row and round again, or in a circle like the needle of a record player. Brushes use those readings to decide where to make a mark, how big, in what colour and how solid. Nothing is ever wiped away, so marks build into trails.
+A `scintillascope` block and a swatch make a painting that keeps painting itself. The swatch is an image among the book's images. Oscillators travel over it, each reading the colour beneath it: along a row and round again, or in a circle like the needle of a record player. Brushes use those readings to decide where to make a mark, how big, in what colour and how solid. Nothing is wiped away unless a brush erases, so marks build into trails.
 
 The painting fills one page of a **fixed-layout** book, and a page holds one. It covers everything else on the page, so a heading above the block names the chapter without being seen.
 
@@ -45,7 +45,7 @@ Between `---` lines, one to a line. Only `swatch` is required. `#` followed by a
 One to a line: a name, which is one lowercase letter other than x, then
 
 - `row`: which row of the swatch it reads, counted from 1 at the top. It goes left to right, then starts again at the left.
-- `ring`: instead of a row, how far from the swatch's middle it circles. Every swatch counts as 512 across, whatever its real size, so 256 is the edge.
+- `ring`: instead of a row, how far from the swatch's middle it circles. Every swatch counts as 512 across, whatever its real size, so 256 is the edge. Where a ring runs off the swatch it reads black, so one that is partly off is white or coloured for a while and then off.
 - `speed`: turns in the time set by `turn`. Below zero goes backwards: right to left, or anticlockwise.
 - `start`: where it begins, in degrees: 90 is a quarter of the way along a row, or clockwise from the top of a ring. 0 if left out.
 - `centre`: only with a ring, two numbers, if it circles somewhere other than the middle, `256 256`.
@@ -63,7 +63,7 @@ Both have
 - `at`: across, then down, with a comma between. 0 is the left or top, 1 the right or bottom.
 - `size`: 1 is as wide as the page's shorter side. A sprite can have two, across and down, which stretch it; with one it keeps its shape.
 - `opacity`: 0 can't be seen, 1 is solid. 1 if left out.
-- `blend`: how a mark mixes with what is under it: `normal`, `lighter`, `darker`, `multiply` or `screen`.
+- `blend`: how a mark mixes with what is under it: `normal`, `lighter`, `darker`, `multiply`, `screen`, or `erase`, which rubs out what is there and shows the background. A disc that erases needs no `colour`.
 
 A disc also has
 
@@ -133,6 +133,6 @@ A line the editor can't follow is named, and the text is left alone for it to be
 
 ## From an original project
 
-`from-project.mjs`, in `extensions/scintillascope/` of https://github.com/stewarthaines/seed-html, writes a block from a project file of the original app, and lists what it changed. The original's sprite sheets go in the book's images, under the same names:
+`from-project.mjs`, in `extensions/scintillascope/` of https://github.com/stewarthaines/seed-html, writes a block from a project file of the original app, with its timing, and lists what it couldn't carry over. The original's sprite sheets go in the book's images, under the same names. How big a sprite was depended on its sheet, so keep the original's `projects` and `sprites` folders side by side for it to look there. Sizes are those of a painting 512 pixels high:
 
     node from-project.mjs Comedy_03.json Images/swatch.jpg
