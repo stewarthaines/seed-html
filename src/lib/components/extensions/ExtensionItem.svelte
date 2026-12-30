@@ -13,7 +13,8 @@
     onRemove: () => void;
     /** Replace the book's copy with the server's. Development builds only. */
     onUpdate?: () => void;
-    updating?: boolean;
+    /** The extension being updated, if any: every Update button waits for it. */
+    updatingId?: string | null;
   }
 
   const {
@@ -23,7 +24,7 @@
     extensionManager,
     onRemove,
     onUpdate,
-    updating = false,
+    updatingId = null,
   }: Props = $props();
 
   // State
@@ -122,11 +123,11 @@
           type="button"
           class="btn btn-secondary btn-sm"
           onclick={onUpdate}
-          disabled={updating || readOnly}
+          disabled={updatingId !== null || readOnly}
           aria-label={`Update ${extension.name}`}
           title="Replaces this book's copy, including changes made to it here"
         >
-          {updating ? 'Updating…' : 'Update'}
+          {updatingId === extension.name ? 'Updating…' : 'Update'}
         </button>
       {/if}
       <button
