@@ -16,6 +16,7 @@ interface Definition {
   turn: number;
   marks: number;
   still: number;
+  autoplay: 'usual' | 'always';
   rows: number;
   oscillators: {
     name: string;
@@ -133,6 +134,14 @@ describe('the notation', () => {
     const { def, problems } = parse(BLOCK.replace('---\nOSC', 'background: #102030\n---\nOSC'));
     expect(problems).toEqual([]);
     expect(def.background).toBe('#102030');
+  });
+
+  it('reads who a painting starts by itself for', () => {
+    expect(parse(BLOCK).def.autoplay).toBe('usual');
+    const always = BLOCK.replace('---\nOSC', 'autoplay: always\n---\nOSC');
+    expect(messages(always)).toEqual([]);
+    expect(parse(always).def.autoplay).toBe('always');
+    expect(messages(always.replace('always', 'yes'))[0]).toMatch(/"autoplay" is usual or always/);
   });
 
   it('reads sprites', () => {

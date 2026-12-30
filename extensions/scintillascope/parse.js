@@ -29,7 +29,7 @@
   const seconds = text => (/^\d+(\.\d+)?s$/.test(text) && parseFloat(text)) || null;
 
   function parse(text) {
-    const def = { title: '', swatch: '', rows: 0, background: '#000000', turn: 60, marks: 6, still: 200, oscillators: [], brushes: [] };
+    const def = { title: '', swatch: '', rows: 0, background: '#000000', turn: 60, marks: 6, still: 200, autoplay: 'usual', oscillators: [], brushes: [] };
     const problems = [];
     const uses = [];
     const lineOf = new Map();
@@ -60,7 +60,10 @@
         const time = seconds(value);
         if (!time || time > 600) wrong(`"${key}" is a time up to 600s, such as 60s, not "${value}".`);
         else def[key] = time;
-      } else wrong(`"${words}" isn't a setting. The settings are title, swatch, background, turn, marks and still.`);
+      } else if (key === 'autoplay') {
+        if (value === 'usual' || value === 'always') def.autoplay = value;
+        else wrong(`"autoplay" is usual or always, not "${value}".`);
+      } else wrong(`"${words}" isn't a setting. The settings are title, swatch, background, turn, marks, still and autoplay.`);
     }
 
     function oscillator(words) {

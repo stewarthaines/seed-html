@@ -39,6 +39,7 @@ Between `---` lines, one to a line. Only `swatch` is required. `#` followed by a
 - `turn`: how long an oscillator of speed 1 takes to go along its row, or round its ring, once. `60s` if left out. Longer is slower.
 - `marks`: how many marks each brush makes in a second, up to 60. `6` if left out, which leaves separate discs along a path. More of them run together into smooth, solid tubes, and faint brushes build up sooner.
 - `still`: how far in the picture is taken for print, and for readers where scripts don't run. `200s` if left out. The page starts from this picture, and everything before it is painted first, so with many `marks` a late still is slow to show: with 30 `marks`, keep it to about `40s`.
+- `autoplay`: `usual` if left out: the painting starts by itself, except for readers whose device asks for less motion, who press Play. `always` starts it for them too, so keep it for gentle paintings: movement can make some of those readers ill. Everyone has a Pause button.
 
 ## Oscillators
 
