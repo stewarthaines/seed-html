@@ -63,7 +63,7 @@
       painting.step = step;
       still.after(canvas);
       page.append(button);
-      set(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+      set(def.autoplay === 'always' || !matchMedia('(prefers-reduced-motion: reduce)').matches);
     };
     // If a picture can't be loaded, the page stays as the still.
     Promise.all([still, ...Object.values(sheets)].map(ready)).then(begin, () => {});

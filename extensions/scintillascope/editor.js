@@ -84,6 +84,8 @@ const MARKUP = `
         <input type="range" min="5" max="600" step="5" data-setting="still" data-part="range" aria-labelledby="l-still">
         <input type="number" min="1" max="600" step="any" data-setting="still" aria-labelledby="l-still"> <span>s</span>
         <small>How far in the picture for print is taken. The page starts from it.</small></div>
+      <div class="row"><label class="tick"><input type="checkbox" data-setting="autoplay"> Starts by itself for everyone</label>
+        <small>Even for readers who ask for less motion. They can still pause it.</small></div>
     </form>
     <div id="oscillators" class="tab" hidden>
       <div class="over"><canvas id="swatch" width="512" height="512" role="img" aria-label="The swatch, with the place each oscillator is reading"></canvas></div>
@@ -565,6 +567,10 @@ function startEditor(port) {
     for (const input of $('painting').querySelectorAll('[data-setting]')) {
       if (input === typing && input === document.activeElement) continue;
       const value = def[input.dataset.setting];
+      if (input.type === 'checkbox') {
+        input.checked = value === 'always';
+        continue;
+      }
       input.value = typeof value === 'number' ? W.num(value) : value;
     }
   }
@@ -925,9 +931,10 @@ function startEditor(port) {
   $('painting').addEventListener('submit', event => event.preventDefault());
   $('painting').addEventListener('input', ({ target }) => {
     const { setting } = target.dataset;
-    if (target.tagName === 'INPUT') typing = target;
+    if (target.tagName === 'INPUT' && target.type !== 'checkbox') typing = target;
     let value = target.value;
-    if (setting === 'title') value = value.replace(/(^|\s)#(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
+    if (setting === 'autoplay') value = target.checked ? 'always' : 'usual';
+    else if (setting === 'title') value = value.replace(/(^|\s)#(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
     else if (target.type !== 'color' && setting !== 'swatch') {
       const n = Number(value);
       const top = setting === 'marks' ? 60 : 600;
