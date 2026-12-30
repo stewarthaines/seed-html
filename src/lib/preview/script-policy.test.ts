@@ -100,19 +100,24 @@ describe('the released scripts', () => {
   });
 
   // `npm run build:known-scripts` after changing one of these.
-  it.each(['audio-clips', 'reader-choices', 'score-player', 'puzzlescript', 'bricks', 'lcd'])(
-    'include every script %s puts in a book',
-    async id => {
-      const { createHash } = await import('node:crypto');
-      const meta = JSON.parse(readFileSync(`extensions/${id}/extension.json`, 'utf8'));
-      const scripts = meta.assets.filter((a: { target: string }) => /\.m?js$/.test(a.target));
-      expect(scripts.length).toBeGreaterThan(0);
-      for (const { file } of scripts) {
-        const digest = createHash('sha256')
-          .update(readFileSync(`extensions/${id}/${file}`))
-          .digest('base64');
-        expect(isReleasedScript(digest), `${id}/${file}`).toBe(true);
-      }
+  it.each([
+    'audio-clips',
+    'reader-choices',
+    'score-player',
+    'puzzlescript',
+    'bricks',
+    'lcd',
+    'scintillascope',
+  ])('include every script %s puts in a book', async id => {
+    const { createHash } = await import('node:crypto');
+    const meta = JSON.parse(readFileSync(`extensions/${id}/extension.json`, 'utf8'));
+    const scripts = meta.assets.filter((a: { target: string }) => /\.m?js$/.test(a.target));
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const { file } of scripts) {
+      const digest = createHash('sha256')
+        .update(readFileSync(`extensions/${id}/${file}`))
+        .digest('base64');
+      expect(isReleasedScript(digest), `${id}/${file}`).toBe(true);
     }
-  );
+  });
 });

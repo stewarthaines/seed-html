@@ -1,0 +1,50 @@
+{
+  "id": "scintillascope",
+  "name": "Scintillascope",
+  "description": "Pages that keep painting themselves, from a swatch image and a few lines of settings, for fixed-layout books.",
+  "category": "code-blocks",
+  "enhances": ".scintillascope",
+  "url": "https://github.com/stewarthaines/seed-html/blob/main/extensions/scintillascope/SYNTAX.md",
+  "licenseName": "MIT",
+  "scripts": ["parse.js", "engine.js"],
+  "files": ["write.js", "editor.js", "editor.css"],
+  "editors": [
+    {
+      "id": "scintillascope",
+      "name": "Scintillascope",
+      "block": "scintillascope",
+      "scripts": ["parse.js", "engine.js", "write.js", "editor.js"],
+      "styles": ["editor.css"],
+      "api": 1
+    }
+  ],
+  "generators": [
+    {
+      "id": "scintillascope-sample",
+      "name": "Scintillascope Sample",
+      "description": "Insert Slow Bloom, a complete painting, to watch and to change.",
+      "script": "scintillascope-sample.js",
+      "options": [
+        {
+          "type": "select",
+          "name": "format",
+          "label": "Plain text wrapper",
+          "default": "markdown",
+          "options": [
+            { "value": "markdown", "label": "Markdown" },
+            { "value": "textile", "label": "Textile" }
+          ]
+        }
+      ]
+    }
+  ],
+  "domTransforms": ["transformScintillascope.js"],
+  "stage": "blocks",
+  "textTransforms": [],
+  "assets": [
+    { "file": "engine.js", "target": "Scripts/scintillascope-engine.js", "media": "application/javascript" },
+    { "file": "player.js", "target": "Scripts/scintillascope-player.js", "media": "application/javascript" },
+    { "file": "scintillascope.css", "target": "Styles/scintillascope.css", "media": "text/css" },
+    { "file": "swatch.png", "target": "Images/scintillascope-swatch.png", "media": "image/png" }
+  ]
+}
