@@ -11,6 +11,13 @@
  * in the picture, for readers who can't see it. Only the name and the first
  * place are needed.
  *
+ *   arm on torso 12,40 turn 0 > 12,40 turn 90 > 12,40 turn 0 pivot 80,9
+ *
+ * `on` and the name of another layer attach this one to it, as with a pin: its
+ * places are then in that picture, from its top left corner, and it goes where
+ * that picture goes. More `>` places are more poses, evenly spaced over the drag.
+ * A line `frames 12` shows the drag as that many steps.
+ *
  * `read` never throws: a line it can't follow comes back with an `error`, and
  * its text as it was, so an editor can leave it alone. `write` gives the text
  * of one layer, and `write(read(line))` is the line again, given single spaces
@@ -19,9 +26,12 @@
  * `find` gives the pictures a name stands for, and `nameOf` the shortest name
  * for a picture. Both work on addresses such as Images/face-2.png.
  *
+ * `attach` works out what each layer is on, and `transformAt` the CSS transform
+ * that puts it in its place.
+ *
  * @typedef {{ x: number, y: number, turn?: number }} Place  turn is in degrees, clockwise
- * @typedef {{ image: string, start: Place, end?: Place, pivot?: { x: number, y: number }, faded?: number, words?: string }} Layer
- * @typedef {{ line: number, text: string, layer?: Layer, error?: string }} Line
+ * @typedef {{ image: string, on?: string, start: Place, through?: Place[], end?: Place, pivot?: { x: number, y: number }, faded?: number, words?: string }} Layer
+ * @typedef {{ line: number, text: string, layer?: Layer, frames?: number, error?: string }} Line
  */
 // eslint-disable-next-line no-unused-vars
 var pickletNotation = (function () {
@@ -54,8 +64,14 @@ var pickletNotation = (function () {
     }
 
     var layer = { image: need(/^[^\s">,]+(?=\s|$)/, 'the name of a picture')[0] };
+    if (take(/^on(?=\s|$)/)) {
+      layer.on = need(/^[^\s">,]+(?=\s|$)/, 'the name of a picture after "on"')[0];
+    }
     layer.start = place('a place such as 120,40 after the picture');
-    if (take(/^>/)) layer.end = place('a place such as 120,40 after ">"');
+    var later = [];
+    while (take(/^>/)) later.push(place('a place such as 120,40 after ">"'));
+    if (later.length > 0) layer.end = later.pop();
+    if (later.length > 0) layer.through = later;
     if (take(/^pivot(?=\s|$)/)) layer.pivot = point('a point such as 20,35 after "pivot"');
     if (take(/^faded(?=\s|$)/)) {
       layer.faded = Number(need(ONE, 'a number from 0 to 1 after "faded"')[1]);
@@ -76,7 +92,13 @@ var pickletNotation = (function () {
         var line = { line: i + 1, text: text };
         if (!text.trim()) return line;
         try {
-          line.layer = readLayer(text);
+          var frames = /^\s*frames\s+(\S+)\s*$/.exec(text);
+          if (frames && !POINT.test(frames[1])) {
+            if (!/^[1-9]\d?$/.test(frames[1])) {
+              throw new Error('"frames" is a whole number from 1 to 99');
+            }
+            line.frames = Number(frames[1]);
+          } else line.layer = readLayer(text);
         } catch (error) {
           line.error = error.message;
         }
@@ -97,8 +119,10 @@ var pickletNotation = (function () {
 
   /** @param {Layer} layer @returns {string} */
   function write(layer) {
-    var text = layer.image + ' ' + place(layer.start);
-    if (layer.end) text += ' > ' + place(layer.end);
+    var text = layer.image + (layer.on ? ' on ' + layer.on : '') + ' ' + place(layer.start);
+    (layer.through || []).concat(layer.end || []).forEach(function (at) {
+      text += ' > ' + place(at);
+    });
     if (layer.pivot) text += ' pivot ' + number(layer.pivot.x) + ',' + number(layer.pivot.y);
     if (layer.faded !== undefined) text += ' faded ' + number(layer.faded);
     // A quote mark would end the words early, and a line break the layer.
@@ -152,5 +176,95 @@ var pickletNotation = (function () {
       });
   }
 
-  return { read: read, write: write, find: find, nameOf: nameOf };
+  /** Every pose of a layer, as [x, y, turn]. A pose without a turn keeps the one before. */
+  function posesOf(layer) {
+    var turn = 0;
+    return [layer.start].concat(layer.through || [], layer.end || []).map(function (at) {
+      if (at.turn !== undefined) turn = at.turn;
+      return [at.x, at.y, turn];
+    });
+  }
+
+  /**
+   * What each layer hangs from: a chain of { poses, pivot } from the loose picture
+   * everything is attached to, down to the layer itself, or why there is none.
+   * @param {Line[]} lines @returns {Map<Line, { chain?: object[], error?: string }>}
+   */
+  function attach(lines) {
+    var layers = lines.filter(function (line) {
+      return line.layer;
+    });
+    function follow(line) {
+      var chain = [];
+      var seen = [];
+      for (var at = line; at; ) {
+        var layer = at.layer;
+        if (seen.includes(at)) throw new Error(layer.image + ' ends up on itself');
+        seen.push(at);
+        var poses = posesOf(layer);
+        var turns = poses.some(function (pose) {
+          return pose[2] !== 0;
+        });
+        // Only the picture itself knows where its middle is.
+        if (at !== line && turns && !layer.pivot) {
+          throw new Error(layer.image + ' turns with pictures on it, so it needs a pivot');
+        }
+        chain.unshift({ poses: poses, pivot: layer.pivot ? [layer.pivot.x, layer.pivot.y] : null });
+        if (layer.on === undefined) break;
+        var found = layers.filter(function (other) {
+          return other.layer.image === layer.on;
+        });
+        if (found.length !== 1) {
+          throw new Error((found.length ? 'more than one' : 'no') + ' layer here is called ' + layer.on);
+        }
+        at = found[0];
+      }
+      return chain;
+    }
+    return new Map(
+      layers.map(function (line) {
+        try {
+          return [line, { chain: follow(line) }];
+        } catch (error) {
+          return [line, { error: error.message }];
+        }
+      })
+    );
+  }
+
+  /**
+   * The CSS transform of a layer when the page is dragged `t` of the way, about
+   * the picture's top left corner. picklets.js has the same sum.
+   */
+  function transformAt(chain, t) {
+    return chain
+      .map(function (link) {
+        var along = t * (link.poses.length - 1);
+        var i = Math.min(Math.floor(along), Math.max(0, link.poses.length - 2));
+        var from = link.poses[i];
+        var to = link.poses[i + 1] || from;
+        var at = from.map(function (value, k) {
+          return Math.round((value + (to[k] - value) * (along - i)) * 1000) / 1000;
+        });
+        var pin = link.pivot ? link.pivot[0] + 'px,' + link.pivot[1] + 'px' : '50%,50%';
+        var back = link.pivot ? -link.pivot[0] + 'px,' + -link.pivot[1] + 'px' : '-50%,-50%';
+        var place = 'translate(' + at[0] + 'px,' + at[1] + 'px)';
+        // A picture that never turns has no need of a pin, which it may not have.
+        var turns = link.poses.some(function (pose) {
+          return pose[2] !== 0;
+        });
+        if (!turns) return place;
+        return place + ' translate(' + pin + ') rotate(' + at[2] + 'deg) translate(' + back + ')';
+      })
+      .join(' ');
+  }
+
+  return {
+    read: read,
+    write: write,
+    find: find,
+    nameOf: nameOf,
+    attach: attach,
+    transformAt: transformAt,
+  };
 })();

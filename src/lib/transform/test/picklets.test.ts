@@ -9,14 +9,20 @@ import { readFileSync } from 'fs';
 type Place = { x: number; y: number; turn?: number };
 type Layer = {
   image: string;
+  on?: string;
   start: Place;
+  through?: Place[];
   end?: Place;
   pivot?: { x: number; y: number };
   faded?: number;
   words?: string;
 };
+type Line = { line: number; text: string; layer?: Layer; frames?: number; error?: string };
+type Chain = { poses: number[][]; pivot: number[] | null }[];
 type Notation = {
-  read: (source: string) => { line: number; text: string; layer?: Layer; error?: string }[];
+  read: (source: string) => Line[];
+  attach: (lines: Line[]) => Map<Line, { chain?: Chain; error?: string }>;
+  transformAt: (chain: Chain, t: number) => string;
   write: (layer: Layer) => string;
   find: (name: string, hrefs: string[]) => string[];
   nameOf: (href: string, hrefs: string[]) => string | undefined;
@@ -90,6 +96,9 @@ describe('picklet notation', () => {
     'text-1 39,419 "slide to read"',
     'Images/Old_Hat.png 1.5,2',
     'turn 0,0 turn 5',
+    'head on torso 30,-95 turn 0 > 30,-95 turn 8 > 30,-95 turn 0 pivot 40,90 "Oh"',
+    'on on frames 1,2',
+    'frames 1,2',
   ])('writes back what it read: %s', line => {
     expect(notation.write(notation.read(line)[0].layer!)).toBe(line);
   });
@@ -101,6 +110,11 @@ describe('picklet notation', () => {
     ['face-2 90,-11 turn left', 'expected degrees after "turn", not "left"'],
     ['face-2 90,-11 faded 58', '"faded" goes from 0 to 1'],
     ['face-2 90,-11 "words', '""words" is not expected here'],
+    ['head on 3,4', 'expected the name of a picture after "on", not "3,4"'],
+    ['head on torso', 'expected a place such as 120,40 after the picture'],
+    ['head 1,2 on torso', '"on torso" is not expected here'],
+    ['frames twelve', '"frames" is a whole number from 1 to 99'],
+    ['frames 0', '"frames" is a whole number from 1 to 99'],
     ['face-2 90,-11 pivot 1,2 > 3,4', '"> 3,4" is not expected here'],
   ])('says what is wrong with: %s', (line, error) => {
     expect(notation.read(line)[0]).toEqual({ line: 1, text: line, error });
@@ -208,6 +222,110 @@ describe('transformPicklets', () => {
     transformDOM(doc, 'one', CTX);
     expect(doc.querySelectorAll('.picklet img')).toHaveLength(1);
     expect(doc.querySelectorAll('pre')).toHaveLength(1);
+  });
+});
+
+describe('puppets', () => {
+  const ctx = {
+    ...CTX,
+    manifest: [...CTX.manifest, ...['torso', 'arm', 'hand'].map(n => image(`Images/${n}.png`))],
+  };
+  const PUPPET = `frames 4
+arm on torso 10,20 turn 0 > 10,20 turn 90 > 10,20 pivot 5,5
+torso 100,200 > 120,200 turn 40 pivot 30,60
+hand on arm 40,0 turn 12`;
+  const [arm, torso, hand] = notation.read(PUPPET).slice(1);
+
+  /** Where a transform puts a point of the picture, for one whose pins are in pixels. */
+  function landing(transform: string, x: number, y: number) {
+    return [...transform.matchAll(/(translate|rotate)\(([^)]*)\)/g)].reverse().reduce(
+      ([px, py], [, kind, values]) => {
+        const [a, b] = values.split(',').map(parseFloat);
+        if (kind === 'translate') return [px + a, py + b];
+        const angle = (a * Math.PI) / 180;
+        return [
+          px * Math.cos(angle) - py * Math.sin(angle),
+          px * Math.sin(angle) + py * Math.cos(angle),
+        ];
+      },
+      [x, y]
+    );
+  }
+
+  it('reads poses in order, each keeping the turn before it', () => {
+    expect(arm.layer).toMatchObject({ on: 'torso', through: [{ x: 10, y: 20, turn: 90 }] });
+    const chain = notation.attach([arm, torso]).get(arm)!.chain!;
+    expect(chain.map(link => link.poses.map(pose => pose[2]))).toEqual([
+      [0, 40],
+      [0, 90, 90],
+    ]);
+  });
+
+  it('keeps a pin over the same point of the picture it is on', () => {
+    const chains = notation.attach([arm, torso, hand]);
+    for (const t of [0, 0.2, 0.5, 0.9, 1]) {
+      // The arm's pin, at 5,5 in the arm, is at 15,25 in the torso.
+      const [ax, ay] = landing(notation.transformAt(chains.get(arm)!.chain!, t), 5, 5);
+      const [tx, ty] = landing(notation.transformAt(chains.get(torso)!.chain!, t), 15, 25);
+      expect(ax).toBeCloseTo(tx, 1);
+      expect(ay).toBeCloseTo(ty, 1);
+    }
+    expect(landing(notation.transformAt(chains.get(torso)!.chain!, 0.5), 30, 60)).toEqual([
+      140, 260,
+    ]);
+  });
+
+  it('says why a layer can’t be attached', () => {
+    const errors = (text: string) => {
+      const lines = notation.read(text);
+      return [...notation.attach(lines).values()].map(found => found.error);
+    };
+    expect(errors('a on b 0,0')).toEqual(['no layer here is called b']);
+    expect(errors('a on b 0,0\nb 0,0\nb 9,9')[0]).toBe('more than one layer here is called b');
+    expect(errors('a on b 0,0\nb on a 0,0')).toEqual([
+      'a ends up on itself',
+      'b ends up on itself',
+    ]);
+    expect(errors('a on b 0,0\nb 0,0 turn 9')).toEqual([
+      'b turns with pictures on it, so it needs a pivot',
+      undefined,
+    ]);
+  });
+
+  it('draws the opening pose without scripts, in the order of the lines', () => {
+    const picklet = draw(PUPPET, ctx);
+    expect(notes(picklet)).toEqual([]);
+    expect(picklet.getAttribute('data-frames')).toBe('4');
+    const [first, second] = picklet.querySelectorAll('img');
+    expect(first.getAttribute('src')).toBe('../Images/arm.png');
+    expect(first.getAttribute('style')).toBe(
+      'transform-origin:0 0;transform:translate(100px,200px) translate(30px,60px) rotate(0deg) translate(-30px,-60px) translate(10px,20px) translate(5px,5px) rotate(0deg) translate(-5px,-5px)'
+    );
+    // A loose picture with two poses is drawn as it always was.
+    expect(second.hasAttribute('data-chain')).toBe(false);
+    expect(notes(draw('frames 3\nframes 4\nhand on foot 1,1', ctx))).toEqual([
+      'Line 2: "frames" is here twice.',
+      'Line 3: no layer here is called foot.',
+    ]);
+  });
+
+  it('moves on the page as the notation says, in steps', () => {
+    document.body.replaceChildren(document.importNode(draw(PUPPET, ctx), true));
+    new Function(file('picklets.js'))();
+    const picklet = document.querySelector<HTMLElement>('.picklet')!;
+    const thumb = picklet.querySelector('.picklet-thumb')!;
+    const img = picklet.querySelector('img')!;
+    const chain = JSON.parse(img.getAttribute('data-chain')!) as Chain;
+    const squash = (text: string) => text.replace(/\s/g, '');
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      thumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      const t = Number(picklet.style.getPropertyValue('--t'));
+      seen.push(t);
+      expect(squash(img.style.transform)).toBe(squash(notation.transformAt(chain, t)));
+    }
+    expect(seen).toEqual([0, 0.25, 0.25, 0.5]);
+    expect(thumb.getAttribute('aria-valuenow')).toBe('40');
   });
 });
 

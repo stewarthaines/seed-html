@@ -160,6 +160,8 @@ function startEditor(port) {
     };
   }
 
+  const puppetry = ({ layer, frames }) => frames || layer?.on !== undefined || layer?.through;
+
   const hrefs = () => page.images.map(image => image.href);
 
   function pictureOf(layer) {
@@ -764,7 +766,7 @@ function startEditor(port) {
   });
   function pasteText(text) {
     const read = pickletNotation.read(text.trim());
-    if (read.some(line => line.error)) {
+    if (read.some(line => line.error || puppetry(line))) {
       $('said').textContent = 'What was copied is not a layer.';
       return;
     }
@@ -858,7 +860,8 @@ function startEditor(port) {
 
   function open(message) {
     const read = pickletNotation.read(message.text);
-    const wrong = read.find(line => line.error);
+    // Attached layers, poses and frames can't be shown here yet, and moving them would spoil them.
+    const wrong = read.find(line => line.error || puppetry(line));
     const same = page && message.text === textOf();
     document.documentElement.style.colorScheme = message.dark ? 'dark' : 'light';
     for (const name in message.colors) {

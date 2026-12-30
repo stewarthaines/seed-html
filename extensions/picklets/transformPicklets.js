@@ -13,6 +13,10 @@
  * scripts the page shows its opening picture. picklets.js moves them, and
  * follows the hidden link when the reader finishes the drag.
  *
+ * A layer that is `on` another, or has more than two poses, has its opening
+ * transform written out instead, and data-chain, the poses and pins it hangs
+ * from, for picklets.js to move it by. `frames 12` is data-frames on the div.
+ *
  * The page is the book's own size. A picture is named without its folder and
  * ending; with them, too, when two share a name. Lines that can't be read and
  * pictures the book doesn't have are listed over the page, and the rest is
@@ -36,9 +40,21 @@ function transformDOM(document, idref, ctx) {
     picklet.setAttribute('style', `width:${page.width}px;height:${page.height}px`);
     const notes = [];
 
-    for (const { line, layer, error } of pickletNotation.read(block.textContent)) {
+    const lines = pickletNotation.read(block.textContent);
+    const attached = pickletNotation.attach(lines);
+    const frames = lines.filter(line => line.frames);
+    if (frames.length > 0) picklet.setAttribute('data-frames', frames[0].frames);
+    if (frames.length > 1) notes.push(`Line ${frames[1].line}: "frames" is here twice.`);
+
+    for (const read of lines) {
+      const { line, layer, error } = read;
       if (error) notes.push(`Line ${line}: ${error}.`);
       if (!layer) continue;
+      const { chain, error: loose } = attached.get(read);
+      if (loose) {
+        notes.push(`Line ${line}: ${loose}.`);
+        continue;
+      }
       const found = pickletNotation.find(layer.image, pictures);
       if (found.length !== 1) {
         notes.push(
@@ -51,7 +67,13 @@ function transformDOM(document, idref, ctx) {
       const img = document.createElement('img');
       img.setAttribute('src', relative(here, found[0]));
       img.setAttribute('alt', layer.words || '');
-      img.setAttribute('style', numbers(layer));
+      if (layer.on === undefined && !layer.through) img.setAttribute('style', numbers(layer));
+      else {
+        const faded = layer.faded === undefined ? '' : `;opacity:${layer.faded}`;
+        const opening = pickletNotation.transformAt(chain, 0);
+        img.setAttribute('style', `transform-origin:0 0;transform:${opening}${faded}`);
+        img.setAttribute('data-chain', JSON.stringify(chain));
+      }
       picklet.append(img);
     }
 

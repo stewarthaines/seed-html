@@ -10,7 +10,7 @@
   background: white;
 }
 
-/* Each layer carries its numbers: --x0, --y0 and --r0 when the page opens, --x1, --y1 and
+/* Each layer carries its numbers, or its whole transform when it is attached to another: --x0, --y0 and --r0 when the page opens, --x1, --y1 and
    --r1 at the end of the drag. picklets.js moves --t from 0 to 1. */
 .picklet img {
   position: absolute;
@@ -48,7 +48,7 @@
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-  transform: translate(calc(var(--t, 0) * -200px));
+  transform: translate(calc(var(--drag, var(--t, 0)) * -200px));
 }
 
 .picklet .picklet-thumb:focus {
