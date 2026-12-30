@@ -56,7 +56,31 @@
       previous = now;
       next = requestAnimationFrame(frame);
     }
-    button.addEventListener('click', () => set(!playing));
+    // Apple Books takes a tap on a plain button as a page turn, a zoom or its own controls,
+    // unless the touch events are cancelled, and then there is no click
+    // (process/APPLE_BOOKS_BEHAVIOUR.md). So it acts when a finger, pen or mouse lifts,
+    // and on a click only from a keyboard or a screen reader.
+    for (const type of ['touchstart', 'touchmove', 'touchend']) {
+      button.addEventListener(type, event => event.preventDefault(), { passive: false, capture: true });
+    }
+    let pressed = null;
+    let lifted = -Infinity;
+    button.addEventListener('pointerdown', event => {
+      if (event.button === 0) pressed = event.pointerId;
+    });
+    button.addEventListener('pointercancel', () => (pressed = null));
+    button.addEventListener('pointerup', event => {
+      if (event.pointerId !== pressed) return;
+      pressed = null;
+      lifted = performance.now();
+      // A finger that slid off the button before lifting has changed its mind.
+      const box = button.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (inside) set(!playing);
+    });
+    button.addEventListener('click', () => {
+      if (performance.now() - lifted > 500) set(!playing);
+    });
 
     const begin = () => {
       context.drawImage(still, 0, 0, canvas.width, canvas.height);
