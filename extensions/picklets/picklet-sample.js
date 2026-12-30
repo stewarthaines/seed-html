@@ -25,7 +25,7 @@ function generateText(ctx, options) {
   const x = page.width - 90;
   const y = page.height - 90;
   if (names.includes('thumb') || pictures.length === 0) {
-    lines.push(`thumb ${x},${y} > ${x - 200},${y}`);
+    lines.push(`thumb ${x},${y} > 10,${y} drag`);
   }
 
   const body = lines.join('\n');

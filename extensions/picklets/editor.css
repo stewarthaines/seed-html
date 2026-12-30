@@ -166,6 +166,26 @@ button.main {
   pointer-events: none;
 }
 
+#layers img,
+#ghost img {
+  transform-origin: 0 0;
+}
+
+/* The pose before, as if through the paper. */
+#ghost {
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+#ghost img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+}
+
 /* What is past the page's edge won't show in the book, so it is faint here. */
 #edge {
   position: absolute;
@@ -209,6 +229,11 @@ button.main {
 #marks .outline.end,
 #marks .path {
   stroke-dasharray: calc(5 * var(--px)) calc(4 * var(--px));
+}
+
+#marks .dot {
+  fill: #0a66d8;
+  stroke: none;
 }
 
 #marks .pin,
@@ -255,12 +280,69 @@ button.main {
   min-width: 0;
 }
 
+.pinning,
+.pinning .grip {
+  cursor: crosshair !important;
+}
+
+/* The poses */
+
+.poses {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+#strip {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px;
+  overflow-x: auto;
+}
+
+#strip [role='option'] {
+  flex: none;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  text-align: center;
+  cursor: pointer;
+}
+
+#strip [aria-selected='true'] {
+  border-color: var(--focus);
+  font-weight: 600;
+}
+
+#strip canvas {
+  display: block;
+  height: 60px;
+}
+
+/* Over the page, so that nothing moves under the pointer when it comes and goes. */
+#told {
+  position: absolute;
+  top: 48px;
+  left: 12px;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  pointer-events: none;
+}
+
 /* The layers */
 
 .side {
   display: flex;
   flex-direction: column;
-  width: 270px;
+  width: 296px;
   min-height: 0;
   border-inline-start: 1px solid var(--border);
 }
@@ -368,6 +450,8 @@ button.main {
 }
 
 #fields input,
+#fields select,
+#steps,
 #find {
   min-height: 28px;
   padding: 2px 4px;
@@ -377,14 +461,32 @@ button.main {
 }
 
 #fields input[type='number'] {
-  width: 58px;
+  width: 68px;
+}
+
+.tick {
+  display: block;
+  margin-bottom: 6px;
+}
+
+#fields .tick input {
+  min-height: 0;
 }
 
 .wide {
   display: block;
 }
 
-.wide input {
+#steps {
+  width: 80px;
+}
+
+#fields .wide {
+  margin-bottom: 6px;
+}
+
+.wide input,
+.wide select {
   width: 100%;
 }
 

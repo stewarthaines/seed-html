@@ -34,6 +34,8 @@ These come from the Picklet Builder, which got the way of working right:
 - Copy and paste of layers between pages. A layer is one line of text, so it also pastes into the textarea.
 - Undo and redo inside the editor, for the page being shown.
 
+Added 2026-12-30: pictures pinned to each other, and poses. Start and end stay the usual way to move a layer, at the author's wish; poses belong to a layer that asks for them, and the strip, the ghost and the This pose / Every pose switch appear only when some layer has them.
+
 New here: everything works by keyboard. The layer list and number fields are the accessible route, and the handles on the page are a second way to do the same thing.
 
 ## The notation
