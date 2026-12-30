@@ -33,6 +33,8 @@
     const problems = [];
     const uses = [];
     const lineOf = new Map();
+    // Which line holds what, counted from 0, so that the editor can change one and leave the rest.
+    const where = { kinds: [], fences: [], settings: {}, sections: {}, oscillators: [], brushes: [] };
     let line = 0;
     const wrong = (message, at = line) => problems.push({ line: at, message });
     let section = null;
@@ -40,6 +42,7 @@
 
     function setting(words) {
       const [, key, value] = /^([a-z]+):\s*(.*)$/.exec(words) || [];
+      where.settings[key] = line - 1;
       if (key === 'title' || key === 'swatch') def[key] = value;
       else if (key === 'background') {
         if (/^#[0-9a-f]{6}$/i.test(value)) def.background = value;
@@ -71,6 +74,7 @@
       if (o.ring === null || o.speed === null) return wrong(`Oscillator ${name} needs a ring and a speed.`);
       if (o.ring < 0 || o.centre.some(c => c - o.ring < 0 || c + o.ring > 512)) return wrong(`Oscillator ${name}'s ring goes off the swatch, which is 512 across.`);
       def.oscillators.push(o);
+      where.oscillators.push(line - 1);
     }
 
     /** One value: a number, or { from, channel, flip, times, plus }. */
@@ -86,6 +90,7 @@
     function property(words) {
       const [, word, rest] = /^(\S+)\s*(.*)$/.exec(words);
       const key = word === 'color' ? 'colour' : word;
+      where.brushes.at(-1).props[key] = line - 1;
       if (key === 'blend') {
         if (Object.hasOwn(BLENDS, rest)) brush.blend = BLENDS[rest];
         else wrong(`"${rest}" isn't a blend. The blends are ${Object.keys(BLENDS).join(', ')}.`);
@@ -116,21 +121,40 @@
     for (const raw of lines) {
       line++;
       const words = raw.replace(/(^|\s)#(\s.*)?$/, '').trim();
-      if (!words) continue;
-      if (/^-{3,}$/.test(words) && fence < 2 && !section) fence++;
-      else if (fence === 1) setting(words);
-      else if (words === 'OSCILLATORS' || words === 'BRUSHES') [section, brush] = [words, null];
-      else if (section === 'OSCILLATORS') oscillator(words);
-      else if (section === 'BRUSHES' && isBrush(words)) {
+      const before = problems.length;
+      let kind = 'property';
+      if (!words) kind = raw.trim() ? 'comment' : 'blank';
+      else if (/^-{3,}$/.test(words) && fence < 2 && !section) {
+        fence++;
+        kind = 'fence';
+        where.fences.push(line - 1);
+      } else if (fence === 1) {
+        setting(words);
+        kind = 'setting';
+      } else if (words === 'OSCILLATORS' || words === 'BRUSHES') {
+        [section, brush] = [words, null];
+        kind = 'section';
+        where.sections[words] = line - 1;
+      } else if (section === 'OSCILLATORS') {
+        oscillator(words);
+        kind = 'oscillator';
+      } else if (section === 'BRUSHES' && isBrush(words)) {
         brush = newBrush(words);
         def.brushes.push(brush);
         lineOf.set(brush, line);
+        where.brushes.push({ line: line - 1, props: {} });
+        kind = 'brush';
       } else if (brush) property(words);
       else if (section === 'BRUSHES') wrong(`"${words}" doesn't belong here. A brush begins with "disc" or "sprite".`);
       else wrong(`"${words}" comes before OSCILLATORS or BRUSHES.`);
+      // A line with a mistake in it is one the editor can't follow.
+      where.kinds.push(problems.length > before ? 'bad' : kind);
     }
 
-    if (fence === 1) wrong('The settings need a line of --- after them.', 1);
+    if (fence === 1) {
+      wrong('The settings need a line of --- after them.', 1);
+      where.kinds[where.fences[0]] = 'bad';
+    }
     if (!def.swatch) wrong('The settings need a swatch, such as "swatch: Images/swatch.png".', null);
     if (!def.brushes.length) wrong('There are no brushes, so nothing would be drawn.', null);
     for (const { from, line: at } of uses) if (!def.oscillators.some(o => o.name === from)) wrong(`There is no oscillator ${from}.`, at);
@@ -143,8 +167,8 @@
         wrong(`This sprite's sheet has frames 1 to ${frames}, so there is no frame ${b.frame}.`, lineOf.get(b));
     }
     problems.sort((a, b) => (a.line || 0) - (b.line || 0));
-    return { def, problems };
+    return { def, problems, where };
   }
 
-  root.ScintillascopeParse = { parse };
+  root.ScintillascopeParse = { parse, DRIVEN };
 })(globalThis);

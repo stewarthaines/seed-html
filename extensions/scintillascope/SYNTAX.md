@@ -97,6 +97,12 @@ What matters is each ring, not the picture. A ring that changes smoothly makes s
 
 Large, solid discs and sprites that change quickly between light and dark can flash, which can cause seizures. Nothing checks for this. Keep large marks faint (`opacity` under 0.1) or on smooth rings, and watch the page before publishing it.
 
+## The editor
+
+In SEED.html, **Edit Scintillascope** above the chapter's text opens the block in a visual editor, and **New Scintillascope** starts one. The painting there is what the block paints by the time shown, at the book's pace; **Time** and **Go to the still** jump to another moment. Every change is written into the block at once, and only the lines it touches are rewritten: comments, spacing and the order of the rest stay as they are. Mute and Solo are for looking, and are never written.
+
+A line the editor can't follow is named, and the text is left alone for it to be put right by hand.
+
 ## From an original project
 
 `from-project.mjs`, in `extensions/scintillascope/` of https://github.com/stewarthaines/seed-html, writes a block from a project file of the original app, and lists what it changed. The original's sprite sheets go in the book's images, under the same names:

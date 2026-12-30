@@ -7,6 +7,17 @@
   "url": "https://github.com/stewarthaines/seed-html/blob/main/extensions/scintillascope/SYNTAX.md",
   "licenseName": "MIT",
   "scripts": ["parse.js", "engine.js"],
+  "files": ["write.js", "editor.js", "editor.css"],
+  "editors": [
+    {
+      "id": "scintillascope",
+      "name": "Scintillascope",
+      "block": "scintillascope",
+      "scripts": ["parse.js", "engine.js", "write.js", "editor.js"],
+      "styles": ["editor.css"],
+      "api": 1
+    }
+  ],
   "generators": [
     {
       "id": "scintillascope-sample",
