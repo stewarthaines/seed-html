@@ -20,6 +20,9 @@
  * The picture marked `drag` has data-way, how far across and down the reader drags
  * it, then where it starts: "-455,0,475,671". Without one, picklets.js makes a place to drag in the corner.
  *
+ * A picture marked `onward` has data-onward, how far across or down it goes with each
+ * drag, then where it starts: "0,100,10,-90". picklets.js repeats it end to end, so it never runs out.
+ *
  * The page is the book's own size. A picture is named without its folder and
  * ending; with them, too, when two share a name. Lines that can't be read and
  * pictures the book doesn't have are listed over the page, and the rest is
@@ -84,6 +87,11 @@ function transformDOM(document, idref, ctx) {
         else if (way.error) notes.push(`Line ${line}: ${way.error}.`);
         else img.setAttribute('data-way', `${way.x},${way.y},${layer.start.x},${layer.start.y}`);
         dragged = true;
+      }
+      if (layer.onward) {
+        const way = pickletNotation.onwardOf(layer);
+        if (way.error) notes.push(`Line ${line}: ${way.error}.`);
+        else img.setAttribute('data-onward', `${way.x},${way.y},${layer.start.x},${layer.start.y}`);
       }
       picklet.append(img);
     }

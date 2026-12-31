@@ -7,9 +7,13 @@
 // it is the bottom right corner, 200px to the left.
 // Letting go at the end follows the page's hidden link to the next one: a reading system
 // turns the page for a link, but loses its place if a script changes the address.
+// Pictures with data-onward go on by that much with every drag forward and never back, and
+// drift a little after a quick one. A page with one is for dragging again and again, so it
+// springs back from the end too, and the reader turns the page the usual way.
 // Apple Books turns the page on a drag unless the touch events are cancelled.
 (function () {
   var FINGER = 44; // the least there is to take hold of, in px
+  var DRIFT = 200; // how long a drift takes to slow to about a third, in ms
 
   // Where a layer is when the page is dragged t of the way: transformAt in picklet-notation.js.
   function transformAt(chain, t) {
@@ -40,6 +44,46 @@
     if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(img);
   }
 
+  // A picture that goes onward, repeated end to end over the page: one box, moved by up to one
+  // picture's length and back again, where it looks the same. The picture itself stays, unseen,
+  // for its words.
+  function onwardStrip(img, picklet) {
+    var numbers = img.getAttribute('data-onward').split(',').map(Number);
+    var across = numbers[0] !== 0;
+    var perDrag = across ? numbers[0] : numbers[1];
+    var opening = across ? numbers[2] : numbers[3];
+    var strip = document.createElement('div');
+    strip.className = 'picklet-onward';
+    strip.style.opacity = img.style.opacity;
+    var length = 0;
+    var gone = 0;
+
+    function put(drags) {
+      gone = drags;
+      if (!length) return;
+      var along = (opening + perDrag * drags) % length;
+      if (along > 0) along -= length;
+      strip.style.transform = across
+        ? 'translate(' + along + 'px,' + numbers[3] + 'px)'
+        : 'translate(' + numbers[2] + 'px,' + along + 'px)';
+    }
+    function fit() {
+      var wide = img.offsetWidth;
+      var high = img.offsetHeight;
+      if (!wide || !high) return;
+      length = across ? wide : high;
+      strip.style.width = (across ? parseFloat(picklet.style.width) + wide : wide) + 'px';
+      strip.style.height = (across ? high : parseFloat(picklet.style.height) + high) + 'px';
+      strip.style.backgroundSize = wide + 'px ' + high + 'px';
+      strip.style.backgroundImage = 'url("' + img.src + '")';
+      img.style.opacity = 0;
+      put(gone);
+    }
+    img.parentNode.insertBefore(strip, img);
+    whenSized(img, fit);
+    return put;
+  }
+
   function setUp(picklet) {
     if (picklet.querySelector('.picklet-thumb')) return;
     var t = 0;
@@ -48,6 +92,13 @@
     var chained = Array.prototype.map.call(picklet.querySelectorAll('img[data-chain]'), function (img) {
       return { img: img, chain: JSON.parse(img.getAttribute('data-chain')) };
     });
+    var strips = Array.prototype.map.call(picklet.querySelectorAll('img[data-onward]'), function (img) {
+      return onwardStrip(img, picklet);
+    });
+    var gone = 0; // how many drags forward the reader has made, for the strips
+    var reached = 0; // how far along the page was last drawn
+    var drifting = 0;
+    var lately = []; // the last moments of a drag: { at, along }
     var from = null; // where a drag began: { x, y, t }
     var held = picklet.querySelector('img[data-way]');
     var way = held ? held.getAttribute('data-way').split(',').map(Number) : [-200, 0];
@@ -87,25 +138,65 @@
       // It stays under the finger while the rest goes in steps.
       if (held) held.style.setProperty('--t', t);
       thumb.setAttribute('aria-valuenow', Math.round(t * 100));
+      if (shown > reached) {
+        cancelAnimationFrame(drifting);
+        drifting = 0;
+        goOn(shown - reached);
+      }
+      reached = shown;
+    }
+
+    function goOn(by) {
+      gone += by;
+      strips.forEach(function (put) {
+        put(gone);
+      });
+    }
+
+    // Carry on at the speed of the drag, slowing to a stop. It begins when the reader lets go,
+    // or runs into the end: most hold on there for a moment.
+    function drift() {
+      if (drifting || strips.length === 0 || frames) return;
+      var last = lately[lately.length - 1];
+      var first = lately.find(function (moment) {
+        return last.at - moment.at < 80;
+      });
+      if (!last || performance.now() - last.at > 100 || last.at === first.at) return;
+      var speed = Math.min(1 / DRIFT, (last.along - first.along) / (last.at - first.at)); // drags a ms, to drift one at most
+      if (speed < 0.0005 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var before = last.at;
+      drifting = requestAnimationFrame(function on(now) {
+        var slower = speed * Math.exp(-Math.max(0, now - before) / DRIFT);
+        goOn((speed - slower) * DRIFT);
+        speed = slower;
+        before = Math.max(before, now);
+        drifting = speed > 0.00005 ? requestAnimationFrame(on) : 0;
+      });
     }
 
     function start(at) {
       cancelAnimationFrame(springing);
       picklet.classList.remove('letting-go');
       from = { x: at.pageX, y: at.pageY, t: t };
+      lately = [];
     }
 
     function move(at) {
       if (from === null) return;
       // How far along the way, whichever way it goes.
       var along = (at.pageX - from.x) * way[0] + (at.pageY - from.y) * way[1];
-      show(from.t + along / (way[0] * way[0] + way[1] * way[1]));
+      along /= way[0] * way[0] + way[1] * way[1];
+      lately = lately.slice(-9).concat({ at: performance.now(), along: along });
+      var before = t;
+      show(from.t + along);
+      if (before < 1 && t === 1) drift();
     }
 
     function letGo() {
       if (from === null) return;
       from = null;
-      if (t === 1) {
+      drift();
+      if (t === 1 && strips.length === 0) {
         var next = picklet.querySelector('a.picklet-next');
         if (next) next.click();
         return;
@@ -174,6 +265,8 @@
       event.stopPropagation();
       cancelAnimationFrame(springing);
       picklet.classList.remove('letting-go');
+      // Another drag, for a reader without a finger to lift.
+      if (strips.length > 0 && t === 1 && keys[event.key] > 0) return springBack();
       show(Math.round((t + keys[event.key]) * 10) / 10);
     });
 

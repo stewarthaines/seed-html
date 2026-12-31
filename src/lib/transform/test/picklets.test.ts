@@ -99,6 +99,8 @@ describe('picklet notation', () => {
     'head on torso 30,-95 turn 0 > 30,-95 turn 8 > 30,-95 turn 0 pivot 40,90 "Oh"',
     'on on frames 1,2',
     'thumb 500,690 > 0,690 faded 0.5 drag "Pull"',
+    'road 0,600 > -300,600 faded 0.5 onward "A road"',
+    'onward 1,2 > 3,2 onward',
     'drag 1,2 > 3,4 drag',
     'frames 1,2',
   ])('writes back what it read: %s', line => {
@@ -358,7 +360,7 @@ describe('the picture to drag', () => {
       constructor(tell: () => void) {
         shown.push(tell);
       }
-      observe() {}
+      observe = vi.fn();
     }
     vi.stubGlobal('ResizeObserver', Observer);
     document.body.replaceChildren(document.importNode(draw('face-2 100,300 > 0,300 drag'), true));
@@ -400,6 +402,124 @@ describe('the picture to drag', () => {
     expect(t()).toBe(0);
     thumb.dispatchEvent(new KeyboardEvent('keydown', { key }));
     expect(t()).toBeCloseTo(0.1, 5);
+  });
+});
+
+describe('a picture that goes onward', () => {
+  it('is marked with how far it goes and where it starts', () => {
+    const picklet = draw('background 10,-90 > 10,10 onward\nface-2 0,0');
+    expect(picklet.querySelector('img')!.getAttribute('data-onward')).toBe('0,100,10,-90');
+    expect(notes(picklet)).toEqual([]);
+  });
+
+  it('says why a picture can’t', () => {
+    const straight =
+      'to go onward, a picture needs one place after ">", straight across or straight up or down';
+    const why = (lines: string) => notes(draw(lines));
+    expect(why('background 0,0 onward')).toEqual([`Line 1: ${straight}.`]);
+    expect(why('background 0,0 > 5,5 onward')).toEqual([`Line 1: ${straight}.`]);
+    expect(why('background 0,0 > 5,0 > 9,0 onward')).toEqual([`Line 1: ${straight}.`]);
+    expect(why('background 0,0 > 5,0 turn 9 onward')).toEqual([
+      'Line 1: a picture that goes onward can’t turn.',
+    ]);
+    expect(why('background 0,0 > 5,0 onward drag')).toEqual([
+      'Line 1: the picture the reader drags can’t go onward.',
+    ]);
+    expect(why('background 0,0 > 5,0 onward\nface-2 on background 1,1')).toEqual([
+      'Line 2: background goes onward, so nothing can be on it.',
+    ]);
+  });
+
+  function play(lines: string) {
+    document.body.replaceChildren(document.importNode(draw(lines), true));
+    const picklet = document.querySelector<HTMLElement>('.picklet')!;
+    for (const img of picklet.querySelectorAll('img')) {
+      Object.defineProperties(img, { offsetWidth: { value: 200 }, offsetHeight: { value: 250 } });
+    }
+    let turned = 0;
+    picklet.querySelector('a.picklet-next')!.addEventListener('click', event => {
+      event.preventDefault();
+      turned++;
+    });
+    new Function(file('picklets.js'))();
+    const thumb = picklet.querySelector('.picklet-thumb')!;
+    const strip = picklet.querySelector<HTMLElement>('.picklet-onward');
+    const mouse = (type: string, x: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0 });
+      Object.defineProperties(event, { pageX: { value: x }, pageY: { value: 0 } });
+      (type === 'mousedown' ? thumb : window).dispatchEvent(event);
+    };
+    return {
+      strip,
+      t: () => Number(picklet.style.getPropertyValue('--t')),
+      at: () => strip!.style.transform.replace(/\s/g, ''),
+      drag: (...to: number[]) => {
+        mouse('mousedown', 300);
+        for (const x of to) mouse('mousemove', x);
+      },
+      drop: () => mouse('mouseup', 0),
+      turned: () => turned,
+    };
+  }
+
+  it('goes on with each drag, never back, and repeats', () => {
+    const { strip, at, drag, drop, t, turned } = play('background 0,50 > -80,50 faded 0.5 onward');
+    // The page's 400 and one more picture, so there is always enough.
+    expect([strip!.style.width, strip!.style.height]).toEqual(['600px', '250px']);
+    expect(strip!.style.opacity).toBe('0.5');
+    drag(200);
+    expect(at()).toBe('translate(-40px,50px)');
+    drag(200, 260);
+    expect(at()).toBe('translate(-80px,50px)');
+    drop();
+    expect(t()).toBe(0);
+    expect(at()).toBe('translate(-80px,50px)');
+    drag(0);
+    expect(at()).toBe('translate(-160px,50px)');
+    drop();
+    // Finished, and the page stays.
+    expect([t(), turned()]).toEqual([0, 0]);
+    drag(100);
+    // 240 along is 40 into the second picture.
+    expect(at()).toBe('translate(-40px,50px)');
+    drop();
+  });
+
+  it('measures again when a page that loaded hidden is shown', () => {
+    const shown: (() => void)[] = [];
+    class Observer {
+      constructor(tell: () => void) {
+        shown.push(tell);
+      }
+      observe = vi.fn();
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    const lines = 'background 0,50 > -80,50 onward\nface-2 100,300 > 0,300 drag';
+    document.body.replaceChildren(document.importNode(draw(lines), true));
+    let size = 0;
+    for (const img of document.querySelectorAll('img')) {
+      Object.defineProperties(img, {
+        offsetWidth: { get: () => size },
+        offsetHeight: { get: () => size },
+      });
+    }
+    new Function(file('picklets.js'))();
+    const strip = document.querySelector<HTMLElement>('.picklet-onward')!;
+    const thumb = document.querySelector<HTMLElement>('.picklet-thumb')!;
+    expect(strip.style.width).toBe('');
+    size = 150;
+    shown.forEach(tell => tell());
+    expect(strip.style.width).toBe('550px');
+    expect([thumb.style.width, thumb.style.left]).toEqual(['150px', '100px']);
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves other pages to turn at the end', () => {
+    const { strip, drag, drop, turned } = play('background 0,50 > -80,50');
+    expect(strip).toBeNull();
+    drag(0);
+    drop();
+    expect(turned()).toBe(1);
   });
 });
 

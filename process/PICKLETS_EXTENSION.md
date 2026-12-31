@@ -226,6 +226,7 @@ Each phase is useful if the next is never built.
 - Update: a changed script, a new field in `extension.json` and a removed file all reach the book in one click; the order of transforms is unchanged; a missing file changes nothing in the book.
 - The whole editor works by keyboard.
 - By hand: Safari, and an iPad with touch and Pencil.
+- `onward` (2026-12-31, from the author's 2009 frog, which swam further with each stroke): a layer that goes on by its distance with every drag and repeats end to end. Agreed with the author: a page with one never turns by itself and springs back even from the end.
 - Posing a puppet in the editor by touch has not been tested, only with a mouse in Firefox and WebKit. Left for now by the author, 2026-12-31. Dragging the thumb on the page was confirmed on an iPhone the same day.
 - `npm run validate` before each merge.
 

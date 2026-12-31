@@ -17,7 +17,9 @@
  * places are then in that picture, from its top left corner, and it goes where
  * that picture goes. More `>` places are more poses, evenly spaced over the drag.
  * `drag`, before the words, marks the picture the reader drags, from its start to
- * its end. A line `frames 12` shows the drag as that many steps.
+ * its end. `onward`, in the same place, marks one that goes on by as much with every
+ * drag, repeating itself, and never back. A line `frames 12` shows the drag as that
+ * many steps.
  *
  * `read` never throws: a line it can't follow comes back with an `error`, and
  * its text as it was, so an editor can leave it alone. `write` gives the text
@@ -32,7 +34,7 @@
  * that puts it in its place.
  *
  * @typedef {{ x: number, y: number, turn?: number }} Place  turn is in degrees, clockwise
- * @typedef {{ image: string, on?: string, start: Place, through?: Place[], end?: Place, pivot?: { x: number, y: number }, faded?: number, drag?: boolean, words?: string }} Layer
+ * @typedef {{ image: string, on?: string, start: Place, through?: Place[], end?: Place, pivot?: { x: number, y: number }, faded?: number, onward?: boolean, drag?: boolean, words?: string }} Layer
  * @typedef {{ line: number, text: string, layer?: Layer, frames?: number, error?: string }} Line
  */
 // eslint-disable-next-line no-unused-vars
@@ -79,6 +81,7 @@ var pickletNotation = (function () {
       layer.faded = Number(need(ONE, 'a number from 0 to 1 after "faded"')[1]);
       if (layer.faded < 0 || layer.faded > 1) throw new Error('"faded" goes from 0 to 1');
     }
+    if (take(/^onward(?=\s|$)/)) layer.onward = true;
     if (take(/^drag(?=\s|$)/)) layer.drag = true;
     var words = take(/^"([^"]*)"/);
     if (words) layer.words = words[1];
@@ -128,6 +131,7 @@ var pickletNotation = (function () {
     });
     if (layer.pivot) text += ' pivot ' + number(layer.pivot.x) + ',' + number(layer.pivot.y);
     if (layer.faded !== undefined) text += ' faded ' + number(layer.faded);
+    if (layer.onward) text += ' onward';
     if (layer.drag) text += ' drag';
     // A quote mark would end the words early, and a line break the layer.
     if (layer.words !== undefined) {
@@ -194,6 +198,22 @@ var pickletNotation = (function () {
     return way;
   }
 
+  /**
+   * How far across or down a layer marked `onward` goes with each whole drag, or why
+   * it can't. It repeats itself along that line, so it goes straight and never turns.
+   * @param {Layer} layer @returns {{ x?: number, y?: number, error?: string }}
+   */
+  function onwardOf(layer) {
+    if (layer.on !== undefined) return { error: 'a picture that is on another can’t go onward' };
+    if (layer.drag) return { error: 'the picture the reader drags can’t go onward' };
+    var way = layer.end && { x: layer.end.x - layer.start.x, y: layer.end.y - layer.start.y };
+    if (!way || layer.through || (way.x === 0) === (way.y === 0)) {
+      return { error: 'to go onward, a picture needs one place after ">", straight across or straight up or down' };
+    }
+    if (layer.start.turn || layer.end.turn) return { error: 'a picture that goes onward can’t turn' };
+    return way;
+  }
+
   /** Every pose of a layer, as [x, y, turn]. A pose without a turn keeps the one before. */
   function posesOf(layer) {
     var turn = 0;
@@ -223,6 +243,10 @@ var pickletNotation = (function () {
         var turns = poses.some(function (pose) {
           return pose[2] !== 0;
         });
+        // It is many pictures end to end, none of them the one to be on.
+        if (at !== line && layer.onward) {
+          throw new Error(layer.image + ' goes onward, so nothing can be on it');
+        }
         // Only the picture itself knows where its middle is.
         if (at !== line && turns && !layer.pivot) {
           throw new Error(layer.image + ' turns with pictures on it, so it needs a pivot');
@@ -288,6 +312,7 @@ var pickletNotation = (function () {
     find: find,
     nameOf: nameOf,
     wayOf: wayOf,
+    onwardOf: onwardOf,
     posesOf: posesOf,
     poseAt: poseAt,
     attach: attach,

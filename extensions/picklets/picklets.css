@@ -37,6 +37,15 @@
   display: none;
 }
 
+/* A picture that goes onward, end to end. Made by picklets.js. */
+.picklet .picklet-onward {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
 /* The place to drag: over the picture marked `drag`, or the bottom right corner, going 200px
    to the left. Made by picklets.js. */
 .picklet .picklet-thumb {
