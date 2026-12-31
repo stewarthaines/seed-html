@@ -18,6 +18,7 @@ import {
   generateDpopKeyPair,
 } from '@inrupt/solid-client-authn-core';
 import { awaitCallback, redirectUri } from './oauth-channel.js';
+import { requireProviderAddress } from './provider-address.js';
 
 /** Error message for "this account must sign in again" (maps to reach 'sign-in'). */
 export const SOLID_AUTH_REQUIRED = 'SOLID_AUTH_REQUIRED';
@@ -126,6 +127,12 @@ function issuerConfig(issuer: string): Promise<IssuerConfig> {
       .then((res) => {
         if (!res.ok) throw new Error(`Provider not found (${res.status})`);
         return res.json() as Promise<IssuerConfig>;
+      })
+      .then((found) => {
+        requireProviderAddress(found.authorization_endpoint);
+        requireProviderAddress(found.token_endpoint);
+        if (found.registration_endpoint) requireProviderAddress(found.registration_endpoint);
+        return found;
       })
       .catch((error) => {
         issuerConfigs.delete(issuer);

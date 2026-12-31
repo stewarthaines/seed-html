@@ -11,6 +11,7 @@ import {
   SOLID_AUTH_REQUIRED,
   isSignedIn,
   setSolidStore,
+  signInWithSolid,
   solidFetch,
   webIdFromIdToken,
   type SolidStore,
@@ -80,6 +81,49 @@ beforeEach(() => {
 afterEach(() => {
   setSolidStore(null);
   vi.unstubAllGlobals();
+});
+
+describe('signInWithSolid', () => {
+  // Each its own issuer: a provider's answer is kept for the session.
+  const signIn = async (issuer: string, endpoints: Record<string, string>) => {
+    const popup = { closed: false, close: vi.fn(), location: { href: 'about:blank' } };
+    vi.stubGlobal('open', vi.fn(() => popup));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        json(
+          String(input).endsWith('openid-configuration')
+            ? {
+                authorization_endpoint: `${issuer}auth`,
+                token_endpoint: `${issuer}token`,
+                registration_endpoint: `${issuer}reg`,
+                ...endpoints,
+              }
+            : { client_id: 'c' },
+        ),
+      ),
+    );
+    return { popup, done: signInWithSolid(issuer) };
+  };
+
+  it('opens the provider’s authorization page', async () => {
+    const { popup, done } = await signIn('https://good.example/', {});
+    done.catch(() => undefined);
+    await vi.waitFor(() =>
+      expect(popup.location.href).toMatch(/^https:\/\/good\.example\/auth\?client_id=c&/),
+    );
+  });
+
+  it.each(['authorization_endpoint', 'token_endpoint', 'registration_endpoint'])(
+    'closes the popup when the %s is not https',
+    async (name) => {
+      const issuer = `https://${name.replace('_', '-')}.example/`;
+      const { popup, done } = await signIn(issuer, { [name]: 'mailto:a@b.example' });
+      await expect(done).rejects.toThrow(/https/);
+      expect(popup.close).toHaveBeenCalled();
+      expect(popup.location.href).toBe('about:blank');
+    },
+  );
 });
 
 describe('solidFetch', () => {

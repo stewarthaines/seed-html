@@ -87,6 +87,17 @@ describe('parseWebFinger', () => {
     ).toBeNull();
     expect(parseWebFinger(null)).toBeNull();
   });
+
+  it('is null when either address is not https', () => {
+    const answer = (href: string, auth: string) => ({
+      links: [{ rel: 'remotestorage', href, properties: { 'auth-endpoint': auth } }],
+    });
+    const [root, auth] = ['https://rs.example/me', 'https://rs.example/oauth'];
+    expect(parseWebFinger(answer(root, auth))).not.toBeNull();
+    expect(parseWebFinger(answer('http://rs.example/me', auth))).toBeNull();
+    expect(parseWebFinger(answer(root, 'http://rs.example/oauth'))).toBeNull();
+    expect(parseWebFinger(answer(root, 'mailto:a@b.example'))).toBeNull();
+  });
 });
 
 describe('discover', () => {
@@ -150,6 +161,19 @@ describe('signInWithRemoteStorage', () => {
     vi.stubGlobal('open', vi.fn(() => popup));
     await expect(signInWithRemoteStorage('a@b.example', 'seedhtml')).rejects.toThrow();
     expect(popup.close).toHaveBeenCalled();
+  });
+
+  it('closes the popup when a saved authorization address is not https', async () => {
+    const popup = { closed: false, close: vi.fn(), location: { href: 'about:blank' } };
+    vi.stubGlobal('open', vi.fn(() => popup));
+    const known = {
+      address: 'a@b.example',
+      storageRoot: 'https://rs.example/me',
+      authUrl: 'mailto:a@b.example',
+    };
+    await expect(signInWithRemoteStorage('a@b.example', 'seedhtml', known)).rejects.toThrow(/https/);
+    expect(popup.close).toHaveBeenCalled();
+    expect(popup.location.href).toBe('about:blank');
   });
 
   it('fails at once when the popup is blocked', async () => {
