@@ -3,6 +3,7 @@ import {
   loadExtensionCatalog,
   resolveExtensionFileUrl,
   isExtensionCatalogAvailable,
+  webAddress,
 } from './extension-catalog.js';
 
 const BASE = 'https://app.example.com/';
@@ -12,6 +13,13 @@ function jsonResponse(data: unknown): Response {
 }
 
 describe('extension-catalog', () => {
+  it('links only to web addresses', () => {
+    expect(webAddress('https://x.example/docs')).toBe('https://x.example/docs');
+    expect(webAddress('http://x.example')).toBe('http://x.example');
+    for (const other of ['mailto:a@b.example', 'data:text/html,x', 'x.example', '', 3, undefined])
+      expect(webAddress(other)).toBeUndefined();
+  });
+
   it('parses and normalizes a manifest (coercing missing transform arrays)', async () => {
     const entries = [
       // domTransforms present, textTransforms missing → coerced to []

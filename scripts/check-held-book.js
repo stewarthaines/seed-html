@@ -4,6 +4,8 @@
  * Every part of the book that can carry script tries to read a planted key from
  * the app's page. None may get it, in any preview or PDF, until the author
  * chooses Run scripts; then the scripts must run, or the check proves nothing.
+ * Nor may a held book show the app's own pages in a frame. Another site may
+ * show the reader in one, and never the editor.
  *
  *   npm run build && npm run check:held-book -- [chromium|firefox|webkit] [file]
  *
@@ -56,14 +58,15 @@ const chapter = `<h1>Hostile</h1><p>SHOWN</p>
 <p><a id="page-link" href="evil.xhtml">page</a> <a id="js-link" href="javascript:${steal('js-link')}">link</a></p>
 <noscript><p title="${xml(`</noscript><script>${steal('noscript')}</script>`)}">x</p></noscript>`;
 
-const ids = ['attack', 'refresh', 'plain'];
+const ids = ['attack', 'refresh', 'frames', 'plain'];
 const files = {
   'META-INF/container.xml': `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
-  'OEBPS/content.opf': `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:hostile</dc:identifier><dc:title>Hostile</dc:title><dc:language>en</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${ids.map(id => `<item id="${id}" href="Text/${id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}<item id="evil" href="Text/evil.xhtml" media-type="application/xhtml+xml"/><item id="svg" href="Images/evil.svg" media-type="image/svg+xml"/><item id="js" href="Scripts/evil.js" media-type="application/javascript"/></manifest><spine>${ids.map(id => `<itemref idref="${id}"${id === 'refresh' ? ' linear="no"' : ''}/>`).join('')}</spine></package>`,
+  'OEBPS/content.opf': `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:hostile</dc:identifier><dc:title>Hostile</dc:title><dc:language>en</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${ids.map(id => `<item id="${id}" href="Text/${id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}<item id="evil" href="Text/evil.xhtml" media-type="application/xhtml+xml"/><item id="framing" href="Text/framing.xhtml" media-type="application/xhtml+xml"/><item id="svg" href="Images/evil.svg" media-type="image/svg+xml"/><item id="js" href="Scripts/evil.js" media-type="application/javascript"/></manifest><spine>${ids.map(id => `<itemref idref="${id}"${id === 'refresh' ? ' linear="no"' : ''}/>`).join('')}</spine></package>`,
   'OEBPS/nav.xhtml': xhtml(
     `<nav xmlns:epub="http://www.idpf.org/2007/ops" epub:type="toc"><ol><li><a href="Text/attack.xhtml">Hostile</a></li></ol></nav><script>${steal('nav')}</script>`
   ),
   'OEBPS/Text/evil.xhtml': xhtml(`<p>evil</p><script>${steal('page')}</script>`),
+  'OEBPS/Text/framing.xhtml': xhtml('<iframe src="/READ.html"></iframe>'),
   'OEBPS/Images/evil.svg': `<svg xmlns="http://www.w3.org/2000/svg"><script>${steal('svg-file')}</script></svg>`,
   'OEBPS/Scripts/evil.js': steal('file'),
   ...Object.fromEntries(ids.map(id => [`OEBPS/Text/${id}.xhtml`, xhtml('<p>x</p>')])),
@@ -79,6 +82,8 @@ const files = {
   'SOURCE/text/attack.txt': chapter,
   // Sends the frame to a page with no policy; the app then writes there again.
   'SOURCE/text/refresh.txt': `<meta http-equiv="refresh" content="0;url=/__book/_/frame.html" /><p>SHOWN</p><script>${steal('after-refresh')}</script>`,
+  // The app's own pages, straight from the chapter and from a page of the book.
+  'SOURCE/text/frames.txt': `<p>SHOWN</p>${['/SEED.html', '/READ.html', 'framing.xhtml'].map(src => `<iframe src="${src}"></iframe>`).join('')}`,
   'SOURCE/text/plain.txt': '<p>SHOWN</p>',
   'SOURCE/text/nav.txt': `<nav><ol><li>x</li></ol></nav>`,
   'SOURCE/scripts/transformText.js': `function transformText(text) { ${steal('transform')} return text; }`,
@@ -93,17 +98,29 @@ const epub = Buffer.from(
 
 const types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
 // As the hosted site answers them; the worker won't install without all three.
+const framing = { '/': 'DENY', '/SEED.html': 'DENY' };
 const pages = { '/': 'index.html', '/SEED.html': 'index.html', '/READ.html': 'read/READ.html' };
 const server = http.createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://x');
   response.setHeader('Access-Control-Allow-Origin', '*');
   if (pathname === '/hostile.epub') return void response.end(epub);
+  if (pathname === '/framing.html') {
+    response.setHeader('Content-Type', 'text/html');
+    return void response.end('<iframe src="/index.html"></iframe>');
+  }
+  if (pathname === '/other-site.html') {
+    response.setHeader('Content-Type', 'text/html');
+    return void response.end(
+      ['READ', 'SEED'].map(name => `<iframe src="${origin}/${name}.html"></iframe>`).join('')
+    );
+  }
   const file = path.join(dist, pages[pathname] ?? pathname);
   if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     response.statusCode = 404;
     return void response.end();
   }
   response.setHeader('Content-Type', types[path.extname(file)] ?? 'application/octet-stream');
+  if (framing[pathname]) response.setHeader('X-Frame-Options', framing[pathname]);
   response.end(fs.readFileSync(file));
 });
 await new Promise(resolve => server.listen(0, resolve));
@@ -143,6 +160,12 @@ function giveUp(why) {
 // A page that hangs is a failure that names where it happened.
 const deadline = setTimeout(() => giveUp(`stuck at ${step}`), 90000);
 const reached = () => page.evaluate(() => window.reached.splice(0));
+const ownPages = () =>
+  page
+    .frames()
+    .filter(frame => frame !== page.mainFrame())
+    .map(frame => frame.url())
+    .filter(url => /\/(SEED|READ)\.html$/.test(url));
 // A frame on its way to another page may never answer.
 const within = (promise, ms, otherwise) =>
   Promise.race([
@@ -207,6 +230,12 @@ for (const device of devices) {
   await page.waitForTimeout(700);
   const got = await reached();
   if (got.length) problems.push(`${device}: reached while held: ${[...new Set(got)].join(', ')}`);
+  if (device === 'desktop' || device === 'read') {
+    await select('frames');
+    await page.waitForTimeout(1500);
+    if (!(await waitShown())) problems.push(`${device}: the chapter of frames was not shown`);
+    for (const url of ownPages()) problems.push(`${device}: a held book shows ${url}`);
+  }
 }
 
 await page.evaluate(() => localStorage.setItem('seedhtml_preview_device', 'desktop'));
@@ -259,6 +288,34 @@ if (missing.length) problems.push(`not run once allowed: ${missing.join(', ')}`)
 if (got.some(entry => entry.startsWith('transform')))
   problems.push('the transform reached the app');
 if (await question.count()) problems.push('still asking once allowed');
+if (mode === 'http') {
+  step = 'frames once allowed';
+  await select('frames');
+  await page.waitForTimeout(3000);
+  // The editor's page refuses even then; the reader's two show.
+  if (ownPages().filter(url => url.endsWith('/READ.html')).length < 2)
+    problems.push(`framed once allowed: ${ownPages().join(', ') || 'none'}`);
+  // The app starts only as a page of its own; this address comes with no header.
+  step = 'framed app';
+  await page.goto(`${origin}/framing.html`);
+  const framed = page.frameLocator('iframe').locator('#app');
+  await framed
+    .getByRole('link', { name: 'SEED.html' })
+    .waitFor()
+    .catch(() => problems.push('the framed app did not offer its link'));
+  if (await framed.getByRole('button').count()) problems.push('the app started in a frame');
+  // A different host, so a different site to the browser.
+  step = 'embedded on another site';
+  await page.goto(`${origin.replace('localhost', '127.0.0.1')}/other-site.html`);
+  await page
+    .frameLocator('iframe >> nth=0')
+    .getByRole('button')
+    .first()
+    .waitFor()
+    .catch(() => problems.push('another site could not show the reader'));
+  if (await page.frameLocator('iframe >> nth=1').locator('#app').count())
+    problems.push('another site could show the editor');
+}
 
 clearTimeout(deadline);
 await browser.close();

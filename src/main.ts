@@ -8,9 +8,20 @@ initI18n().catch(error => {
   console.error('Failed to initialize i18n:', error);
 });
 
-const app = mount(App, {
-  target: document.getElementById('app')!,
-});
+const target = document.getElementById('app')!;
+
+// The editor runs only as a page of its own. Inside another page's frame it
+// offers a link that opens it in a tab.
+if (window.top === window) {
+  mount(App, { target });
+} else {
+  const link = document.createElement('a');
+  link.href = location.href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'SEED.html';
+  target.append(link);
+}
 
 // Register the service worker over http(s): the offline app shell in the
 // build, and the served book (process/PREVIEW_SERVED_BOOK.md) in the build and
@@ -24,5 +35,3 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     });
   });
 }
-
-export default app;

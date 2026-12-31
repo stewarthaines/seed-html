@@ -11,6 +11,7 @@
  * remotestorage-token.ts.
  */
 import { awaitCallback, redirectUri } from './oauth-channel.js';
+import { requireProviderAddress, isProviderAddress } from './provider-address.js';
 import { saveToken } from './remotestorage-token.js';
 import type { RemoteStorageRemoteConfig } from './types.js';
 
@@ -52,7 +53,8 @@ export function parseAddress(input: string): { address: string; host: string } |
 
 /**
  * The storage root and authorization URL from a WebFinger answer, or null
- * when it names no remoteStorage server, or one without an OAuth endpoint.
+ * when it names no remoteStorage server, or one without an OAuth endpoint, or
+ * an address of either that is not https.
  */
 export function parseWebFinger(
   jrd: unknown,
@@ -67,8 +69,8 @@ export function parseWebFinger(
     const authUrl = AUTH_PROPS.map((p) => link.properties?.[p]).find(
       (v): v is string => typeof v === 'string' && v.length > 0,
     );
-    if (!authUrl) return null;
-    return { storageRoot: (link.href as string).replace(/\/+$/, ''), authUrl };
+    if (!isProviderAddress(authUrl) || !isProviderAddress(link.href)) return null;
+    return { storageRoot: link.href.replace(/\/+$/, ''), authUrl };
   }
   return null;
 }
@@ -98,7 +100,7 @@ export async function discover(input: string): Promise<RemoteStorageAccountInfo>
 
 /** The authorization URL the popup opens. */
 export function authorizationUrl(authUrl: string, category: string, state: string): string {
-  const url = new URL(authUrl);
+  const url = requireProviderAddress(authUrl);
   url.searchParams.set('redirect_uri', redirectUri());
   url.searchParams.set('client_id', window.location.origin);
   url.searchParams.set('scope', `${category}:rw`);
