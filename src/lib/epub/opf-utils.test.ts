@@ -753,6 +753,10 @@ describe('OPFUtils', () => {
       const version = OPFUtils.detectEPUBVersion(opfContent);
       expect(version).toBe('EPUB 3.0');
     });
+
+    it('should return undefined when there is no version to read', () => {
+      expect(OPFUtils.detectEPUBVersion('not xml <<<')).toBeUndefined();
+    });
   });
 
   describe('parseRootfilePath', () => {
@@ -789,48 +793,6 @@ describe('OPFUtils', () => {
     it('should accept custom rootfile path', () => {
       const xml = OPFUtils.generateContainerXML('content/package.opf');
       expect(xml).toContain('content/package.opf');
-    });
-  });
-
-  describe('validateManifestSpineConsistency', () => {
-    it('should validate consistent manifest and spine', () => {
-      const manifest = [
-        {
-          id: 'chapter1',
-          href: 'ch1.xhtml',
-          mediaType: 'application/xhtml+xml',
-        },
-        {
-          id: 'chapter2',
-          href: 'ch2.xhtml',
-          mediaType: 'application/xhtml+xml',
-        },
-      ];
-      const spine = [
-        { idref: 'chapter1', linear: true },
-        { idref: 'chapter2', linear: true },
-      ];
-
-      const errors = OPFUtils.validateManifestSpineConsistency(manifest, spine);
-      expect(errors).toHaveLength(0);
-    });
-
-    it('should detect spine items missing from manifest', () => {
-      const manifest = [
-        {
-          id: 'chapter1',
-          href: 'ch1.xhtml',
-          mediaType: 'application/xhtml+xml',
-        },
-      ];
-      const spine = [
-        { idref: 'chapter1', linear: true },
-        { idref: 'chapter2', linear: true },
-      ];
-
-      const errors = OPFUtils.validateManifestSpineConsistency(manifest, spine);
-      expect(errors).toHaveLength(1);
-      expect(errors[0]).toContain('chapter2');
     });
   });
 

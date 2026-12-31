@@ -110,35 +110,6 @@ const cssURL = await blobURLManager.createBlobURL('styles/main.css');
 // Resolves to: basePath + '/styles/main.css'
 ```
 
-### createBlobFromContent()
-
-```typescript
-createBlobFromContent(content: ArrayBuffer | string, mimeType: string): string
-```
-
-**Input:**
-
-- `content: ArrayBuffer | string` - File content data
-- `mimeType: string` - MIME type for the blob
-
-**Output:** `string` - Blob URL for the content
-
-**Side Effects:** Creates blob URL but does not register for cleanup (caller manages)
-
-**Usage:**
-
-```typescript
-// Create blob from generated content
-const transformedCSS = 'body { background: #fff; }';
-const cssBlob = blobURLManager.createBlobFromContent(transformedCSS, 'text/css');
-
-// Create blob from binary data
-const imageData = new Uint8Array([
-  /* image bytes */
-]);
-const imageBlob = blobURLManager.createBlobFromContent(imageData.buffer, 'image/png');
-```
-
 ### processXHTMLForPreview()
 
 ```typescript

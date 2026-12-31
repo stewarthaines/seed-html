@@ -302,51 +302,6 @@ describe('EnhancedAppState Integration Tests', () => {
     });
   });
 
-  describe('Computed Properties', () => {
-    beforeEach(async () => {
-      await appState.loadWorkspace('workspace-123');
-    });
-
-    test('hasWorkspace returns correct value', () => {
-      expect(appState.hasWorkspace).toBe(true);
-
-      appState.workspace = null;
-      expect(appState.hasWorkspace).toBe(false);
-    });
-
-    test('workspaceInfo returns workspace information', () => {
-      const info = appState.workspaceInfo;
-
-      expect(info).not.toBeNull();
-      expect(info?.id).toBe('workspace-123');
-      expect(info?.title).toBe('Test Book');
-      expect(info?.language).toBe('en');
-    });
-
-    test('navigationItems returns spine-based navigation', () => {
-      const items = appState.navigationItems;
-
-      expect(items).toHaveLength(1);
-      expect(items[0]).toEqual({
-        id: 'chapter1',
-        title: 'chapter1',
-        href: 'Text/chapter1.xhtml',
-        order: 0,
-      });
-    });
-
-    test('availableChapters returns XHTML manifest items', () => {
-      const chapters = appState.availableChapters;
-
-      expect(chapters).toHaveLength(1);
-      expect(chapters[0]).toEqual({
-        id: 'chapter1',
-        title: 'chapter1',
-        href: 'Text/chapter1.xhtml',
-      });
-    });
-  });
-
   describe('Selection State', () => {
     beforeEach(async () => {
       await appState.loadWorkspace('workspace-123');
@@ -359,45 +314,13 @@ describe('EnhancedAppState Integration Tests', () => {
       appState.selectChapter(null);
       expect(appState.selectedChapterId).toBeNull();
     });
-
-    test('selectManifestItem() updates selected manifest item', () => {
-      appState.selectManifestItem('chapter1');
-      expect(appState.selectedManifestItemId).toBe('chapter1');
-
-      appState.selectManifestItem(null);
-      expect(appState.selectedManifestItemId).toBeNull();
-    });
-
-    test('selectedChapter returns chapter content info', () => {
-      appState.selectChapter('chapter1');
-      const chapter = appState.selectedChapter;
-
-      expect(chapter).not.toBeNull();
-      expect(chapter?.id).toBe('chapter1');
-      expect(chapter?.href).toBe('Text/chapter1.xhtml');
-      expect(chapter?.mediaType).toBe('application/xhtml+xml');
-    });
   });
 
   describe('Settings Management', () => {
-    test('updateGlobalSettings() updates and saves settings', () => {
-      appState.updateGlobalSettings({ theme: 'dark', editor_font_size: 16 });
-
-      expect(appState.globalSettings?.theme).toBe('dark');
-      expect(appState.globalSettings?.editor_font_size).toBe(16);
-    });
-
-    test('currentTheme computed property', () => {
-      expect(appState.currentTheme).toBe('system');
-
-      appState.updateGlobalSettings({ theme: 'dark' });
-      expect(appState.currentTheme).toBe('dark');
-    });
-
     test('currentLocale computed property', () => {
       expect(appState.currentLocale).toBe('en');
 
-      appState.updateGlobalSettings({ locale: 'fr' });
+      appState.globalSettings = { ...appState.globalSettings!, locale: 'fr' };
       expect(appState.currentLocale).toBe('fr');
     });
 
@@ -410,31 +333,6 @@ describe('EnhancedAppState Integration Tests', () => {
 
       expect(appState.workspaceSettings).not.toBeNull();
       expect(appState.epubSettings).not.toBeNull();
-    });
-  });
-
-  describe('Draft Mode', () => {
-    beforeEach(async () => {
-      await appState.loadWorkspace('workspace-123');
-      // Since reactive effects are skipped in tests, manually load settings
-      await appState.loadWorkspaceSettings('workspace-123');
-      await appState.loadEPUBSettings('workspace-123');
-    });
-
-    test('isDraftMode computed property', () => {
-      expect(appState.isDraftMode).toBe(false);
-
-      if (appState.workspaceSettings) {
-        appState.workspaceSettings.draft_id = 1;
-      }
-      expect(appState.isDraftMode).toBe(true);
-    });
-
-    test('incrementDraftId() updates draft state', async () => {
-      await appState.incrementDraftId();
-
-      expect(appState.workspaceSettings?.draft_id).toBe(1);
-      expect(appState.workspace?.opf.metadata.title).toContain('(Draft 1)');
     });
   });
 
@@ -522,7 +420,7 @@ describe('EnhancedAppState Integration Tests', () => {
       await appState.loadWorkspaceSettings('workspace-123');
       await appState.loadEPUBSettings('workspace-123');
       appState.selectChapter('chapter1');
-      appState.selectManifestItem('chapter1');
+      appState.selectedManifestItemId = 'chapter1';
 
       // Clean up
       appState.cleanup();

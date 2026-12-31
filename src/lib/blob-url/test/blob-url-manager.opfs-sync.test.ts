@@ -38,7 +38,8 @@ describe('BlobURLManager on the worker backend', () => {
     StorageBackendFactory.clearCache();
     FileStorageAPI.resetInstance();
     (StorageBackendFactory as any).cachedBackend = new OPFSSyncBackend();
-    api = await FileStorageAPI.getInitializedInstance();
+    api = FileStorageAPI.getInstance();
+    await api.init();
     await api.createWorkspace(WS);
     await api.writeFile(WS, PHOTO, bytes(100));
 
@@ -66,7 +67,7 @@ describe('BlobURLManager on the worker backend', () => {
   });
 
   it('gives an <img> and an inline background-image of one file the same live URL', async () => {
-    expect(api.getBackendType()).toBe('opfs-sync');
+    expect(await StorageBackendFactory.create()).toBeInstanceOf(OPFSSyncBackend);
 
     const out = await manager.processXHTMLForPreview(CHAPTER);
     const doc = new DOMParser().parseFromString(out, 'application/xhtml+xml');

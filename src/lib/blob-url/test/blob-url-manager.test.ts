@@ -284,34 +284,6 @@ describe('BlobURLManager', () => {
     });
   });
 
-  describe('createBlobFromContent()', () => {
-    it('should create blob URL from string content', () => {
-      const content = 'test content';
-      const mimeType = 'text/plain';
-      mockCreateObjectURL.mockReturnValue('blob:null/content-blob');
-
-      const blobURL = manager.createBlobFromContent(content, mimeType);
-
-      expect(mockCreateObjectURL).toHaveBeenCalledWith(expect.objectContaining({ type: mimeType }));
-      expect(blobURL).toBe('blob:null/content-blob');
-    });
-
-    it('should create blob URL from ArrayBuffer content', () => {
-      const content = new ArrayBuffer(100);
-      const mimeType = 'application/octet-stream';
-      mockCreateObjectURL.mockReturnValue('blob:null/binary-blob');
-
-      const blobURL = manager.createBlobFromContent(content, mimeType);
-
-      expect(blobURL).toBe('blob:null/binary-blob');
-    });
-
-    it('should not register blob URL for cleanup (caller manages)', () => {
-      manager.createBlobFromContent('test', 'text/plain');
-      expect(manager.getBlobURLCount()).toBe(0);
-    });
-  });
-
   describe('Capacity Management', () => {
     beforeEach(() => {
       // Create manager with low capacity for testing

@@ -39,10 +39,9 @@ const voice = (voiceURI: string, lang: string) =>
   ({ voiceURI, lang, name: voiceURI }) as SpeechSynthesisVoice;
 
 describe('SpeechService', () => {
-  it('reports unsupported and stays inert without an engine', () => {
+  it('stays inert without an engine', () => {
     const service = new SpeechService(undefined);
     // happy-dom provides no window.speechSynthesis
-    expect(service.supported).toBe(false);
     expect(() => {
       service.speak('hello');
       service.cancel();

@@ -162,27 +162,6 @@ const jogStartTime = (deltaSeconds: number) => {
 };
 ```
 
-### getClipRange()
-
-```typescript
-getClipRange(): { start: number; end: number } | null
-```
-
-**Input:** None
-
-**Output:** `{ start: number; end: number } | null` - Current clip range or null if not set
-
-**Side Effects:** None (read-only access)
-
-**Usage:**
-
-```typescript
-const clipRange = audioService.getClipRange();
-if (clipRange) {
-  console.log(`Clip: ${clipRange.start}s to ${clipRange.end}s`);
-}
-```
-
 ### playClip()
 
 ```typescript

@@ -2,7 +2,7 @@
  * Extension utility functions for name detection, validation, and file processing
  */
 
-import type { ValidationResult, ExtensionSignature } from './types.js';
+import type { ValidationResult } from './types.js';
 
 /**
  * Detects extension name from JavaScript filename
@@ -103,44 +103,6 @@ export function validateExtensionFile(file: File): ValidationResult {
     fileType: 'unknown',
     error: 'Invalid file type: only JavaScript (.js) and license files are supported',
   };
-}
-
-/**
- * Creates extension signature for conflict detection
- *
- * @param files - Array of extension files with metadata
- * @returns Signature object for comparison
- */
-export function createExtensionSignature(
-  files: Array<{ name: string; size: number }>
-): ExtensionSignature {
-  const sortedFiles = files.slice().sort((a, b) => a.name.localeCompare(b.name));
-
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
-
-  return {
-    files: sortedFiles,
-    totalSize,
-  };
-}
-
-/**
- * Compares two extension signatures for conflict detection
- *
- * @param sig1 - First extension signature
- * @param sig2 - Second extension signature
- * @returns True if signatures match (no conflict)
- */
-export function compareExtensionSignatures(
-  sig1: ExtensionSignature,
-  sig2: ExtensionSignature
-): boolean {
-  if (sig1.totalSize !== sig2.totalSize) return false;
-  if (sig1.files.length !== sig2.files.length) return false;
-
-  return sig1.files.every(
-    (file, index) => file.name === sig2.files[index].name && file.size === sig2.files[index].size
-  );
 }
 
 /**

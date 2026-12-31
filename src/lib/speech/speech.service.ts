@@ -29,10 +29,6 @@ export class SpeechService {
     }
   }
 
-  get supported(): boolean {
-    return this.synth !== undefined;
-  }
-
   /**
    * Resolve the voice list, waiting for `voiceschanged` when the first call
    * returns empty. Resolves to [] after a timeout so callers never hang on

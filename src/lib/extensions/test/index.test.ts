@@ -3,14 +3,12 @@
  *
  * Comprehensive test coverage for the Extension Manager API including:
  * - Core ExtensionManager functionality
- * - Internal ExtensionCache utility
  * - Utility functions (name detection, validation)
  * - Integration workflows and scenarios
  */
 
 // Import all test suites to ensure they run as a complete suite
 import './extension-manager.test.js';
-import './extension-cache.test.js';
 import './utils.test.js';
 import './integration.test.js';
 
@@ -21,22 +19,15 @@ import './integration.test.js';
  *    - Core ExtensionManager class methods
  *    - Import/export workflows
  *    - Error handling and validation
- *    - Workspace and cache operations
- *    - Batch operations and auto-caching
+ *    - Workspace operations
  *
- * 2. extension-cache.test.ts
- *    - Internal ExtensionCache utility class
- *    - Cache operations and conflict detection
- *    - Extension comparison logic
- *    - Cache statistics and management
- *
- * 3. utils.test.ts
+ * 2. utils.test.ts
  *    - Name detection from filenames
  *    - File validation and type classification
- *    - Name normalization and sanitization
+ *    - Name normalization
  *    - Edge cases and security validation
  *
- * 4. integration.test.ts
+ * 3. integration.test.ts
  *    - End-to-end workflows
  *    - Real-world usage scenarios
  *    - Performance and scalability testing
@@ -53,7 +44,6 @@ import './integration.test.js';
  * ✅ All public API methods
  * ✅ Error handling and edge cases
  * ✅ File validation and security
- * ✅ Cache operations and conflicts
  * ✅ Integration workflows
  * ✅ Performance scenarios
  * ✅ Real-world usage patterns

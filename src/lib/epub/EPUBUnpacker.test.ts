@@ -261,57 +261,6 @@ describe('EPUBUnpacker', () => {
     });
   });
 
-  describe('analyzeEPUB (with mocked ZIP)', () => {
-    it('should analyze EPUB without extracting', async () => {
-      const mockFile = new File(['mock epub data'], 'test.epub', { type: 'application/epub+zip' });
-
-      // Mock valid EPUB structure
-      const mockEntries = [
-        createMockZipEntry('mimetype', 'application/epub+zip'),
-        createMockZipEntry(
-          'META-INF/container.xml',
-          '<?xml version="1.0"?>\\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">\\n' +
-            '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>\\n' +
-            '</container>'
-        ),
-        createMockZipEntry('OEBPS/content.opf', '<package></package>'),
-        createMockZipEntry('OEBPS/chapter1.xhtml', '<html><body>Chapter 1</body></html>'),
-      ];
-
-      const mockZip = createMockZip(mockEntries);
-      const { Zip } = await import('../zip/index.js');
-      (Zip as any).mockReturnValue(mockZip);
-
-      const result = await unpacker.analyzeEPUB(mockFile);
-
-      expect(result.isValid).toBe(true);
-      expect(result.validation).toBeDefined();
-      expect(result.fileCount).toBeGreaterThan(0);
-      expect(result.fileList).toBeDefined();
-      expect(result.totalSize).toBeGreaterThan(0);
-      // Should not call storage methods for analysis
-      expect(mockStorage.writeFile).not.toHaveBeenCalled();
-    });
-
-    it('should handle analysis errors', async () => {
-      const mockFile = new File(['mock epub data'], 'test.epub', { type: 'application/epub+zip' });
-
-      // Mock invalid EPUB structure
-      const mockEntries = [
-        createMockZipEntry('mimetype', 'invalid/mimetype'), // Invalid mimetype
-      ];
-
-      const mockZip = createMockZip(mockEntries);
-      const { Zip } = await import('../zip/index.js');
-      (Zip as any).mockReturnValue(mockZip);
-
-      const result = await unpacker.analyzeEPUB(mockFile);
-
-      expect(result.isValid).toBe(false);
-      expect(result.validation.errors.length).toBeGreaterThan(0);
-    });
-  });
-
   describe('the book source on import', () => {
     const CONTAINER =
       '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">' +

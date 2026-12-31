@@ -337,11 +337,4 @@ export class ZipWriter {
   get fileCount(): number {
     return this.#entries.length;
   }
-
-  /**
-   * Gets an array of all file names in the ZIP
-   */
-  getFileNames(): string[] {
-    return this.#entries.map(entry => entry.fileName);
-  }
 }

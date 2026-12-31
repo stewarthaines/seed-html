@@ -99,29 +99,6 @@ async extractSourceZip(workspaceId: string, sourceZipBlob: Blob): Promise<Source
 
 Imports a legacy editor-source archive (`SEED.zip`, or the older `SOURCE.zip`) by passing its entries to `importSourceEntries`. Same rules and result.
 
-#### hasSourceFiles()
-
-```typescript
-async hasSourceFiles(workspaceId: string): Promise<boolean>
-```
-
-**Input:**
-
-- `workspaceId: string` - Workspace to check for SOURCE/ files
-
-**Output:** `Promise<boolean>` - True if SOURCE/ directory contains files
-
-**Side Effects:** None (read-only operation)
-
-**Usage:**
-
-```typescript
-const hasSource = await sourceManager.hasSourceFiles('workspace-123');
-if (hasSource) {
-  console.log('Workspace has SOURCE/ files');
-}
-```
-
 #### listSourceFiles()
 
 ```typescript
@@ -145,78 +122,6 @@ for (const file of sourceFiles) {
 }
 ```
 
-#### initializeSourceStructure()
-
-```typescript
-async initializeSourceStructure(workspaceId: string): Promise<void>
-```
-
-**Input:**
-
-- `workspaceId: string` - Workspace to initialize SOURCE/ structure
-
-**Output:** `Promise<void>` - Resolves when structure is created
-
-**Side Effects:**
-
-- Creates `SOURCE/settings.json` with default content
-- Directories are created implicitly when files are written to them
-
-**Usage:**
-
-```typescript
-await sourceManager.initializeSourceStructure('workspace-123');
-console.log('SOURCE/ structure initialized');
-```
-
-#### validateSourceStructure()
-
-```typescript
-async validateSourceStructure(workspaceId: string): Promise<SourceValidation>
-```
-
-**Input:**
-
-- `workspaceId: string` - Workspace to validate SOURCE/ structure
-
-**Output:** `Promise<SourceValidation>` - Validation results with errors/warnings
-
-**Side Effects:** None (read-only operation)
-
-**Usage:**
-
-```typescript
-const validation = await sourceManager.validateSourceStructure('workspace-123');
-if (!validation.isValid) {
-  console.error('SOURCE/ validation errors:', validation.errors);
-}
-console.log(`Found ${validation.fileCount} files, ${validation.totalSize} bytes`);
-```
-
-#### getSourceDirectoryStats()
-
-```typescript
-async getSourceDirectoryStats(workspaceId: string): Promise<SourceStats>
-```
-
-**Input:**
-
-- `workspaceId: string` - Workspace to analyze SOURCE/ statistics
-
-**Output:** `Promise<SourceStats>` - Detailed statistics about SOURCE/ directory
-
-**Side Effects:** None (read-only operation)
-
-**Usage:**
-
-```typescript
-const stats = await sourceManager.getSourceDirectoryStats('workspace-123');
-console.log(`Total: ${stats.totalFiles} files`);
-console.log(`Text sources: ${stats.directories.text}`);
-console.log(`Scripts: ${stats.directories.scripts}`);
-console.log(`Extensions: ${stats.directories.extensions}`);
-```
-
 ## Type Definitions
 
 ```typescript
@@ -226,26 +131,6 @@ interface SourceFileInfo {
   type: 'settings' | 'text' | 'script' | 'extension' | 'other';
   lastModified?: Date; // Last modification time (if available)
 }
-
-interface SourceValidation {
-  isValid: boolean; // Overall validation status
-  errors: string[]; // Critical errors that prevent functionality
-  warnings: string[]; // Non-critical issues
-  fileCount: number; // Total number of SOURCE/ files
-  totalSize: number; // Total size of SOURCE/ directory in bytes
-  hasSettings: boolean; // Whether settings.json exists
-}
-
-interface SourceStats {
-  totalFiles: number; // Total file count
-  totalSize: number; // Total size in bytes
-  directories: {
-    text: number; // Files in SOURCE/text/
-    scripts: number; // Files in SOURCE/scripts/
-    extensions: number; // Files in SOURCE/extensions/
-  };
-  hasSettingsFile: boolean; // Whether settings.json exists
-}
 ```
 
 ## Common Integration Patterns
@@ -253,20 +138,13 @@ interface SourceStats {
 ### EPUB Packaging with the source
 
 ```typescript
-import { SourceManager } from '$lib/source';
 import { EPUBPackager } from '$lib/epub';
 import { FileStorageAPI } from '$lib/storage';
 
 // Package workspace to EPUB with its source
 async function packageEPUBWithSource(workspaceId: string) {
   const storage = new FileStorageAPI();
-  const sourceManager = new SourceManager(storage);
   const packager = new EPUBPackager(storage);
-
-  // Check if workspace has SOURCE/ files
-  if (await sourceManager.hasSourceFiles(workspaceId)) {
-    console.log('Including the SOURCE/ folder in the EPUB package');
-  }
 
   // Package normally - EPUBPackager adds SOURCE/, its README and the link
   const result = await packager.packageWorkspace(workspaceId);
@@ -277,7 +155,6 @@ async function packageEPUBWithSource(workspaceId: string) {
 ### EPUB Unpacking with the source
 
 ```typescript
-import { SourceManager } from '$lib/source';
 import { EPUBUnpacker } from '$lib/epub';
 import { Zip } from '$lib/zip';
 
@@ -285,48 +162,11 @@ import { Zip } from '$lib/zip';
 async function unpackEPUBWithSource(epubBuffer: ArrayBuffer, workspaceId: string) {
   const zip = new Zip(epubBuffer);
   const storage = new FileStorageAPI();
-  const sourceManager = new SourceManager(storage);
   const unpacker = new EPUBUnpacker(storage);
 
   // Unpack normally - EPUBUnpacker imports a SOURCE/ folder, or a root SEED.zip /
   // SOURCE.zip, through importSourceEntries
-  const result = await unpacker.extractToWorkspace(zip, workspaceId, 'OEBPS/content.opf');
-
-  // Validate SOURCE/ structure if it was extracted
-  if (await sourceManager.hasSourceFiles(workspaceId)) {
-    const validation = await sourceManager.validateSourceStructure(workspaceId);
-    console.log('SOURCE/ validation:', validation);
-  }
-
-  return result;
-}
-```
-
-### New Workspace Creation
-
-```typescript
-import { SourceManager } from '$lib/source';
-import { WorkspaceManager } from '$lib/workspace';
-
-// Create new workspace with SOURCE/ structure
-async function createWorkspaceWithSource(metadata: EPUBMetadata) {
-  const storage = new FileStorageAPI();
-  const sourceManager = new SourceManager(storage);
-  const workspaceManager = new WorkspaceManager(storage);
-
-  // Create workspace with EPUB structure
-  const workspaceId = await workspaceManager.createWorkspace(metadata);
-
-  // Initialize SOURCE/ structure
-  await sourceManager.initializeSourceStructure(workspaceId);
-
-  // Verify initialization
-  const validation = await sourceManager.validateSourceStructure(workspaceId);
-  if (!validation.isValid) {
-    throw new Error(`SOURCE/ initialization failed: ${validation.errors.join(', ')}`);
-  }
-
-  return workspaceId;
+  return unpacker.extractToWorkspace(zip, workspaceId, 'OEBPS/content.opf');
 }
 ```
 
@@ -340,10 +180,6 @@ async function manageSourceDirectory(workspaceId: string) {
   const storage = new FileStorageAPI();
   const sourceManager = new SourceManager(storage);
 
-  // Get current statistics
-  const stats = await sourceManager.getSourceDirectoryStats(workspaceId);
-  console.log('Current SOURCE/ stats:', stats);
-
   // List all SOURCE/ files
   const files = await sourceManager.listSourceFiles(workspaceId);
 
@@ -355,12 +191,6 @@ async function manageSourceDirectory(workspaceId: string) {
   console.log(`Text sources: ${textFiles.length}`);
   console.log(`Scripts: ${scriptFiles.length}`);
   console.log(`Extensions: ${extensionFiles.length}`);
-
-  // Validate structure
-  const validation = await sourceManager.validateSourceStructure(workspaceId);
-  if (validation.warnings.length > 0) {
-    console.warn('SOURCE/ warnings:', validation.warnings);
-  }
 }
 ```
 

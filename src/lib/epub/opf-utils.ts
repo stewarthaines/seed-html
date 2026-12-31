@@ -1326,25 +1326,6 @@ export class OPFUtils {
   </rootfiles>
 </container>`;
   }
-
-  /**
-   * Validates that manifest and spine are consistent
-   */
-  static validateManifestSpineConsistency(manifest: ManifestItem[], spine: SpineItem[]): string[] {
-    const errors: string[] = [];
-    const manifestIds = new Set(manifest.map(item => item.id));
-
-    // Check that all spine items reference existing manifest items
-    spine.forEach((spineItem, index) => {
-      if (!manifestIds.has(spineItem.idref)) {
-        errors.push(
-          `Spine item ${index} references non-existent manifest item: ${spineItem.idref}`
-        );
-      }
-    });
-
-    return errors;
-  }
 }
 
 // Type-safe helper functions for metadata field access

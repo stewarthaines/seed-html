@@ -10,9 +10,7 @@ export const TEST_WORKSPACE_IDS = {
   MINIMAL: 'workspace-minimal',
   COMPLETE: 'workspace-complete',
   LARGE: 'workspace-large',
-  CONFLICTED: 'workspace-conflicted',
   CORRUPTED: 'workspace-corrupted',
-  CACHE_TEST: 'extensions-cache',
 } as const;
 
 // Sample extension files for testing
@@ -168,52 +166,6 @@ export function createCompleteWorkspace(): Record<string, string | ArrayBuffer> 
   return files;
 }
 
-// Workspace with conflicting extension names
-export function createConflictedWorkspace(): Record<string, string | ArrayBuffer> {
-  return {
-    // markdown-it with DIFFERENT content than what's in cache (creates conflict)
-    'SOURCE/extensions/markdown-it/markdown-it.min.js': `// MODIFIED version of markdown-it
-(function() { 
-  window.markdownit = function() { 
-    return { render: function(text) { return '<p>MODIFIED: ' + text + '</p>'; } }; 
-  }; 
-})();`,
-    'SOURCE/extensions/markdown-it/LICENSE.txt': 'MODIFIED license text',
-
-    // Another extension that should cache successfully
-    'SOURCE/extensions/prism/prism.min.js': SAMPLE_EXTENSIONS.PRISM_JS.files['prism.min.js'],
-
-    // Different extension with different name
-    'SOURCE/extensions/markdown-it-v2/markdown-it.min.js': `// Different version of markdown-it
-(function() { 
-  window.markdownit = function() { 
-    return { render: function(text) { return '<p>' + text + '</p>'; } }; 
-  }; 
-})();`,
-    'SOURCE/extensions/markdown-it-v2/LICENSE.txt': 'Different license text',
-  };
-}
-
-// Cache with pre-populated extensions
-export function createPopulatedCache(): Record<string, string | ArrayBuffer> {
-  const files: Record<string, string | ArrayBuffer> = {};
-
-  // Add some extensions to cache
-  const cachedExtensions = [
-    SAMPLE_EXTENSIONS.MARKDOWN_IT,
-    SAMPLE_EXTENSIONS.HIGHLIGHT_JS,
-    SAMPLE_EXTENSIONS.PRISM_JS,
-  ];
-
-  for (const extension of cachedExtensions) {
-    for (const [filename, content] of Object.entries(extension.files)) {
-      files[`${extension.name}/${filename}`] = content;
-    }
-  }
-
-  return files;
-}
-
 // Empty workspace structure
 export function createEmptyWorkspace(): Record<string, string> {
   return {};
@@ -337,7 +289,6 @@ export function validateFileContent(
 export const PERFORMANCE_LIMITS = {
   MAX_EXTENSION_SIZE: 10 * 1024 * 1024, // 10MB
   MAX_EXTENSIONS_PER_WORKSPACE: 100,
-  MAX_CACHE_SIZE: 100 * 1024 * 1024, // 100MB
   OPERATION_TIMEOUT: 5000, // 5 seconds
   BATCH_OPERATION_TIMEOUT: 30000, // 30 seconds
 } as const;
