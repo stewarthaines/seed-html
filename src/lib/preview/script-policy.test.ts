@@ -21,7 +21,9 @@ describe('a held document', () => {
     const { html } = hold(page('<title>t</title>'));
     const first = parse(html).head.firstElementChild!;
     expect(first.getAttribute('http-equiv')).toBe('Content-Security-Policy');
-    expect(first.getAttribute('content')).toBe("script-src 'nonce-N1'; object-src 'none'");
+    expect(first.getAttribute('content')).toBe(
+      `script-src 'nonce-N1'; object-src 'none'; frame-src ${location.origin}/__book/`
+    );
   });
 
   it('gives the nonce to allowed and own scripts only', () => {
@@ -44,12 +46,11 @@ describe('a held document', () => {
     expect(parse(html).querySelector('[nonce]')).toBeNull();
   });
 
-  it('has nothing to ask about in prose, data blocks and another site’s frame', () => {
+  it('has nothing to ask about in prose and data blocks', () => {
     const { found } = hold(
       page(
         '<script type="application/json">{}</script>',
-        '<p>onload= and javascript: and &lt;script&gt;</p><a href="x.xhtml">x</a>' +
-          '<iframe src="https://video.example/1"></iframe>'
+        '<p>onload= and javascript: and &lt;script&gt;</p><a href="x.xhtml">x</a>'
       )
     );
     expect(found).toBe(false);
@@ -63,6 +64,7 @@ describe('a held document', () => {
     '<a href=" java\nscript:x()">x</a>',
     '<iframe srcdoc="x"></iframe>',
     '<iframe src="page.xhtml"></iframe>',
+    '<iframe src="https://video.example/1"></iframe>',
     '<object data="a.svg"></object>',
   ])('asks about %s', markup => {
     expect(hold(page('', markup)).found).toBe(true);

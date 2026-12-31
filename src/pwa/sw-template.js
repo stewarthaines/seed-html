@@ -20,6 +20,9 @@ const DEV = CACHE_VERSION.startsWith('dev-');
 // process/PREVIEW_SERVED_BOOK.md). The relay is shared with the reader's
 // worker (read-sw-template.js) and inlined here by the build.
 const BOOK_ROUTE = '/__book/';
+// With a held book's documents, beside its scripts: no plugins, and only pages
+// of a book in frames. The same as heldPolicy() in script-policy.ts.
+const HELD_SOURCES = `object-src 'none'; frame-src ${self.location.origin}${BOOK_ROUTE}`;
 
 // @include book-relay.js
 
@@ -146,7 +149,7 @@ self.addEventListener('fetch', event => {
       const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
         byte.toString(16).padStart(2, '0')
       ).join('');
-      headers['Content-Security-Policy'] = `script-src 'nonce-${nonce}'; object-src 'none'`;
+      headers['Content-Security-Policy'] = `script-src 'nonce-${nonce}'; ${HELD_SOURCES}`;
       root = `<html data-seed-nonce="${nonce}">`;
     }
     event.respondWith(
@@ -162,7 +165,7 @@ self.addEventListener('fetch', event => {
         bookFileResponse(
           request,
           reply,
-          reply.policy || (reply.open ? null : "script-src 'none'; object-src 'none'")
+          reply.policy || (reply.open ? null : `script-src 'none'; ${HELD_SOURCES}`)
         )
       )
     );

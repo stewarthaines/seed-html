@@ -25,5 +25,9 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
   // distribution of the app, so it should be called SEED.html.
   const headers = new Headers(response.headers);
   headers.set('Content-Disposition', 'inline; filename="SEED.html"');
+  // The editor is a page of its own, never part of another page. Not
+  // `frame-ancestors`: in WebKit the app's own blob: frames take on the page's
+  // policy, and the transform frame would be refused.
+  headers.set('X-Frame-Options', 'DENY');
   return new Response(response.body, { status: response.status, headers });
 }

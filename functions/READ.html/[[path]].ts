@@ -52,6 +52,9 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
   // normal rendering.
   const headers = new Headers(response.headers);
   headers.set('Content-Disposition', 'inline; filename="READ.html"');
+  // The installed app shows the reader in a frame (ReaderOverlay.svelte).
+  // The header is the one the editor's page explains (SEED.html.ts).
+  headers.set('X-Frame-Options', 'SAMEORIGIN');
   const page = new Response(response.body, { status: response.status, headers });
   // The reader ships no icon of its own (the host supplies it), so name this
   // site's for a page opened in a tab. Navigations only: Package as READ.html

@@ -12,6 +12,7 @@
  * The policy never gains 'unsafe-inline', 'unsafe-eval' or 'strict-dynamic':
  * without them a known script can't be used to run something the book supplies.
  */
+import { BOOK_ROUTE } from '../book-server/book-server.js';
 import { randomUUID } from '../utils/uuid.js';
 import knownScriptHashes from './known-scripts.json';
 
@@ -55,8 +56,15 @@ export function newNonce(): string {
   return randomUUID().replace(/-/g, '');
 }
 
+/**
+ * What a held book's document may run and show in frames: scripts with the
+ * nonce, and pages of a served book. The reader-engine preview shows the
+ * chapter itself in such a frame. The worker sends the same (sw-template.js).
+ */
 export function heldPolicy(nonce: string): string {
-  return `script-src 'nonce-${nonce}'; object-src 'none'`;
+  const { protocol, origin } = globalThis.location;
+  const frames = protocol.startsWith('http') ? origin + BOOK_ROUTE : "'none'";
+  return `script-src 'nonce-${nonce}'; object-src 'none'; frame-src ${frames}`;
 }
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -152,15 +160,6 @@ function isJavascriptUrl(value: string): boolean {
   return /^javascript:/i.test(value.replace(/[\u0000-\u0020]/g, ''));
 }
 
-function isRemote(url: string): boolean {
-  try {
-    const { protocol, origin } = new URL(url);
-    return protocol.startsWith('http') && origin !== globalThis.location?.origin;
-  } catch {
-    return false;
-  }
-}
-
 /** Whether the document has anything, scripts aside, that the policy stops. */
 function hasOtherActiveContent(doc: Document): boolean {
   for (const element of Array.from(doc.querySelectorAll('*'))) {
@@ -170,11 +169,7 @@ function hasOtherActiveContent(doc: Document): boolean {
       if (URL_ATTRIBUTES.includes(name) && isJavascriptUrl(attr.value)) return true;
     }
   }
-  if (doc.querySelector('object[data], embed[src], iframe[srcdoc]')) return true;
-  // Another site's page keeps its own origin; one of the book's would not.
-  return Array.from(doc.querySelectorAll('iframe[src]')).some(
-    frame => !isRemote(frame.getAttribute('src') ?? '')
-  );
+  return doc.querySelector('object[data], embed[src], iframe[srcdoc], iframe[src]') !== null;
 }
 
 export interface HoldOptions {

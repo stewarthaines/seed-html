@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In Picklets, a background can keep going: a road or a pond moves on with every drag, and stays where the reader left it.
 
+### Changed
+
+- In a book that asks before running its scripts, videos and other pages embedded from the web also wait until you choose Run scripts.
+- SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
+
 ### Fixed
 
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
