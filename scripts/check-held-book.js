@@ -178,6 +178,8 @@ if (mode === 'http')
   await page
     .waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 25000 })
     .catch(() => problems.push('no service worker took control'));
+// Leaving while the app is still fetching is an error of its own in WebKit.
+await page.waitForLoadState('networkidle');
 await page.goto(`${app}?book=${encodeURIComponent(`${origin}/hostile.epub`)}`);
 if (!(await page.waitForSelector('iframe.preview-iframe', { timeout: 15000 }).catch(() => null))) {
   problems.push((await page.evaluate(() => document.body.innerText)).slice(0, 300));
