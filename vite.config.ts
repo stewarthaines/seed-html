@@ -11,6 +11,7 @@ import checker from "vite-plugin-checker";
 import packageJson from "./package.json";
 import { isDomTransformStage } from "./src/lib/extensions/stages.js";
 import { readerWorkerVersion, workerSource } from "./src/pwa/worker-build.js";
+import { minifyEmbedded } from "./build-scripts/minify-embedded.js";
 
 const dirname =
   typeof __dirname !== "undefined"
@@ -75,6 +76,7 @@ export default defineConfig({
       },
     }),
     svelte(),
+    { ...minifyEmbedded(), apply: 'build' },
     // Inject the i18n bundle anchor. The base build carries NO catalog bytes —
     // English resolves from msgids, other locales arrive over http (locales/
     // sidecar) or are spliced into this exact assignment when the app embeds a
