@@ -32,6 +32,14 @@
     }).join(' ');
   }
 
+  // A picture has no size until it has loaded, nor while the page is hidden, which is how
+  // READ.html loads one.
+  function whenSized(img, fit) {
+    fit();
+    img.addEventListener('load', fit);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(img);
+  }
+
   function setUp(picklet) {
     if (picklet.querySelector('.picklet-thumb')) return;
     var t = 0;
@@ -65,8 +73,7 @@
     if (held) {
       picklet.style.setProperty('--way-x', way[0]);
       picklet.style.setProperty('--way-y', way[1]);
-      fit();
-      held.addEventListener('load', fit);
+      whenSized(held, fit);
     }
 
     function show(value) {

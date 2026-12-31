@@ -3,7 +3,7 @@
  * editor share, and the page the transform draws (process/PICKLETS_EXTENSION.md).
  * The scripts are loaded from the extension, as the transform frame loads them.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'fs';
 
 type Place = { x: number; y: number; turn?: number };
@@ -350,6 +350,30 @@ describe('the picture to drag', () => {
     expect(notes(draw('background 0,0 > 5,5 drag\nface-2 0,0 > 9,9 drag'))).toEqual([
       'Line 2: another picture is already the one to drag.',
     ]);
+  });
+
+  it('is measured again when a page that loaded hidden is shown', () => {
+    const shown: (() => void)[] = [];
+    class Observer {
+      constructor(tell: () => void) {
+        shown.push(tell);
+      }
+      observe() {}
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    document.body.replaceChildren(document.importNode(draw('face-2 100,300 > 0,300 drag'), true));
+    let size = 0;
+    Object.defineProperties(document.querySelector('img')!, {
+      offsetWidth: { get: () => size },
+      offsetHeight: { get: () => size },
+    });
+    new Function(file('picklets.js'))();
+    const thumb = document.querySelector<HTMLElement>('.picklet-thumb')!;
+    expect(thumb.style.width).toBe('44px');
+    size = 150;
+    shown.forEach(tell => tell());
+    expect([thumb.style.width, thumb.style.left]).toEqual(['150px', '100px']);
+    vi.unstubAllGlobals();
   });
 
   it.each([
