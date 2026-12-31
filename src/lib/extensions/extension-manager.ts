@@ -17,6 +17,7 @@ import type { EPUBSettings, TransformOption } from '../services/settings/setting
 import {
   resolveExtensionFileUrl,
   asTemplates,
+  webAddress,
   type ExtensionCatalogEntry,
   type ExtensionTemplates,
   type GeneratorManifest,
@@ -734,7 +735,7 @@ export class ExtensionManager {
           `SOURCE/extensions/${extensionName}/extension.json`
         )
       );
-      if (typeof meta?.url === 'string' && meta.url) url = meta.url;
+      url = webAddress(meta?.url);
     } catch {
       // No manifest — url stays undefined.
     }

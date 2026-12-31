@@ -310,6 +310,20 @@ describe('ExtensionManager.importCatalogExtension', () => {
   });
 });
 
+describe('ExtensionManager.listWorkspaceExtensions', () => {
+  it.each([
+    ['https://x.example/', 'https://x.example/'],
+    ['mailto:a@b.example', undefined],
+  ])('gives an extension’s website when it is a web address: %s', async (url, expected) => {
+    const { api } = makeFileStorage({
+      'SOURCE/extensions/prism/prism.js': 'LIB',
+      'SOURCE/extensions/prism/extension.json': JSON.stringify({ id: 'prism', url }),
+    });
+    const [extension] = await new ExtensionManager(api).listWorkspaceExtensions('ws');
+    expect(extension.url).toBe(expected);
+  });
+});
+
 describe('ExtensionManager.getExtensionChapterText', () => {
   const baseEntry = {
     id: 'djot',

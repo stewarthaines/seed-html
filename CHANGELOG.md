@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
 - Signing in to a storage provider works only with secure (https) addresses.
+- An extension's website link shows only when it leads to a web page.
 
 ## [0.39.0] - 2026-12-31
 

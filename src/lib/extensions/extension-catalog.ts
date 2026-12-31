@@ -172,6 +172,15 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 const asString = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+/** A website address the app can link to: http or https, or nothing. */
+export function webAddress(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  try {
+    return /^https?:$/.test(new URL(v).protocol) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const asStringArray = (v: unknown): string[] => (isStringArray(v) ? v : []);
 
 /** Keep only well-formed asset entries (string file + string target). */
@@ -329,7 +338,7 @@ export function normalizeCatalogEntry(value: unknown): ExtensionCatalogEntry | n
     name: e.name,
     description: asString(e.description),
     category: asString(e.category),
-    url: asString(e.url),
+    url: webAddress(e.url),
     license: asString(e.license),
     scripts: asScriptArray(e.scripts),
     domTransforms: asStringArray(e.domTransforms),
