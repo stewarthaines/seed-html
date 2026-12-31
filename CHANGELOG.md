@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- In Picklets, a background can keep going: a road or a pond moves on with every drag, and stays where the reader left it.
+
+### Fixed
+
+- In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
+
 ## [0.39.0] - 2026-12-31
 
 ### Added

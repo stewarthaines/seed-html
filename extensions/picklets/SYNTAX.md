@@ -22,6 +22,7 @@ One line is one layer. **The first line is at the back.** The parts of a line, i
 - `> 86,9 turn 0`: place and turn at the end of the drag. Without it the layer stays still; without `turn`, it keeps its opening turn. More of them are more poses, evenly spaced: `turn 0 > 90,10 turn 20 > 90,10 turn 0` goes there and back. Each needs its place.
 - `pivot 72,131`: the point the picture turns about, in pixels from the picture's own top left corner. Without it, its middle.
 - `faded 0.58`: how opaque it is, from 0 to 1. It doesn't change during the drag.
+- `onward`: every drag takes the picture further, and it never comes back. See Going onward, below.
 - `drag`: the reader drags this picture. See The thumb, below.
 - `"Words"`: the text in the picture, for readers who can't see it. Give it for every picture of words. Pictures without it are treated as decoration.
 
@@ -65,7 +66,26 @@ thumb 500,690 > 0,690 drag "Drag to the left"
 
 Without `drag`, the reader drags the 100 by 100 pixel square in the page's **bottom right corner**, 200 pixels to the left, and nothing is drawn there.
 
-Letting go part way springs everything back; letting go at the end turns the page.
+Letting go part way springs everything back; letting go at the end turns the page, unless a picture goes `onward`.
+
+## Going onward
+
+`onward` is for a road, a pond or a sky that goes by while the reader drags again and again:
+
+````
+``` picklet
+road 0,600 > -300,600 onward
+walker 200,300 > 200,290
+thumb 500,690 > 0,690 drag "Drag to the left to walk"
+```
+````
+
+- **The end place is one whole drag from the start**: here, 300 to the left. Dragging back or letting go leaves the road where it got to, and everything else springs back. A quick drag, let go or run into the end, drifts on a little.
+- **The picture repeats**, end to end along the way it goes, across the whole page. Its two ends have to match, and there is no gap unless the picture has clear space at an end.
+- **Use a JPEG or PNG, not an SVG.** Safari and Apple Books show a thin line where an SVG repeats.
+- **Straight across or straight up and down**, with no turning. It can't be the picture to drag, or be `on` another or have others on it.
+- **The page doesn't turn by itself**, even from the end of the drag. The reader turns it the usual way.
+- With `frames` it goes in steps too, and doesn't drift.
 
 ## Good to know
 
@@ -78,4 +98,5 @@ The extension also has a visual editor: **Edit Picklet** above the chapter text 
 
 - **Pinned to** pins a picture to another, and leaves it where it is on the page. **Point to it** places its pin.
 - **Add pose** gives the chosen picture, and everything it is pinned with, a pose between its start and end. The poses are then on a strip under the page, where Page Up and Page Down go from one to the next, and **Ghost** shows the pose before. Other pictures keep their start and end, unless **Poses of its own** is on.
+- **Keeps going** is `onward`. The editor shows one drag of it; the preview shows it going on.
 - **Copy** takes a picture with everything pinned to it.

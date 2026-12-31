@@ -91,6 +91,7 @@ const MARKUP = `
         <button type="button" id="middle">Middle</button>
         <button type="button" id="place-pin" aria-pressed="false">Point to it</button></div>
       <label class="tick"><input type="checkbox" id="drag"> The reader drags this</label>
+      <label class="tick"><input type="checkbox" id="onward"> Keeps going</label>
       <label class="wide">Pinned to <select id="on"></select></label>
       <button type="button" id="own" aria-pressed="false" hidden>Poses of its own</button>
       <div class="row"><b id="faded">Faded</b>
@@ -609,6 +610,7 @@ function startEditor(port) {
       const taking = many ? lines.filter(other => other.layer && posed(other.layer)) : withChildren(root);
       for (const other of taking) {
         setPlaces(other.layer, pickletPoses.add(pickletPoses.spread(other.layer, many || 2), at));
+        delete other.layer.onward;
         other.changed = true;
       }
     });
@@ -659,7 +661,10 @@ function startEditor(port) {
     edit(null, () => {
       const places = placesIn(line.layer);
       if (posed(line.layer)) setPlaces(line.layer, [places[0], places[places.length - 1]]);
-      else setPlaces(line.layer, pickletPoses.spread(line.layer, poseCount()));
+      else {
+        setPlaces(line.layer, pickletPoses.spread(line.layer, poseCount()));
+        delete line.layer.onward;
+      }
       line.changed = true;
     });
   };
@@ -733,9 +738,19 @@ function startEditor(port) {
     $('start-row').hidden = $('end-row').hidden = own;
     $('pose-name').textContent = reach === 'every' ? 'Every pose' : `Pose ${poseNow() + 1}`;
     $('drag').checked = !!line.layer.drag;
-    const way = pickletNotation.wayOf(line.layer);
+    const way = line.layer.onward
+      ? { error: 'a picture that keeps going can’t be the one to drag' }
+      : pickletNotation.wayOf(line.layer);
     $('drag').disabled = !line.layer.drag && !!way.error;
     $('drag').parentElement.title = way.error ? `${way.error[0].toUpperCase()}${way.error.slice(1)}.` : '';
+    const onward = childrenOf(line).length
+      ? { error: 'a picture with others pinned to it can’t go onward' }
+      : pickletNotation.onwardOf(line.layer);
+    $('onward').checked = !!line.layer.onward;
+    $('onward').disabled = !line.layer.onward && !!onward.error;
+    $('onward').parentElement.title = onward.error
+      ? `${onward.error[0].toUpperCase()}${onward.error.slice(1)}.`
+      : 'Every drag takes it further. The picture repeats, end to end.';
     $('own').hidden = many === 0;
     $('own').setAttribute('aria-pressed', String(own));
     $('place-pin').setAttribute('aria-pressed', String(pinning));
@@ -758,7 +773,7 @@ function startEditor(port) {
     const taken = withChildren(line);
     const names = layers().map(layer => layer.image);
     const free = lines
-      .filter(other => other.layer && !taken.has(other))
+      .filter(other => other.layer && !other.layer.onward && !taken.has(other))
       .map(other => other.layer.image)
       .filter(name => names.filter(other => other === name).length === 1)
       .reverse();
@@ -778,6 +793,7 @@ function startEditor(port) {
     else {
       line.layer.on = name;
       delete line.layer.drag;
+      delete line.layer.onward;
     }
     const to = frameAround(line, slid);
     const pivot = pivotOf(line.layer);
@@ -804,6 +820,13 @@ function startEditor(port) {
         else delete line.layer.drag;
         line.changed = true;
       }
+    });
+  $('onward').onchange = ({ target }) =>
+    edit(null, () => {
+      const line = chosenLine();
+      if (target.checked) line.layer.onward = true;
+      else delete line.layer.onward;
+      line.changed = true;
     });
   $('place-pin').onclick = () => {
     pinning = !pinning;
@@ -1010,7 +1033,7 @@ function startEditor(port) {
     const { kind, id, before, textBefore } = drag;
     drag = null;
     if (kind === 'try') {
-      if (slid < 1) springBack();
+      if (slid < 1 || layers().some(layer => layer.onward)) springBack();
       return;
     }
     const line = lineOf(id);
