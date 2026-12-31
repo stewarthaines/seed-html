@@ -9,8 +9,8 @@ const framing = async (respond: typeof editor, path: string) =>
   );
 
 describe('where the pages may be framed', () => {
-  it('the editor nowhere, the reader on its own site', async () => {
+  it('the editor nowhere, the reader on any site', async () => {
     expect(await framing(editor, '/SEED.html')).toBe('DENY');
-    expect(await framing(reader, '/READ.html')).toBe('SAMEORIGIN');
+    expect(await framing(reader, '/READ.html')).toBeNull();
   });
 });

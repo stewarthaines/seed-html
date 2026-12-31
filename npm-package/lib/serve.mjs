@@ -67,8 +67,8 @@ export function serve(argv) {
 
     // Mirror the hosted site's branded routes (Cloudflare Pages Functions in
     // functions/): the app lives at /SEED.html, the reader at /READ.html, and
-    // a saved copy of either page should be named like the product it is. Only
-    // this site may show the reader in a frame, and nothing the editor.
+    // a saved copy of either page should be named like the product it is. Any
+    // page may show the reader in a frame, and none the editor.
     if (path === '/') {
       res.writeHead(302, { location: '/SEED.html' + url.search }).end();
       return;
@@ -79,13 +79,13 @@ export function serve(argv) {
     }
     const branded = {
       '/SEED.html': { asset: 'index.html', filename: 'SEED.html', framing: 'DENY' },
-      '/READ.html': { asset: 'read/READ.html', filename: 'READ.html', framing: 'SAMEORIGIN' },
+      '/READ.html': { asset: 'read/READ.html', filename: 'READ.html' },
     }[path];
     if (branded) {
       res.writeHead(200, {
         'content-type': MIME['.html'],
         'content-disposition': `inline; filename="${branded.filename}"`,
-        'x-frame-options': branded.framing,
+        ...(branded.framing && { 'x-frame-options': branded.framing }),
         'cache-control': 'no-cache',
       });
       createReadStream(join(DIST, branded.asset)).pipe(res);

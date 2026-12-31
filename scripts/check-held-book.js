@@ -4,7 +4,8 @@
  * Every part of the book that can carry script tries to read a planted key from
  * the app's page. None may get it, in any preview or PDF, until the author
  * chooses Run scripts; then the scripts must run, or the check proves nothing.
- * Nor may a held book show the app's own pages in a frame.
+ * Nor may a held book show the app's own pages in a frame. Another site may
+ * show the reader in one, and never the editor.
  *
  *   npm run build && npm run check:held-book -- [chromium|firefox|webkit] [file]
  *
@@ -97,7 +98,7 @@ const epub = Buffer.from(
 
 const types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
 // As the hosted site answers them; the worker won't install without all three.
-const framing = { '/': 'DENY', '/SEED.html': 'DENY', '/READ.html': 'SAMEORIGIN' };
+const framing = { '/': 'DENY', '/SEED.html': 'DENY' };
 const pages = { '/': 'index.html', '/SEED.html': 'index.html', '/READ.html': 'read/READ.html' };
 const server = http.createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://x');
@@ -106,6 +107,12 @@ const server = http.createServer((request, response) => {
   if (pathname === '/framing.html') {
     response.setHeader('Content-Type', 'text/html');
     return void response.end('<iframe src="/index.html"></iframe>');
+  }
+  if (pathname === '/other-site.html') {
+    response.setHeader('Content-Type', 'text/html');
+    return void response.end(
+      ['READ', 'SEED'].map(name => `<iframe src="${origin}/${name}.html"></iframe>`).join('')
+    );
   }
   const file = path.join(dist, pages[pathname] ?? pathname);
   if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
@@ -297,6 +304,17 @@ if (mode === 'http') {
     .waitFor()
     .catch(() => problems.push('the framed app did not offer its link'));
   if (await framed.getByRole('button').count()) problems.push('the app started in a frame');
+  // A different host, so a different site to the browser.
+  step = 'embedded on another site';
+  await page.goto(`${origin.replace('localhost', '127.0.0.1')}/other-site.html`);
+  await page
+    .frameLocator('iframe >> nth=0')
+    .getByRole('button')
+    .first()
+    .waitFor()
+    .catch(() => problems.push('another site could not show the reader'));
+  if (await page.frameLocator('iframe >> nth=1').locator('#app').count())
+    problems.push('another site could show the editor');
 }
 
 clearTimeout(deadline);
