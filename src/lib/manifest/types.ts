@@ -65,19 +65,3 @@ export interface ValidationResult {
   severity: 'error' | 'warning';
   itemId?: string; // For item-specific validation errors
 }
-
-// Media type categorization system
-export interface MediaTypeCategories {
-  text: MediaTypeDefinition[];
-  image: MediaTypeDefinition[];
-  audio: MediaTypeDefinition[];
-  video: MediaTypeDefinition[];
-  application: MediaTypeDefinition[];
-}
-
-interface MediaTypeDefinition {
-  mediaType: string;
-  extensions: string[];
-  description: string;
-  isEpubCore?: boolean; // Whether it's a core EPUB media type
-}

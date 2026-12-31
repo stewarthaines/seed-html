@@ -57,14 +57,8 @@ interface IManifestManager {
 
 ```typescript
 class ManifestUtils {
-  static generateItemId(fileName: string): string;
   static detectMediaType(fileName: string, content?: ArrayBuffer): string;
-  static getMediaTypeCategories(): MediaTypeCategories;
-  static createBlobUrl(content: ArrayBuffer | string, mediaType: string): string;
-  static revokeBlobUrl(url: string): void;
-  static formatFileSize(bytes: number): string;
   static getFileExtension(fileName: string): string;
-  static sanitizeFileName(fileName: string): string;
 }
 ```
 

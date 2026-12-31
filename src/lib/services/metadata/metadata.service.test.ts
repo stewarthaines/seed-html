@@ -102,15 +102,6 @@ describe('MetadataService creators', () => {
   });
 });
 
-describe('MetadataService.loadMetadata', () => {
-  it('returns the metadata cached on the workspace state', () => {
-    const service = makeService();
-    const ws = makeWorkspace({ title: 'T', language: ['en'], identifier: 'id' });
-
-    expect(service.loadMetadata(ws)).toBe(ws.opf.metadata);
-  });
-});
-
 describe('MetadataService.updateField', () => {
   it('delegates a valid single-field update to the workspace service', async () => {
     const { service, updateMetadata } = makeServiceWithMock();

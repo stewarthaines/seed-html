@@ -14,12 +14,7 @@ import { ContentService } from './services/content/content.service.js';
 import { SettingsService } from './services/settings/settings.service.js';
 import { EPUBProcessor } from './services/epub/epub-processor.service.js';
 import { AudioClipService } from './audio/audio-clip.service.js';
-import type {
-  WorkspaceState,
-  WorkspaceInfo,
-  ChapterContent,
-} from './services/workspace/workspace.service.js';
-import { creatorName, primaryLanguage } from './epub/opf-utils.js';
+import type { WorkspaceState, WorkspaceInfo } from './services/workspace/workspace.service.js';
 import type { BookScripts } from './preview/book-scripts.svelte.js';
 import { workspaceIsReadOnly } from './source/source-utils.js';
 import { setReviewMode } from './track-changes/base-snapshot.js';
@@ -142,98 +137,12 @@ export class EnhancedAppState {
   // Computed Properties ($derived)
   // ============================================================================
 
-  // Workspace state derived values
-  get hasWorkspace(): boolean {
-    return this.workspace !== null;
-  }
-
-  get isWorkspaceReady(): boolean {
-    return this.initialized && this.workspace !== null;
-  }
-
   get currentWorkspaceId(): string | null {
     return this.workspace?.id || null;
   }
 
-  get workspaceInfo(): WorkspaceInfo | null {
-    if (!this.workspace) return null;
-
-    return {
-      id: this.workspace.id,
-      title: this.workspace.opf.metadata.title,
-      language: primaryLanguage(this.workspace.opf.metadata),
-      lastModified: new Date(), // Could be enhanced with actual timestamp
-      fileCount: this.workspace.opf.manifest.length,
-      totalSize: 0, // Could be enhanced with actual size calculation
-      author: creatorName(this.workspace.opf.metadata.creator?.[0]) || undefined,
-      hasError: false,
-      epubVersion: '3.0',
-    };
-  }
-
-  // Content derived values
-  get selectedChapter(): ChapterContent | null {
-    if (!this.workspace || !this.selectedChapterId) return null;
-
-    const manifestItem = this.workspace.opf.manifest.find(
-      item => item.id === this.selectedChapterId
-    );
-    if (!manifestItem) return null;
-
-    return {
-      id: manifestItem.id,
-      href: manifestItem.href,
-      xhtmlContent: '', // Will be loaded reactively
-      linear: true, // Could be determined from spine
-      mediaType: manifestItem.mediaType || 'application/xhtml+xml',
-    };
-  }
-
-  get navigationItems(): Array<{ id: string; title: string; href: string; order: number }> {
-    if (!this.workspace) return [];
-
-    return this.workspace.opf.spine.map((spineItem, index) => {
-      const manifestItem = this.workspace!.opf.manifest.find(item => item.id === spineItem.idref);
-      return {
-        id: spineItem.idref,
-        title: manifestItem?.id || `Chapter ${index + 1}`,
-        href: manifestItem?.href || '',
-        order: index,
-      };
-    });
-  }
-
-  get availableChapters(): Array<{ id: string; title: string; href: string }> {
-    if (!this.workspace) return [];
-
-    return this.workspace.opf.manifest
-      .filter(item => item.mediaType === 'application/xhtml+xml')
-      .map(item => ({
-        id: item.id,
-        title: item.id, // Could be enhanced with actual title extraction
-        href: item.href,
-      }));
-  }
-
-  // Settings derived values
-  get currentTheme(): 'light' | 'dark' | 'system' {
-    return this.globalSettings?.theme || 'system';
-  }
-
   get currentLocale(): string {
     return this.globalSettings?.locale || 'en';
-  }
-
-  get editorFontSize(): number {
-    return this.globalSettings?.editor_font_size || 14;
-  }
-
-  get isDraftMode(): boolean {
-    return (this.workspaceSettings?.draft_id || 0) > 0;
-  }
-
-  get currentDraftId(): number {
-    return this.workspaceSettings?.draft_id || 0;
   }
 
   // Infrastructure access for components
@@ -469,24 +378,6 @@ export class EnhancedAppState {
     }
   }
 
-  async saveWorkspace(): Promise<void> {
-    if (!this.workspace) {
-      throw new Error('No workspace to save');
-    }
-
-    try {
-      this.isLoading = true;
-      this.errorMessage = null;
-
-      this.workspace = await this.workspaceService.saveWorkspace(this.workspace);
-    } catch (error) {
-      this.errorMessage = `Failed to save workspace: ${error instanceof Error ? error.message : 'Unknown error'}`;
-      throw error;
-    } finally {
-      this.isLoading = false;
-    }
-  }
-
   async deleteWorkspace(workspaceId: string): Promise<void> {
     try {
       this.isLoading = true;
@@ -518,53 +409,6 @@ export class EnhancedAppState {
     this.persistSpineItemId(chapterId);
   }
 
-  selectManifestItem(itemId: string | null): void {
-    this.selectedManifestItemId = itemId;
-  }
-
-  // Content operations
-  async generateSampleContent(locale: string = 'en'): Promise<void> {
-    if (!this.workspace) {
-      throw new Error('No workspace loaded');
-    }
-
-    try {
-      this.isLoading = true;
-      this.errorMessage = null;
-
-      const sampleContent = await this.contentService.generateLocalizedContent(locale);
-
-      // Update workspace metadata with sample content
-      this.workspace.opf.metadata = {
-        ...this.workspace.opf.metadata,
-        ...sampleContent.metadata,
-      };
-
-      // Add sample chapters to manifest and spine
-      sampleContent.chapters.forEach((chapter, index) => {
-        const manifestItem = {
-          id: `chapter${index + 1}`,
-          href: `Text/${chapter.title}.xhtml`, // Use title instead of filename
-          mediaType: 'application/xhtml+xml',
-        };
-
-        this.workspace!.opf.manifest.push(manifestItem);
-        this.workspace!.opf.spine.push({
-          idref: manifestItem.id,
-          linear: true,
-        });
-      });
-
-      // Save the updated workspace
-      await this.saveWorkspace();
-    } catch (error) {
-      this.errorMessage = `Failed to generate sample content: ${error instanceof Error ? error.message : 'Unknown error'}`;
-      throw error;
-    } finally {
-      this.isLoading = false;
-    }
-  }
-
   // Settings operations
   private loadGlobalSettings(): void {
     try {
@@ -575,38 +419,12 @@ export class EnhancedAppState {
     }
   }
 
-  updateGlobalSettings(settings: Partial<GlobalSettings>): void {
-    if (!this.globalSettings) return;
-
-    const updatedSettings = { ...this.globalSettings, ...settings };
-
-    try {
-      this.settingsService.saveGlobalSettings(updatedSettings);
-      this.globalSettings = updatedSettings;
-    } catch (error) {
-      this.errorMessage = `Failed to save global settings: ${error instanceof Error ? error.message : 'Unknown error'}`;
-    }
-  }
-
   async loadWorkspaceSettings(workspaceId: string): Promise<void> {
     try {
       this.workspaceSettings = await this.settingsService.loadWorkspaceSettings(workspaceId);
     } catch (error) {
       console.warn('Failed to load workspace settings:', error);
       this.workspaceSettings = this.settingsService.getDefaultWorkspaceSettings();
-    }
-  }
-
-  async updateWorkspaceSettings(settings: Partial<WorkspaceSettings>): Promise<void> {
-    if (!this.workspace || !this.workspaceSettings) return;
-
-    const updatedSettings = { ...this.workspaceSettings, ...settings };
-
-    try {
-      await this.settingsService.saveWorkspaceSettings(this.workspace.id, updatedSettings);
-      this.workspaceSettings = updatedSettings;
-    } catch (error) {
-      this.errorMessage = `Failed to save workspace settings: ${error instanceof Error ? error.message : 'Unknown error'}`;
     }
   }
 
@@ -637,30 +455,6 @@ export class EnhancedAppState {
       setReviewMode(this.workspace.id, updatedSettings.track_changes ?? false);
     } catch (error) {
       this.errorMessage = `Failed to save EPUB settings: ${error instanceof Error ? error.message : 'Unknown error'}`;
-    }
-  }
-
-  // Draft mode operations
-  async incrementDraftId(): Promise<void> {
-    if (!this.workspace) return;
-
-    try {
-      const newDraftId = await this.settingsService.incrementDraftId(this.workspace.id);
-
-      if (this.workspaceSettings) {
-        this.workspaceSettings.draft_id = newDraftId;
-      }
-
-      // Update workspace title with draft info
-      const baseTitle = this.settingsService.extractDraftInfo(
-        this.workspace.opf.metadata.title
-      ).baseTitle;
-      this.workspace.opf.metadata.title = this.settingsService.generateDraftTitle(
-        baseTitle,
-        newDraftId
-      );
-    } catch (error) {
-      this.errorMessage = `Failed to increment draft ID: ${error instanceof Error ? error.message : 'Unknown error'}`;
     }
   }
 

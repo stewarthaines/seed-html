@@ -13,13 +13,10 @@ import {
   classifySourceFile,
   validateSourcePath,
   isSourceFile,
-  validateSettingsJson,
-  calculateDirectoryStats,
   sanitizeSourcePath,
   isSourceReadme,
 } from './source-utils.js';
-import type { SourceFileInfo, SourceValidation, SourceStats } from './types.js';
-import { DEFAULT_SOURCE_SETTINGS } from './types.js';
+import type { SourceFileInfo } from './types.js';
 import { BASE_PREFIX } from '../track-changes/base-snapshot.js';
 import {
   BASE_PATCH_SUFFIX,
@@ -229,21 +226,6 @@ export class SourceManager {
   }
 
   /**
-   * Check if workspace has SOURCE/ files
-   */
-  async hasSourceFiles(workspaceId: string): Promise<boolean> {
-    try {
-      const allFiles = await this.fileStorage.listFiles(workspaceId);
-      const sourceFiles = allFiles.filter(path => isSourceFile(path));
-
-      // Check for SOURCE files
-      return sourceFiles.length > 0;
-    } catch (error) {
-      throw new Error(`Failed to check SOURCE/ files: ${error}`);
-    }
-  }
-
-  /**
    * List all SOURCE/ files with metadata
    */
   async listSourceFiles(workspaceId: string): Promise<SourceFileInfo[]> {
@@ -274,98 +256,6 @@ export class SourceManager {
       return fileInfos;
     } catch (error) {
       throw new Error(`Failed to list SOURCE/ files: ${error}`);
-    }
-  }
-
-  /**
-   * Initialize SOURCE/ directory structure in workspace
-   */
-  async initializeSourceStructure(workspaceId: string): Promise<void> {
-    try {
-      // Create default settings.json if it doesn't exist
-      const settingsPath = 'SOURCE/settings.json';
-      if (!(await this.fileStorage.fileExists(workspaceId, settingsPath))) {
-        const defaultSettings = JSON.stringify(DEFAULT_SOURCE_SETTINGS, null, 2);
-        await this.fileStorage.writeTextFile(workspaceId, settingsPath, defaultSettings);
-      }
-
-      // Directory structure will be created implicitly when files are written to these paths
-    } catch (error) {
-      throw new Error(`Failed to initialize SOURCE/ structure: ${error}`);
-    }
-  }
-
-  /**
-   * Validate SOURCE/ directory structure
-   */
-  async validateSourceStructure(workspaceId: string): Promise<SourceValidation> {
-    const validation: SourceValidation = {
-      isValid: true,
-      errors: [],
-      warnings: [],
-      fileCount: 0,
-      totalSize: 0,
-      hasSettings: false,
-    };
-
-    try {
-      const allFiles = await this.fileStorage.listFiles(workspaceId);
-      const sourceFiles = allFiles.filter(path => isSourceFile(path));
-
-      validation.fileCount = sourceFiles.length;
-
-      // Calculate total size and check for settings.json
-      for (const filePath of sourceFiles) {
-        try {
-          const content = await this.fileStorage.readFile(workspaceId, filePath);
-          validation.totalSize += content.byteLength;
-
-          // Check settings.json
-          if (filePath === 'SOURCE/settings.json') {
-            validation.hasSettings = true;
-            const settingsContent = new TextDecoder().decode(content);
-            const settingsValidation = validateSettingsJson(settingsContent);
-
-            if (!settingsValidation.isValid) {
-              validation.isValid = false;
-              validation.errors.push(
-                ...settingsValidation.errors.map(e => `Invalid settings.json format: ${e}`)
-              );
-            }
-            validation.warnings.push(...settingsValidation.warnings);
-          }
-
-          // Check for unexpected files in root SOURCE/ directory
-          const relativePath = filePath.substring(7); // Remove 'SOURCE/'
-          if (!relativePath.includes('/') && filePath !== 'SOURCE/settings.json') {
-            validation.warnings.push(`Unexpected file in SOURCE/ root: ${relativePath}`);
-          }
-        } catch {
-          // Skip files that can't be read
-          continue;
-        }
-      }
-
-      // Warn about missing settings.json
-      if (!validation.hasSettings) {
-        validation.warnings.push('Missing settings.json file');
-      }
-    } catch (error) {
-      validation.isValid = false;
-      validation.errors.push(`Failed to validate SOURCE/ structure: ${error}`);
-    }
-
-    return validation;
-  }
-
-  /**
-   * Get detailed statistics about SOURCE/ directory
-   */
-  async getSourceDirectoryStats(workspaceId: string): Promise<SourceStats> {
-    try {
-      return await calculateDirectoryStats(this.fileStorage, workspaceId);
-    } catch (error) {
-      throw new Error(`Failed to get SOURCE/ directory statistics: ${error}`);
     }
   }
 }

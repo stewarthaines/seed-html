@@ -9,7 +9,6 @@ import type { FileStorageAPI } from '../../storage/index.js';
 import { EPUBUnpacker } from '../../epub/EPUBUnpacker.js';
 import { EPUBPackager } from '../../epub/EPUBPackager.js';
 import { OPFUtils } from '../../epub/opf-utils.js';
-import { Zip } from '../../zip/index.js';
 
 // Service error types
 export class EPUBProcessorError extends Error {
@@ -60,25 +59,6 @@ export class EPUBProcessor {
     }
   }
 
-  /**
-   * Validate EPUB structure from ZIP data
-   */
-  async validateEPUBStructure(
-    zipData: ArrayBuffer
-  ): Promise<import('../../epub/EPUBUnpacker.js').ValidationResult> {
-    try {
-      const zip = new Zip(zipData);
-      return await this.epubUnpacker.validateEPUBStructure(zip);
-    } catch (error) {
-      // Return validation failure instead of throwing
-      return {
-        isValid: false,
-        errors: [`Validation failed: ${error instanceof Error ? error.message : 'Unknown error'}`],
-        warnings: [],
-      };
-    }
-  }
-
   // ============================================================================
   // EPUB Packaging Operations
   // ============================================================================
@@ -110,20 +90,6 @@ export class EPUBProcessor {
   // ============================================================================
 
   /**
-   * Parse OPF document from XML content
-   */
-  parseOPFDocument(opfContent: string): import('../../epub/opf-utils.js').OPFDocument {
-    try {
-      return OPFUtils.parseOPFDocument(opfContent);
-    } catch (error) {
-      throw new EPUBProcessorError(
-        `Failed to parse OPF document: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'OPF_PARSE_ERROR'
-      );
-    }
-  }
-
-  /**
    * Generate OPF XML from document structure
    */
   generateOPFXML(opfDocument: import('../../epub/opf-utils.js').OPFDocument): string {
@@ -133,97 +99,6 @@ export class EPUBProcessor {
       throw new EPUBProcessorError(
         `Failed to generate OPF XML: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'OPF_GENERATE_ERROR'
-      );
-    }
-  }
-
-  /**
-   * Validate XML content
-   */
-  validateXML(xmlContent: string): import('../../epub/opf-utils.js').XMLValidationResult {
-    return OPFUtils.validateXML(xmlContent);
-  }
-
-  /**
-   * Parse OPF metadata only
-   */
-  parseOPFMetadata(opfContent: string): import('../../epub/opf-utils.js').EPUBMetadata {
-    try {
-      if (!globalThis.DOMParser) {
-        throw new Error('DOMParser not available');
-      }
-
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(opfContent, 'application/xml');
-
-      // Check for XML parsing errors
-      const parserError = doc.querySelector('parsererror');
-      if (parserError) {
-        throw new Error('Invalid OPF XML');
-      }
-
-      return OPFUtils.parseOPFMetadata(doc);
-    } catch (error) {
-      throw new EPUBProcessorError(
-        `Failed to parse OPF metadata: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'OPF_METADATA_PARSE_ERROR'
-      );
-    }
-  }
-
-  // ============================================================================
-  // Container Processing
-  // ============================================================================
-
-  /**
-   * Parse container.xml to extract rootfile path
-   */
-  parseContainerXML(containerXml: string): import('../../epub/opf-utils.js').ContainerInfo {
-    return OPFUtils.parseContainerXml(containerXml);
-  }
-
-  /**
-   * Generate container.xml content
-   */
-  generateContainerXML(rootfilePath: string = 'OEBPS/content.opf'): string {
-    return OPFUtils.generateContainerXML(rootfilePath);
-  }
-
-  // ============================================================================
-  // EPUB Version Detection
-  // ============================================================================
-
-  /**
-   * Detect EPUB version from OPF content
-   */
-  detectEPUBVersion(opfContent: string): string | undefined {
-    return OPFUtils.detectEPUBVersion(opfContent);
-  }
-
-  // ============================================================================
-  // Validation Utilities
-  // ============================================================================
-
-  /**
-   * Validate manifest and spine consistency
-   */
-  validateManifestSpineConsistency(
-    manifest: import('../../epub/opf-utils.js').ManifestItem[],
-    spine: import('../../epub/opf-utils.js').SpineItem[]
-  ): string[] {
-    return OPFUtils.validateManifestSpineConsistency(manifest, spine);
-  }
-
-  /**
-   * Parse rootfile path from container content (lightweight regex method)
-   */
-  parseRootfilePath(containerContent: string): string {
-    try {
-      return OPFUtils.parseRootfilePath(containerContent);
-    } catch (error) {
-      throw new EPUBProcessorError(
-        `Failed to parse rootfile path: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'ROOTFILE_PARSE_ERROR'
       );
     }
   }

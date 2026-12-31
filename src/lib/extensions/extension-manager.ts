@@ -2,17 +2,11 @@
  * ExtensionManager - Main API for extension management
  *
  * Provides unified JavaScript extension management for workspaces including
- * importing new extensions, managing existing ones, and utilizing a global cache.
+ * importing new extensions and managing existing ones.
  */
 
 import type { FileStorageAPI } from '../storage/index.js';
-import type {
-  ExtensionInfo,
-  ExtensionFile,
-  ExtensionSignature,
-  CachingSummary,
-  ValidationResult,
-} from './types.js';
+import type { ExtensionInfo, ExtensionFile, ValidationResult } from './types.js';
 import type { EPUBSettings, TransformOption } from '../services/settings/settings.service.js';
 import {
   resolveExtensionFileUrl,
@@ -24,14 +18,11 @@ import {
 import { isDomTransformStage, type DomTransformStage } from './stages.js';
 import { extensionOf, insertByStage } from '../settings/dom-transforms.js';
 import { writeGenerator } from '../generators/generator-store.js';
-import { ExtensionCache } from './extension-cache.js';
 import {
   detectExtensionName,
   normalizeExtensionName,
   validateExtensionFile,
   isValidExtensionName,
-  createExtensionSignature,
-  compareExtensionSignatures,
 } from './utils.js';
 
 /**
@@ -59,20 +50,10 @@ export function extensionSourceFiles(entry: ExtensionCatalogEntry): string[] {
  * ExtensionManager provides the main API for extension operations
  */
 export class ExtensionManager {
-  private cache: ExtensionCache;
-
   constructor(private fileStorage: FileStorageAPI) {
     if (!fileStorage) {
       throw new Error('FileStorageAPI is required');
     }
-    this.cache = new ExtensionCache(fileStorage);
-  }
-
-  /**
-   * Gets the internal cache instance (for test access)
-   */
-  get extensionCache(): ExtensionCache {
-    return this.cache;
   }
 
   // Extension Import Methods
@@ -115,14 +96,6 @@ export class ExtensionManager {
     // Save to workspace
     const filePath = `SOURCE/extensions/${normalizedName}/${file.name}`;
     await this.fileStorage.writeFile(workspaceId, filePath, arrayBuffer);
-
-    // Auto-cache the extension
-    const files = new Map([[file.name, arrayBuffer]]);
-    try {
-      await this.cache.cacheExtension(normalizedName, files);
-    } catch {
-      // Cache conflicts are non-fatal for import
-    }
 
     // Return extension info
     return {
@@ -268,46 +241,6 @@ export class ExtensionManager {
     }
   }
 
-  /**
-   * Adds a file to an existing extension
-   *
-   * @param workspaceId - Target workspace identifier
-   * @param extensionName - Existing extension name
-   * @param file - Additional JavaScript or LICENSE file
-   * @returns Promise that resolves when file is added
-   */
-  async addFileToExtension(workspaceId: string, extensionName: string, file: File): Promise<void> {
-    const validation = this.validateExtensionFile(file);
-    if (!validation.isValid) {
-      throw new Error(validation.error!);
-    }
-
-    // Check that extension exists
-    const existingExtensions = await this.listWorkspaceExtensions(workspaceId);
-    if (!existingExtensions.some(ext => ext.name === extensionName)) {
-      throw new Error(`Extension '${extensionName}' does not exist in workspace`);
-    }
-
-    // Check for duplicate filenames
-    const filePath = `SOURCE/extensions/${extensionName}/${file.name}`;
-    const exists = await this.fileStorage.fileExists(workspaceId, filePath);
-    if (exists) {
-      throw new Error(`File '${file.name}' already exists in extension '${extensionName}'`);
-    }
-
-    // Read file content and save
-    const arrayBuffer = await file.arrayBuffer();
-    await this.fileStorage.writeFile(workspaceId, filePath, arrayBuffer);
-
-    // Update cache if extension is cached and content matches
-    try {
-      const allFiles = await this.getWorkspaceExtensionFiles(workspaceId, extensionName);
-      await this.cache.cacheExtension(extensionName, allFiles);
-    } catch {
-      // Cache update failures are non-fatal
-    }
-  }
-
   // Workspace Extension Management
 
   /**
@@ -423,133 +356,6 @@ export class ExtensionManager {
     await this.fileStorage.writeFile(workspaceId, licensePath, content.buffer as ArrayBuffer);
   }
 
-  // Cache Management Methods
-
-  /**
-   * Lists all cached extensions
-   *
-   * @returns Promise resolving to array of globally cached extensions
-   */
-  async listCachedExtensions(): Promise<ExtensionInfo[]> {
-    return this.cache.listCachedExtensions();
-  }
-
-  /**
-   * Imports an extension from the global cache to a workspace
-   *
-   * @param workspaceId - Target workspace identifier
-   * @param extensionName - Name of cached extension to import
-   * @returns Promise that resolves when import is complete
-   */
-  async importFromCache(workspaceId: string, extensionName: string): Promise<void> {
-    // Check that extension exists in cache
-    const cachedExtensions = await this.cache.listCachedExtensions();
-    if (!cachedExtensions.some(ext => ext.name === extensionName)) {
-      throw new Error(`Extension '${extensionName}' not found in cache`);
-    }
-
-    // Check for workspace conflicts
-    const workspaceExtensions = await this.listWorkspaceExtensions(workspaceId);
-    if (workspaceExtensions.some(ext => ext.name === extensionName)) {
-      throw new Error(`Extension '${extensionName}' already exists in workspace`);
-    }
-
-    // Copy from cache to workspace
-    await this.cache.copyToWorkspace(extensionName, workspaceId);
-  }
-
-  /**
-   * Deletes an extension from the global cache
-   *
-   * @param extensionName - Cached extension to delete
-   * @returns Promise that resolves when deletion is complete
-   */
-  async deleteCachedExtension(extensionName: string): Promise<void> {
-    await this.cache.deleteExtension(extensionName);
-  }
-
-  /**
-   * Caches an extension from a workspace to the global cache
-   *
-   * @param workspaceId - Source workspace identifier
-   * @param extensionName - Extension to cache
-   * @returns Promise that resolves when caching is complete
-   */
-  async cacheExtension(workspaceId: string, extensionName: string): Promise<void> {
-    // Quick check if extension exists in workspace (avoid full listing)
-    const allFiles = await this.fileStorage.listFiles(workspaceId);
-    const hasExtension = allFiles.some(f => f.startsWith(`SOURCE/extensions/${extensionName}/`));
-    if (!hasExtension) {
-      throw new Error(`Extension '${extensionName}' does not exist in workspace`);
-    }
-
-    // Check if already cached (optimization - check before reading files)
-    const existingSignature = await this.cache.getExtensionSignature(extensionName);
-    if (existingSignature) {
-      // Get workspace file signatures without reading content for comparison
-      const workspaceSignature = await this.getWorkspaceExtensionSignature(
-        workspaceId,
-        extensionName
-      );
-
-      if (compareExtensionSignatures(existingSignature, workspaceSignature)) {
-        // Already cached with same content, skip
-        return;
-      } else {
-        // Different content - conflict
-        throw new Error(`Extension '${extensionName}' already cached with different content`);
-      }
-    }
-
-    // Not cached yet, read files and cache
-    const extensionFiles = await this.getWorkspaceExtensionFiles(workspaceId, extensionName);
-    await this.cache.cacheExtension(extensionName, extensionFiles);
-  }
-
-  // Batch Operations
-
-  /**
-   * Scans workspace for extensions and caches them automatically
-   *
-   * @param workspaceId - Workspace to scan for extensions
-   * @returns Promise resolving to summary of caching results
-   */
-  async scanAndCacheExtensions(workspaceId: string): Promise<CachingSummary> {
-    const workspaceExtensions = await this.listWorkspaceExtensions(workspaceId);
-
-    const summary: CachingSummary = {
-      successCount: 0,
-      totalScanned: workspaceExtensions.length,
-      conflicts: [],
-      errors: [],
-    };
-
-    for (const extension of workspaceExtensions) {
-      try {
-        const files = await this.getWorkspaceExtensionFiles(workspaceId, extension.name);
-
-        // Check for conflicts first
-        const hasConflict = await this.cache.hasConflict(extension.name, files);
-        if (hasConflict) {
-          summary.conflicts.push(extension.name);
-          continue;
-        }
-
-        // Cache the extension
-        await this.cache.cacheExtension(extension.name, files);
-        summary.successCount++;
-      } catch (error) {
-        summary.errors.push({
-          extensionName: extension.name,
-          reason: 'storage',
-          message: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-    }
-
-    return summary;
-  }
-
   // Utility Methods
 
   /**
@@ -582,96 +388,7 @@ export class ExtensionManager {
     return normalizeExtensionName(name);
   }
 
-  /**
-   * Compares two extensions for equality
-   *
-   * @param ext1 - First extension
-   * @param ext2 - Second extension
-   * @returns True if extensions are equivalent
-   */
-  compareExtensions(ext1: any, ext2: any): boolean {
-    // Handle both ExtensionInfo objects and signature-like objects from tests
-    const name1 = ext1.name || 'unknown';
-    const name2 = ext2.name || 'unknown';
-
-    if (name1 !== name2) return false;
-    if (ext1.totalSize !== ext2.totalSize) return false;
-    if (ext1.files.length !== ext2.files.length) return false;
-
-    // Handle both filename/name formats
-    const files1 = ext1.files
-      .slice()
-      .sort((a: any, b: any) => (a.filename || a.name).localeCompare(b.filename || b.name));
-    const files2 = ext2.files
-      .slice()
-      .sort((a: any, b: any) => (a.filename || a.name).localeCompare(b.filename || b.name));
-
-    return files1.every((file: any, index: number) => {
-      const otherFile = files2[index];
-      const name1 = file.filename || file.name;
-      const name2 = otherFile.filename || otherFile.name;
-
-      return name1 === name2 && file.size === otherFile.size;
-    });
-  }
-
-  /**
-   * Sanitizes filename for safe file system usage
-   *
-   * @param filename - Original filename
-   * @returns Sanitized filename
-   */
-  sanitizeFilename(filename: string): string {
-    return (
-      filename
-        .replace(/\.\.\//g, '') // Remove ../ traversal
-        .replace(/\.\.\\/g, '') // Remove ..\ traversal
-        // oxlint-disable-next-line no-control-regex
-        .replace(/[<>:"/\\|?*\x00-\x1f]/g, '-') // eslint-disable-line no-control-regex -- strip control chars from filenames
-        .replace(/^\.+/, '') // Remove leading dots
-        .replace(/\.+$/, '') // Remove trailing dots
-        .replace(/-+/g, '-') // Collapse multiple hyphens
-        .replace(/^-|-$/g, '') // Remove leading/trailing hyphens
-        .substring(0, 255)
-    ); // Limit length
-  }
-
   // Private Helper Methods
-
-  /**
-   * Gets extension signature from workspace without reading file contents (optimized)
-   */
-  private async getWorkspaceExtensionSignature(
-    workspaceId: string,
-    extensionName: string
-  ): Promise<ExtensionSignature> {
-    const files = await this.fileStorage.listFiles(workspaceId);
-    const extensionFiles = files.filter(f => f.startsWith(`SOURCE/extensions/${extensionName}/`));
-
-    if (extensionFiles.length === 0) {
-      throw new Error(`Extension '${extensionName}' does not exist in workspace`);
-    }
-
-    const fileInfos = [];
-    for (const filePath of extensionFiles) {
-      const filename = filePath.split('/').pop()!;
-
-      // Only process valid extension files
-      if (filename.endsWith('.js') || filename.toLowerCase().includes('license')) {
-        // Use fileInfo method if available, otherwise read file to get size
-        try {
-          const fileInfo = await this.fileStorage.getFileInfo(workspaceId, filePath);
-          fileInfos.push({ name: filename, size: fileInfo.size });
-        } catch {
-          // Fallback to reading file content
-          const content = await this.fileStorage.readFile(workspaceId, filePath);
-          fileInfos.push({ name: filename, size: content.byteLength });
-        }
-      }
-    }
-
-    return createExtensionSignature(fileInfos);
-  }
 
   /**
    * Gets detailed information about a workspace extension. Pass `knownFiles`
@@ -746,27 +463,6 @@ export class ExtensionManager {
       location: 'workspace',
       url,
     };
-  }
-
-  /**
-   * Gets all files for a workspace extension as Map
-   */
-  private async getWorkspaceExtensionFiles(
-    workspaceId: string,
-    extensionName: string
-  ): Promise<Map<string, ArrayBuffer>> {
-    const files = await this.fileStorage.listFiles(workspaceId);
-    const extensionFiles = files.filter(f => f.startsWith(`SOURCE/extensions/${extensionName}/`));
-
-    const fileMap = new Map<string, ArrayBuffer>();
-
-    for (const filePath of extensionFiles) {
-      const filename = filePath.split('/').pop()!;
-      const content = await this.fileStorage.readFile(workspaceId, filePath);
-      fileMap.set(filename, content);
-    }
-
-    return fileMap;
   }
 
   /**

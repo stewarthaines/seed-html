@@ -342,7 +342,6 @@ describe('uninitialized engine guards', () => {
     await expect(engine.executeTransform('text')).rejects.toThrow(notInitialized);
     await expect(engine.executeGenerator('script', {}, ctx)).rejects.toThrow(notInitialized);
     await expect(engine.setDebugMode(true)).rejects.toThrow(notInitialized);
-    await expect(engine.ping('hello')).rejects.toThrow(notInitialized);
   });
 });
 
@@ -534,16 +533,6 @@ describe('setDebugMode and ping', () => {
     expect(harness.posted[0]).toMatchObject({ type: 'SET_DEBUG_MODE', payload: true });
     resolveLastRequest(harness, { success: true });
     await promise;
-  });
-
-  it('ping posts PING and resolves with the iframe result', async () => {
-    const harness = await makeInitializedEngine();
-    const promise = harness.engine.ping({ probe: 1 });
-    await untilPosted(harness.posted);
-
-    expect(harness.posted[0]).toMatchObject({ type: 'PING', payload: { probe: 1 } });
-    resolveLastRequest(harness, { success: true, echoed: { probe: 1 } });
-    await expect(promise).resolves.toEqual({ success: true, echoed: { probe: 1 } });
   });
 });
 
@@ -863,6 +852,8 @@ describe('cleanup', () => {
 
     await assertion;
     expect(harness.frames[0].removed).toHaveBeenCalledTimes(1);
-    await expect(harness.engine.ping('x')).rejects.toThrow('Transform engine not initialized');
+    await expect(harness.engine.executeTransform('text')).rejects.toThrow(
+      'Transform engine not initialized'
+    );
   });
 });

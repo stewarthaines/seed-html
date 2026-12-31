@@ -112,7 +112,7 @@ const result = await pipeline.executeTransformPipeline(
 if (result.success) {
   console.log('Transform completed:', result.xhtmlDocument);
 } else {
-  console.error('Transform failed:', result.error?.toUserMessage());
+  console.error('Transform failed:', result.error?.message);
 }
 ```
 
@@ -345,56 +345,6 @@ constructor(details: {
 
 **Side Effects:** None
 
-#### toUserMessage()
-
-```typescript
-toUserMessage(): string
-```
-
-**Input:** None
-
-**Output:** `string` - User-friendly error message
-
-**Side Effects:** None
-
-**Usage:**
-
-```typescript
-try {
-  await pipeline.transformText(plainText, workspaceId, spineItemId);
-} catch (error) {
-  if (error instanceof TransformError) {
-    console.error('User message:', error.toUserMessage());
-    console.error('Technical details:', error.message);
-    console.error('Error stage:', error.stage);
-    if (error.scriptName) {
-      console.error('Script:', error.scriptName);
-    }
-  }
-}
-```
-
-#### getErrorDetails()
-
-```typescript
-getErrorDetails(): TransformErrorDetails
-```
-
-**Input:** None
-
-**Output:** `TransformErrorDetails` - Complete error information for debugging
-
-**Side Effects:** None
-
-**Usage:**
-
-```typescript
-const errorDetails = transformError.getErrorDetails();
-console.log('Stage:', errorDetails.stage);
-console.log('Script:', errorDetails.scriptName);
-console.log('Location:', `${errorDetails.line}:${errorDetails.column}`);
-```
-
 ## Type Definitions
 
 ```typescript
@@ -458,7 +408,6 @@ interface TransformErrorDetails {
   line?: number; // Error line number
   column?: number; // Error column number
   stack?: string; // JavaScript stack trace
-  userMessage: string; // User-friendly error description
 }
 ```
 
@@ -484,7 +433,7 @@ async function transformChapter(plainText: string, workspaceId: string) {
     if (result.success) {
       return result.transformedText;
     } else {
-      throw new Error(result.error?.toUserMessage());
+      throw new Error(result.error?.message);
     }
   } catch (error) {
     console.error('Transform failed:', error.message);
@@ -524,7 +473,7 @@ async function processSpineItem(plainText: string, workspaceId: string, spineIte
     return result;
   } else {
     // Handle transform error
-    console.error('Pipeline error:', result.error?.toUserMessage());
+    console.error('Pipeline error:', result.error?.message);
 
     // Show warnings if any
     if (result.warnings?.length) {
@@ -600,27 +549,21 @@ async function transformWithErrorHandling(plainText: string, workspaceId: string
     }
   } catch (error) {
     if (error instanceof TransformError) {
-      // Get user-friendly error message
-      const userMessage = error.toUserMessage();
-      console.error('Transform error:', userMessage);
-
-      // Get technical details for debugging
-      const details = error.getErrorDetails();
-      console.debug('Error details:', details);
+      console.error('Transform error:', error.message);
 
       // Handle different error stages
       switch (error.stage) {
         case 'loading':
-          console.error('Failed to load transform script:', details.scriptName);
+          console.error('Failed to load transform script:', error.scriptName);
           break;
         case 'text':
-          console.error('Text transform failed:', details.message);
+          console.error('Text transform failed:', error.message);
           break;
         case 'dom':
-          console.error('DOM transform failed:', details.message);
+          console.error('DOM transform failed:', error.message);
           break;
         case 'template':
-          console.error('XHTML template generation failed:', details.message);
+          console.error('XHTML template generation failed:', error.message);
           break;
       }
 
@@ -715,19 +658,19 @@ try {
     switch (error.stage) {
       case 'loading':
         // Script loading errors - missing files, invalid syntax
-        console.error('Script loading failed:', error.toUserMessage());
+        console.error('Script loading failed:', error.message);
         break;
       case 'text':
         // Text transform runtime errors
-        console.error('Text transform failed:', error.toUserMessage());
+        console.error('Text transform failed:', error.message);
         break;
       case 'dom':
         // DOM transform runtime errors
-        console.error('DOM transform failed:', error.toUserMessage());
+        console.error('DOM transform failed:', error.message);
         break;
       case 'template':
         // XHTML template generation errors
-        console.error('Template generation failed:', error.toUserMessage());
+        console.error('Template generation failed:', error.message);
         break;
     }
   }

@@ -186,20 +186,6 @@ export class AudioClipService {
   }
 
   /**
-   * Get the current clip range
-   */
-  getClipRange(): { start: number; end: number } | null {
-    return this.clipRange;
-  }
-
-  /**
-   * Clear the current clip range
-   */
-  clearClipRange(): void {
-    this.clipRange = null;
-  }
-
-  /**
    * Parse a clip directive string into structured data
    */
   parseClipDirective(text: string): ClipDirective | null {

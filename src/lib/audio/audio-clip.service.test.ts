@@ -257,13 +257,16 @@ describe('AudioClipService API Contract Tests', () => {
   });
 
   describe('Contract: Clip Range Management', () => {
-    test('setClipRange stores valid clip range', () => {
+    test('setClipRange stores valid clip range', async () => {
       service.setClipRange(10.5, 30.75);
 
-      const range = service.getClipRange();
+      const audio = { currentTime: 0, play: vi.fn(), pause: vi.fn() };
 
       // CONTRACT: MUST store exact start and end times
-      expect(range).toEqual({ start: 10.5, end: 30.75 });
+      await service.playClip(audio as unknown as HTMLAudioElement);
+      expect(audio.currentTime).toBe(10.5);
+      await service.playLastSeconds(audio as unknown as HTMLAudioElement, 2);
+      expect(audio.currentTime).toBe(28.75);
     });
 
     test('setClipRange validates start < end', () => {
@@ -290,23 +293,6 @@ describe('AudioClipService API Contract Tests', () => {
       } catch (error: any) {
         expect(error.code).toBe('INVALID_CLIP_RANGE');
       }
-    });
-
-    test('getClipRange returns null when no range is set', () => {
-      const range = service.getClipRange();
-
-      // CONTRACT: MUST return null when no range has been set
-      expect(range).toBeNull();
-    });
-
-    test('clearClipRange resets range to null', () => {
-      service.setClipRange(5, 15);
-      expect(service.getClipRange()).not.toBeNull();
-
-      service.clearClipRange();
-
-      // CONTRACT: MUST reset range to null
-      expect(service.getClipRange()).toBeNull();
     });
   });
 

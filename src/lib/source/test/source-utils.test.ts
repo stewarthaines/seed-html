@@ -1,29 +1,14 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   classifySourceFile,
   validateSourcePath,
   isSourceFile,
   workspaceIsReadOnly,
   getSourceFileType,
-  validateSettingsJson,
-  calculateDirectoryStats,
   sanitizeSourcePath,
 } from '../source-utils.js';
-import { MockFileStorage } from '../../test/mocks/file-storage.mock.js';
-import {
-  createCompleteSourceStructure,
-  createFileTypeTestData,
-  DEFAULT_SETTINGS,
-  TEST_WORKSPACE_IDS,
-} from './fixtures/create-test-data.js';
 
 describe('source-utils', () => {
-  let mockFileStorage: MockFileStorage;
-
-  beforeEach(() => {
-    mockFileStorage = new MockFileStorage();
-  });
-
   describe('classifySourceFile()', () => {
     it('should classify settings.json as settings type', () => {
       const result = classifySourceFile('SOURCE/settings.json');
@@ -176,174 +161,6 @@ describe('source-utils', () => {
     it('should handle invalid paths', () => {
       expect(getSourceFileType('SOURCE/../../../etc/passwd')).toBeNull();
       expect(getSourceFileType('/SOURCE/settings.json')).toBeNull();
-    });
-  });
-
-  describe('validateSettingsJson()', () => {
-    it('should validate correct settings.json structure', () => {
-      const validSettings = JSON.stringify(DEFAULT_SETTINGS, null, 2);
-      const result = validateSettingsJson(validSettings);
-
-      expect(result.isValid).toBe(true);
-      expect(result.errors).toHaveLength(0);
-    });
-
-    it('should detect invalid JSON syntax', () => {
-      const invalidJson = '{ "is_draft": true, "invalid": json }';
-      const result = validateSettingsJson(invalidJson);
-
-      expect(result.isValid).toBe(false);
-      expect(result.errors.some(error => error.includes('Invalid JSON syntax'))).toBe(true);
-    });
-
-    it('should validate required fields', () => {
-      const missingFields = JSON.stringify(
-        {
-          is_draft: true,
-          // Missing required fields
-        },
-        null,
-        2
-      );
-      const result = validateSettingsJson(missingFields);
-
-      expect(result.isValid).toBe(false);
-      expect(result.errors.some(e => e.includes('version'))).toBe(true);
-    });
-
-    it('should validate field types', () => {
-      const wrongTypes = JSON.stringify(
-        {
-          is_draft: 'not_boolean',
-          draft_id: 'not_number',
-          text_transform: 123,
-          dom_transforms: 'not_array',
-          version: true,
-        },
-        null,
-        2
-      );
-      const result = validateSettingsJson(wrongTypes);
-
-      expect(result.isValid).toBe(false);
-      expect(result.errors.length).toBeGreaterThan(0);
-    });
-
-    it('should warn about unknown fields', () => {
-      const extraFields = JSON.stringify(
-        {
-          ...DEFAULT_SETTINGS,
-          unknown_field: 'value',
-          another_unknown: 123,
-        },
-        null,
-        2
-      );
-      const result = validateSettingsJson(extraFields);
-
-      expect(result.isValid).toBe(true); // Still valid, just warnings
-      expect(result.warnings.some(warning => warning.includes('unknown_field'))).toBe(true);
-      expect(result.warnings.some(warning => warning.includes('another_unknown'))).toBe(true);
-    });
-
-    it('should handle empty string', () => {
-      const result = validateSettingsJson('');
-
-      expect(result.isValid).toBe(false);
-      expect(result.errors.some(error => error.includes('Empty settings'))).toBe(true);
-    });
-
-    it('should handle null values correctly', () => {
-      const nullValues = JSON.stringify(
-        {
-          is_draft: null,
-          draft_id: null,
-          text_transform: null,
-          dom_transforms: null,
-          version: null,
-        },
-        null,
-        2
-      );
-      const result = validateSettingsJson(nullValues);
-
-      expect(result.isValid).toBe(false);
-      expect(result.errors.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('calculateDirectoryStats()', () => {
-    it('should calculate statistics for complete directory structure', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteSourceStructure());
-
-      const result = await calculateDirectoryStats(mockFileStorage as any, workspaceId);
-
-      expect(result.totalFiles).toBeGreaterThan(0);
-      expect(result.totalSize).toBeGreaterThan(0);
-      expect(result.directories.text).toBeGreaterThan(0);
-      expect(result.directories.scripts).toBeGreaterThan(0);
-      expect(result.directories.extensions).toBeGreaterThan(0);
-      expect(result.hasSettingsFile).toBe(true);
-    });
-
-    it('should handle empty directories', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
-      await mockFileStorage.addTestFiles(workspaceId, {
-        'SOURCE/text/.gitkeep': '',
-        'SOURCE/scripts/.gitkeep': '',
-        'SOURCE/extensions/.gitkeep': '',
-      });
-
-      const result = await calculateDirectoryStats(mockFileStorage as any, workspaceId);
-
-      expect(result.totalFiles).toBe(3);
-      expect(result.directories.text).toBe(1);
-      expect(result.directories.scripts).toBe(1);
-      expect(result.directories.extensions).toBe(1);
-      expect(result.hasSettingsFile).toBe(false);
-    });
-
-    it('should handle workspace without SOURCE/ files', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
-      await mockFileStorage.addTestFiles(workspaceId, {
-        'OEBPS/content.opf': '<?xml version="1.0"?><package></package>',
-        'OEBPS/Text/chapter1.xhtml': '<html><body><h1>Chapter 1</h1></body></html>',
-      });
-
-      const result = await calculateDirectoryStats(mockFileStorage as any, workspaceId);
-
-      expect(result.totalFiles).toBe(0);
-      expect(result.totalSize).toBe(0);
-      expect(result.directories.text).toBe(0);
-      expect(result.directories.scripts).toBe(0);
-      expect(result.directories.extensions).toBe(0);
-      expect(result.hasSettingsFile).toBe(false);
-    });
-
-    it('should calculate file sizes accurately', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.MINIMAL;
-      const testData = createFileTypeTestData();
-      await mockFileStorage.addTestFiles(workspaceId, testData);
-
-      const result = await calculateDirectoryStats(mockFileStorage as any, workspaceId);
-
-      const expectedSize = Object.values(testData).reduce(
-        (sum, content) => sum + new TextEncoder().encode(content).length,
-        0
-      );
-
-      expect(result.totalSize).toBe(expectedSize);
-    });
-
-    it('should handle storage access errors', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.MINIMAL;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteSourceStructure());
-      mockFileStorage.setFailureMode('list');
-
-      await expect(calculateDirectoryStats(mockFileStorage as any, workspaceId)).rejects.toThrow(
-        'Failed to list files'
-      );
     });
   });
 

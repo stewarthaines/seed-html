@@ -203,23 +203,6 @@ interface ExtensionManager {
  */
 export class SettingsService {
   private static readonly GLOBAL_SETTINGS_KEY = 'seedhtml_global_settings';
-  private static readonly SUPPORTED_LOCALES = new Set([
-    'en',
-    'de',
-    'ar',
-    'he',
-    'ja',
-    'ka',
-    'zh-hant',
-    'fr',
-    'es',
-    'it',
-    'pt',
-    'ru',
-    'pl',
-    'nl',
-    'sv',
-  ]);
   private static readonly VALID_THEMES = new Set(['light', 'dark', 'system']);
 
   constructor(
@@ -266,36 +249,6 @@ export class SettingsService {
     } catch {
       // Return defaults on any error (corrupted data, access denied, etc.)
       return this.getDefaultGlobalSettings();
-    }
-  }
-
-  /**
-   * Save global settings to localStorage and update stores
-   */
-  saveGlobalSettings(settings: GlobalSettings): void {
-    try {
-      if (typeof localStorage === 'undefined') {
-        return;
-      }
-
-      // Save to localStorage
-      localStorage.setItem(SettingsService.GLOBAL_SETTINGS_KEY, JSON.stringify(settings));
-
-      // Update theme store
-      if (settings.theme === 'system') {
-        this.themeStore.useSystemPreference();
-      } else {
-        this.themeStore.setTheme(settings.theme);
-      }
-
-      // Update i18n store
-      this.i18nStore.setLocale(settings.locale);
-    } catch (error) {
-      if (error instanceof SettingsServiceError) throw error;
-      throw new SettingsServiceError(
-        `Failed to save global settings: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'GLOBAL_SETTINGS_SAVE_ERROR'
-      );
     }
   }
 
@@ -521,51 +474,6 @@ export class SettingsService {
   }
 
   // ============================================================================
-  // Draft Mode Utilities
-  // ============================================================================
-
-  /**
-   * Increment draft ID and save
-   */
-  async incrementDraftId(workspaceId: string): Promise<number> {
-    const settings = await this.loadWorkspaceSettings(workspaceId);
-    const newDraftId = settings.draft_id + 1;
-
-    await this.saveWorkspaceSettings(workspaceId, {
-      ...settings,
-      draft_id: newDraftId,
-    });
-
-    return newDraftId;
-  }
-
-  /**
-   * Generate draft title from base title and draft ID
-   */
-  generateDraftTitle(baseTitle: string, draftId: number): string {
-    return `${baseTitle} (Draft ${draftId})`;
-  }
-
-  /**
-   * Extract draft information from title
-   */
-  extractDraftInfo(title: string): { baseTitle: string; draftId: number | null } {
-    const draftMatch = title.match(/^(.+?)\s+\(Draft\s+(\d+)\)$/);
-
-    if (draftMatch) {
-      return {
-        baseTitle: draftMatch[1],
-        draftId: parseInt(draftMatch[2], 10),
-      };
-    }
-
-    return {
-      baseTitle: title,
-      draftId: null,
-    };
-  }
-
-  // ============================================================================
   // Transform Management
   // ============================================================================
 
@@ -599,119 +507,9 @@ export class SettingsService {
     }
   }
 
-  /**
-   * Resolve transform scripts to their content
-   */
-  async resolveTransformScripts(
-    workspaceId: string,
-    settings: EPUBSettings
-  ): Promise<{
-    textTransform: string | null;
-    domTransforms: string[];
-  }> {
-    try {
-      let textTransform: string | null = null;
-      const domTransforms: string[] = [];
-
-      // Load text transform
-      if (settings.text_transform) {
-        try {
-          textTransform = await this.fileStorage.readTextFile(workspaceId, settings.text_transform);
-        } catch {
-          // Transform file doesn't exist, use null
-        }
-      }
-
-      // Load DOM transforms
-      for (const transformPath of settings.dom_transforms) {
-        try {
-          const transformContent = await this.fileStorage.readTextFile(workspaceId, transformPath);
-          domTransforms.push(transformContent);
-        } catch {
-          // Transform file doesn't exist, skip it
-        }
-      }
-
-      return {
-        textTransform,
-        domTransforms,
-      };
-    } catch (error) {
-      if (error instanceof SettingsServiceError) throw error;
-      throw new SettingsServiceError(
-        `Failed to resolve transform scripts: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'TRANSFORM_RESOLUTION_ERROR'
-      );
-    }
-  }
-
   // ============================================================================
   // Validation
   // ============================================================================
-
-  /**
-   * Validate global settings
-   */
-  validateGlobalSettings(settings: Partial<GlobalSettings>): SettingsValidation {
-    const errors: string[] = [];
-    const warnings: string[] = [];
-
-    // Validate theme
-    if (settings.theme !== undefined && !this.isValidTheme(settings.theme)) {
-      errors.push(`Invalid theme: ${settings.theme}`);
-    }
-
-    // Validate locale
-    if (settings.locale !== undefined && !this.isValidLocale(settings.locale)) {
-      warnings.push(`Unsupported locale: ${settings.locale}`);
-    }
-
-    // Validate font size
-    if (
-      settings.editor_font_size !== undefined &&
-      !this.isValidFontSize(settings.editor_font_size)
-    ) {
-      errors.push(`Font size must be between 8-32 pixels`);
-    }
-
-    return {
-      isValid: errors.length === 0,
-      errors,
-      warnings,
-    };
-  }
-
-  /**
-   * Validate workspace settings
-   */
-  validateWorkspaceSettings(settings: Partial<WorkspaceSettings>): SettingsValidation {
-    const errors: string[] = [];
-    const warnings: string[] = [];
-
-    // Validate draft ID
-    if (
-      settings.draft_id !== undefined &&
-      (settings.draft_id < 0 || !Number.isInteger(settings.draft_id))
-    ) {
-      errors.push('Draft ID must be a non-negative integer');
-    }
-
-    // Validate editor settings
-    if (settings.editor) {
-      const { preview_delay_ms } = settings.editor;
-      if (preview_delay_ms !== undefined) {
-        if (preview_delay_ms < 100 || preview_delay_ms > 2000) {
-          errors.push('Preview delay must be between 100-2000ms');
-        }
-      }
-    }
-
-    return {
-      isValid: errors.length === 0,
-      errors,
-      warnings,
-    };
-  }
 
   /**
    * Validate EPUB settings

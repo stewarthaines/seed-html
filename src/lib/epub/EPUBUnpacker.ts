@@ -351,50 +351,6 @@ export class EPUBUnpacker {
   }
 
   /**
-   * Get detailed information about an EPUB file without extracting it
-   */
-  async analyzeEPUB(file: File): Promise<{
-    isValid: boolean;
-    fileCount: number;
-    totalSize: number;
-    validation: ValidationResult;
-    fileList: string[];
-  }> {
-    try {
-      const arrayBuffer = await file.arrayBuffer();
-      const zip = new Zip(arrayBuffer);
-
-      const validation = await this.validateEPUBStructure(zip);
-      const fileList = zip.entries
-        .map(entry => entry.fileName)
-        .filter(name => !name.endsWith('/'))
-        .sort();
-
-      const totalSize = zip.entries.reduce((sum, entry) => sum + entry.uncompressedSize, 0);
-
-      return {
-        isValid: validation.isValid,
-        fileCount: fileList.length,
-        totalSize,
-        validation,
-        fileList,
-      };
-    } catch (err) {
-      return {
-        isValid: false,
-        fileCount: 0,
-        totalSize: 0,
-        validation: {
-          isValid: false,
-          errors: [err instanceof Error ? err.message : 'Failed to analyze EPUB'],
-          warnings: [],
-        },
-        fileList: [],
-      };
-    }
-  }
-
-  /**
    * Clean up resources
    */
   destroy(): void {

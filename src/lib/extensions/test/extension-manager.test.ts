@@ -16,8 +16,6 @@ import {
   createMockFile,
   createCompleteWorkspace,
   createMinimalWorkspace,
-  createConflictedWorkspace,
-  createPopulatedCache,
   createCorruptedWorkspace,
   validateFileContent,
 } from './fixtures/create-test-data.js';
@@ -25,10 +23,8 @@ import {
   EXTENSION_SAMPLES,
   VERSIONED_EXTENSIONS,
   SPECIAL_CHAR_EXTENSIONS,
-  CONFLICTING_EXTENSIONS,
   createLargeExtensionSample,
   createExtensionFiles,
-  createCacheFiles,
 } from './fixtures/extension-samples.js';
 
 describe('ExtensionManager', () => {
@@ -78,9 +74,9 @@ describe('ExtensionManager', () => {
       const workspaceFiles = mockFileStorage.getWorkspaceFiles(workspaceId);
       expect(workspaceFiles.has('SOURCE/extensions/markdown-it/markdown-it.min.js')).toBe(true);
 
-      // Verify extension was cached
-      const cacheFiles = mockFileStorage.getWorkspaceFiles(TEST_WORKSPACE_IDS.CACHE_TEST);
-      expect(cacheFiles.has('markdown-it/markdown-it.min.js')).toBe(true);
+      // The book's own copy is the only one written
+      expect(workspaceFiles.size).toBe(1);
+      expect(mockFileStorage.getWorkspaceFiles('extensions-cache').size).toBe(0);
     });
 
     it('should handle user name override different from detected name', async () => {
@@ -148,17 +144,18 @@ describe('ExtensionManager', () => {
       );
     });
 
-    it('should import extension with LICENSE file', async () => {
+    it('should list a LICENSE file kept beside an imported extension', async () => {
       const workspaceId = TEST_WORKSPACE_IDS.MINIMAL;
 
       const jsFile = createMockFile('library.js', 'window.library = {};');
 
       // Import JS file first
-      const result1 = await extensionManager.importExtension(workspaceId, jsFile, 'library');
+      await extensionManager.importExtension(workspaceId, jsFile, 'library');
 
       // Add LICENSE file
-      const licenseFile = createMockFile('LICENSE.txt', 'MIT License', 'text/plain');
-      await extensionManager.addFileToExtension(workspaceId, 'library', licenseFile);
+      await mockFileStorage.addTestFiles(workspaceId, {
+        'SOURCE/extensions/library/LICENSE.txt': 'MIT License',
+      });
 
       const extensions = await extensionManager.listWorkspaceExtensions(workspaceId);
       const library = extensions.find(ext => ext.name === 'library');
@@ -166,66 +163,6 @@ describe('ExtensionManager', () => {
       expect(library?.files).toHaveLength(2);
       expect(library?.files.some(f => f.type === 'javascript')).toBe(true);
       expect(library?.files.some(f => f.type === 'license')).toBe(true);
-    });
-  });
-
-  describe('addFileToExtension()', () => {
-    beforeEach(async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteWorkspace());
-    });
-
-    it('should add additional JS file to existing extension', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      const pluginFile = createMockFile(
-        'markdown-it-footnote.js',
-        'markdownit.plugin.footnote = function() { return "footnote"; };'
-      );
-
-      await extensionManager.addFileToExtension(workspaceId, 'markdown-it', pluginFile);
-
-      const extensions = await extensionManager.listWorkspaceExtensions(workspaceId);
-      const markdownIt = extensions.find(ext => ext.name === 'markdown-it');
-
-      expect(markdownIt?.files).toHaveLength(3); // original .js + LICENSE.txt + new plugin
-      expect(markdownIt?.files.some(f => f.filename === 'markdown-it-footnote.js')).toBe(true);
-    });
-
-    it('should add LICENSE file to extension without one', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      const licenseFile = createMockFile('LICENSE.txt', 'MIT License', 'text/plain');
-
-      await extensionManager.addFileToExtension(workspaceId, 'highlight', licenseFile);
-
-      const extensions = await extensionManager.listWorkspaceExtensions(workspaceId);
-      const highlight = extensions.find(ext => ext.name === 'highlight');
-
-      expect(highlight?.files.some(f => f.type === 'license')).toBe(true);
-    });
-
-    it('should throw error for non-existent extension', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      const file = createMockFile('plugin.js', 'console.log("plugin");');
-
-      await expect(
-        extensionManager.addFileToExtension(workspaceId, 'non-existent', file)
-      ).rejects.toThrow("Extension 'non-existent' does not exist in workspace");
-    });
-
-    it('should prevent duplicate filenames in same extension', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      const duplicateFile = createMockFile(
-        'markdown-it.min.js',
-        'different content for same filename'
-      );
-
-      await expect(
-        extensionManager.addFileToExtension(workspaceId, 'markdown-it', duplicateFile)
-      ).rejects.toThrow("File 'markdown-it.min.js' already exists in extension");
     });
   });
 
@@ -313,20 +250,6 @@ describe('ExtensionManager', () => {
       expect(markdownFiles).toHaveLength(0);
     });
 
-    it('should not affect cache when deleting from workspace', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-
-      // Populate cache
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-
-      await extensionManager.deleteWorkspaceExtension(workspaceId, 'markdown-it');
-
-      // Verify cache still has the extension
-      const cacheFiles = mockFileStorage.getWorkspaceFiles(cacheId);
-      expect(cacheFiles.has('markdown-it/markdown-it.min.js')).toBe(true);
-    });
-
     it('should throw error for non-existent extension', async () => {
       const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
 
@@ -342,258 +265,6 @@ describe('ExtensionManager', () => {
       await expect(
         extensionManager.deleteWorkspaceExtension(workspaceId, 'markdown-it')
       ).rejects.toThrow('Failed to delete file');
-    });
-  });
-
-  describe('listCachedExtensions()', () => {
-    it('should return empty array for empty cache', async () => {
-      const result = await extensionManager.listCachedExtensions();
-
-      expect(result).toEqual([]);
-    });
-
-    it('should list all cached extensions', async () => {
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-
-      const result = await extensionManager.listCachedExtensions();
-
-      expect(result.length).toBeGreaterThan(0);
-
-      for (const extension of result) {
-        expect(extension).toHaveProperty('name');
-        expect(extension).toHaveProperty('files');
-        expect(extension).toHaveProperty('totalSize');
-        expect(extension).toHaveProperty('location', 'cache');
-      }
-    });
-
-    it('should handle cache access errors', async () => {
-      mockFileStorage.setFailureMode('list');
-
-      await expect(extensionManager.listCachedExtensions()).rejects.toThrow('Failed to list files');
-    });
-  });
-
-  describe('importFromCache()', () => {
-    beforeEach(async () => {
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-    });
-
-    it('should import extension from cache to workspace', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
-
-      await extensionManager.importFromCache(workspaceId, 'markdown-it');
-
-      const extensions = await extensionManager.listWorkspaceExtensions(workspaceId);
-      const imported = extensions.find(ext => ext.name === 'markdown-it');
-
-      expect(imported).toBeDefined();
-      expect(imported?.files.length).toBeGreaterThan(0);
-
-      // Verify files were copied to workspace
-      const workspaceFiles = mockFileStorage.getWorkspaceFiles(workspaceId);
-      expect(workspaceFiles.has('SOURCE/extensions/markdown-it/markdown-it.min.js')).toBe(true);
-    });
-
-    it('should create independent copy from cache', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
-
-      await extensionManager.importFromCache(workspaceId, 'markdown-it');
-
-      // Modify workspace copy
-      await mockFileStorage.writeFile(
-        workspaceId,
-        'SOURCE/extensions/markdown-it/modified.js',
-        'modified content'
-      );
-
-      // Verify cache is unchanged
-      const cacheFiles = mockFileStorage.getWorkspaceFiles(TEST_WORKSPACE_IDS.CACHE_TEST);
-      expect(cacheFiles.has('markdown-it/modified.js')).toBe(false);
-    });
-
-    it('should throw error for non-existent cache entry', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
-
-      await expect(extensionManager.importFromCache(workspaceId, 'non-existent')).rejects.toThrow(
-        "Extension 'non-existent' not found in cache"
-      );
-    });
-
-    it('should throw error for workspace conflicts', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteWorkspace());
-
-      await expect(extensionManager.importFromCache(workspaceId, 'markdown-it')).rejects.toThrow(
-        "Extension 'markdown-it' already exists in workspace"
-      );
-    });
-  });
-
-  describe('deleteCachedExtension()', () => {
-    beforeEach(async () => {
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-    });
-
-    it('should delete extension from cache', async () => {
-      await extensionManager.deleteCachedExtension('markdown-it');
-
-      const cached = await extensionManager.listCachedExtensions();
-      expect(cached.every(ext => ext.name !== 'markdown-it')).toBe(true);
-
-      // Verify files removed from cache
-      const cacheFiles = mockFileStorage.getWorkspaceFiles(TEST_WORKSPACE_IDS.CACHE_TEST);
-      const markdownFiles = Array.from(cacheFiles.keys()).filter(path =>
-        path.startsWith('markdown-it/')
-      );
-      expect(markdownFiles).toHaveLength(0);
-    });
-
-    it('should not affect workspace copies when deleting from cache', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteWorkspace());
-
-      await extensionManager.deleteCachedExtension('markdown-it');
-
-      // Verify workspace still has extension
-      const workspaceExtensions = await extensionManager.listWorkspaceExtensions(workspaceId);
-      expect(workspaceExtensions.some(ext => ext.name === 'markdown-it')).toBe(true);
-    });
-
-    it('should throw error for non-existent cache entry', async () => {
-      await expect(extensionManager.deleteCachedExtension('non-existent')).rejects.toThrow(
-        "Extension 'non-existent' not found in cache"
-      );
-    });
-  });
-
-  describe('cacheExtension()', () => {
-    beforeEach(async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteWorkspace());
-    });
-
-    it('should manually cache workspace extension', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      await extensionManager.cacheExtension(workspaceId, 'abcjs');
-
-      const cached = await extensionManager.listCachedExtensions();
-      expect(cached.some(ext => ext.name === 'abcjs')).toBe(true);
-
-      // Verify files copied to cache
-      const cacheFiles = mockFileStorage.getWorkspaceFiles(TEST_WORKSPACE_IDS.CACHE_TEST);
-      expect(cacheFiles.has('abcjs/abcjs-basic.min.js')).toBe(true);
-    });
-
-    it.skip('should skip caching if extension already cached with same content', async () => {
-      // Skip: Optimization test - core functionality works but operation count varies
-      // The caching optimization works correctly (skips duplicate cache writes)
-      // but the exact operation count depends on implementation details
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-
-      // Pre-populate cache
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-
-      const operationCountBefore = mockFileStorage.getOperationCount();
-
-      await extensionManager.cacheExtension(workspaceId, 'markdown-it');
-
-      // Should not perform additional writes (content is same)
-      const operationCountAfter = mockFileStorage.getOperationCount();
-      expect(operationCountAfter - operationCountBefore).toBeLessThan(5); // Minimal operations
-    });
-
-    it('should throw error for cache conflicts with different content', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.CONFLICTED;
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-
-      // Setup conflicting content
-      await mockFileStorage.addTestFiles(workspaceId, createConflictedWorkspace());
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-
-      await expect(extensionManager.cacheExtension(workspaceId, 'markdown-it')).rejects.toThrow(
-        "Extension 'markdown-it' already cached with different content"
-      );
-    });
-
-    it('should throw error for non-existent workspace extension', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      await expect(extensionManager.cacheExtension(workspaceId, 'non-existent')).rejects.toThrow(
-        "Extension 'non-existent' does not exist in workspace"
-      );
-    });
-  });
-
-  describe('scanAndCacheExtensions()', () => {
-    it('should cache all new extensions from workspace', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteWorkspace());
-
-      const summary = await extensionManager.scanAndCacheExtensions(workspaceId);
-
-      expect(summary.successCount).toBeGreaterThan(0);
-      expect(summary.totalScanned).toBeGreaterThan(0);
-      expect(summary.conflicts).toEqual([]);
-      expect(summary.errors).toEqual([]);
-
-      // Verify extensions were cached
-      const cached = await extensionManager.listCachedExtensions();
-      expect(cached.length).toBe(summary.successCount);
-    });
-
-    it('should handle mixed success and conflict scenarios', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.CONFLICTED;
-      const cacheId = TEST_WORKSPACE_IDS.CACHE_TEST;
-
-      // Setup: cache has one version, workspace has different version
-      await mockFileStorage.addTestFiles(cacheId, createPopulatedCache());
-      await mockFileStorage.addTestFiles(workspaceId, createConflictedWorkspace());
-
-      const summary = await extensionManager.scanAndCacheExtensions(workspaceId);
-
-      expect(summary.totalScanned).toBeGreaterThan(0);
-      expect(summary.conflicts.length).toBeGreaterThan(0);
-      expect(summary.conflicts).toContain('markdown-it');
-      expect(summary.successCount).toBe(summary.totalScanned - summary.conflicts.length);
-    });
-
-    it('should return empty summary for workspace with no extensions', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.EMPTY;
-
-      const summary = await extensionManager.scanAndCacheExtensions(workspaceId);
-
-      expect(summary.totalScanned).toBe(0);
-      expect(summary.successCount).toBe(0);
-      expect(summary.conflicts).toEqual([]);
-      expect(summary.errors).toEqual([]);
-    });
-
-    it('should handle storage errors gracefully in batch operation', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      await mockFileStorage.addTestFiles(workspaceId, createCompleteWorkspace());
-
-      // Simulate intermittent write failures
-      let writeCount = 0;
-      const originalWrite = mockFileStorage.writeFile.bind(mockFileStorage);
-      mockFileStorage.writeFile = vi.fn(async (...args) => {
-        writeCount++;
-        if (writeCount % 3 === 0) {
-          // Every 3rd write fails
-          throw new Error('Intermittent storage failure');
-        }
-        return originalWrite(...(args as [string, string, string | ArrayBuffer]));
-      });
-
-      const summary = await extensionManager.scanAndCacheExtensions(workspaceId);
-
-      expect(summary.errors.length).toBeGreaterThan(0);
-      expect(summary.successCount + summary.errors.length).toBe(summary.totalScanned);
     });
   });
 

@@ -1,39 +1,13 @@
 /**
  * Utility functions for ManifestManager
  *
- * Pure utility functions for ID generation, media type detection, and file handling.
+ * Media type detection from file names and content.
  */
-
-import type { MediaTypeCategories } from './types.js';
 
 /**
  * Utility class with static methods for manifest operations
  */
 export class ManifestUtils {
-  /**
-   * Generate a valid XML ID from a filename
-   * @param fileName - File name to base ID on
-   * @returns Valid XML ID string
-   */
-  static generateItemId(fileName: string): string {
-    if (!fileName || fileName.trim() === '') {
-      return 'item';
-    }
-
-    // Remove file extension
-    const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '');
-
-    // Convert to lowercase and replace non-alphanumeric characters with underscores
-    const cleanId = nameWithoutExt
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '_') // Keep each special char as separate underscore
-      .replace(/^[0-9]/, 'item_$&') // Ensure doesn't start with number
-      .replace(/^[^a-z_]/, 'item') // Ensure starts with letter or underscore
-      .replace(/^_+|_+$/g, ''); // Remove leading/trailing underscores only
-
-    return cleanId || 'item';
-  }
-
   /**
    * Detect media type from filename and optional content
    * @param fileName - File name with extension
@@ -162,137 +136,6 @@ export class ManifestUtils {
   }
 
   /**
-   * Get media type categories for UI organization
-   * @returns Complete media type categorization
-   */
-  static getMediaTypeCategories(): MediaTypeCategories {
-    return {
-      text: [
-        {
-          mediaType: 'application/xhtml+xml',
-          extensions: ['xhtml'],
-          description: 'XHTML Document',
-          isEpubCore: true,
-        },
-        { mediaType: 'text/html', extensions: ['html', 'htm'], description: 'HTML Document' },
-        {
-          mediaType: 'text/css',
-          extensions: ['css'],
-          description: 'CSS Stylesheet',
-          isEpubCore: true,
-        },
-        { mediaType: 'application/javascript', extensions: ['js'], description: 'JavaScript' },
-        { mediaType: 'application/json', extensions: ['json'], description: 'JSON Data' },
-        { mediaType: 'text/plain', extensions: ['txt'], description: 'Plain Text' },
-        { mediaType: 'application/xml', extensions: ['xml'], description: 'XML Document' },
-      ],
-      image: [
-        {
-          mediaType: 'image/jpeg',
-          extensions: ['jpg', 'jpeg'],
-          description: 'JPEG Image',
-          isEpubCore: true,
-        },
-        { mediaType: 'image/png', extensions: ['png'], description: 'PNG Image', isEpubCore: true },
-        { mediaType: 'image/gif', extensions: ['gif'], description: 'GIF Image', isEpubCore: true },
-        {
-          mediaType: 'image/svg+xml',
-          extensions: ['svg'],
-          description: 'SVG Image',
-          isEpubCore: true,
-        },
-        { mediaType: 'image/webp', extensions: ['webp'], description: 'WebP Image' },
-        { mediaType: 'image/bmp', extensions: ['bmp'], description: 'Bitmap Image' },
-      ],
-      audio: [
-        {
-          mediaType: 'audio/mpeg',
-          extensions: ['mp3'],
-          description: 'MP3 Audio',
-          isEpubCore: true,
-        },
-        { mediaType: 'audio/mp4', extensions: ['m4a'], description: 'MP4 Audio', isEpubCore: true },
-        { mediaType: 'audio/ogg', extensions: ['ogg'], description: 'OGG Audio' },
-        { mediaType: 'audio/wav', extensions: ['wav'], description: 'WAV Audio' },
-        { mediaType: 'audio/aac', extensions: ['aac'], description: 'AAC Audio' },
-      ],
-      video: [
-        { mediaType: 'video/mp4', extensions: ['mp4'], description: 'MP4 Video', isEpubCore: true },
-        { mediaType: 'video/webm', extensions: ['webm'], description: 'WebM Video' },
-        { mediaType: 'video/ogg', extensions: ['ogv'], description: 'OGG Video' },
-        { mediaType: 'video/quicktime', extensions: ['mov'], description: 'QuickTime Video' },
-      ],
-      application: [
-        {
-          mediaType: 'font/ttf',
-          extensions: ['ttf'],
-          description: 'TrueType Font',
-          isEpubCore: true,
-        },
-        {
-          mediaType: 'font/otf',
-          extensions: ['otf'],
-          description: 'OpenType Font',
-          isEpubCore: true,
-        },
-        {
-          mediaType: 'font/woff',
-          extensions: ['woff'],
-          description: 'WOFF Font',
-          isEpubCore: true,
-        },
-        {
-          mediaType: 'font/woff2',
-          extensions: ['woff2'],
-          description: 'WOFF2 Font',
-          isEpubCore: true,
-        },
-        { mediaType: 'application/pdf', extensions: ['pdf'], description: 'PDF Document' },
-        { mediaType: 'application/zip', extensions: ['zip'], description: 'ZIP Archive' },
-        { mediaType: 'application/octet-stream', extensions: [], description: 'Binary Data' },
-      ],
-    };
-  }
-
-  /**
-   * Create blob URL for content preview
-   * @param content - Content as ArrayBuffer or string
-   * @param mediaType - MIME type for the blob
-   * @returns Blob URL string
-   */
-  static createBlobUrl(content: ArrayBuffer | string, mediaType: string): string {
-    const blob =
-      typeof content === 'string'
-        ? new Blob([content], { type: mediaType })
-        : new Blob([content], { type: mediaType });
-
-    return URL.createObjectURL(blob);
-  }
-
-  /**
-   * Revoke a blob URL to free memory
-   * @param url - Blob URL to revoke
-   */
-  static revokeBlobUrl(url: string): void {
-    URL.revokeObjectURL(url);
-  }
-
-  /**
-   * Format file size in human-readable format
-   * @param bytes - Size in bytes
-   * @returns Formatted size string
-   */
-  static formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 B';
-
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  }
-
-  /**
    * Extract file extension from filename
    * @param fileName - File name
    * @returns File extension (without dot)
@@ -300,18 +143,5 @@ export class ManifestUtils {
   static getFileExtension(fileName: string): string {
     const lastDot = fileName.lastIndexOf('.');
     return lastDot !== -1 ? fileName.slice(lastDot + 1) : '';
-  }
-
-  /**
-   * Sanitize filename for safe storage
-   * @param fileName - Original filename
-   * @returns Sanitized filename
-   */
-  static sanitizeFileName(fileName: string): string {
-    return fileName
-      .replace(/[<>:"/\\|?*]/g, '_') // Replace invalid characters
-      .replace(/\s+/g, '_') // Replace spaces with underscores
-      .replace(/_+/g, '_') // Collapse multiple underscores
-      .replace(/^_+|_+$/g, ''); // Remove leading/trailing underscores
   }
 }
