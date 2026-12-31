@@ -215,14 +215,6 @@ export class BlobURLManager {
   }
 
   /**
-   * Create blob URL from content (not tracked in registry)
-   */
-  createBlobFromContent(content: ArrayBuffer | string, mimeType: string): string {
-    const blob = new Blob([content], { type: mimeType });
-    return URL.createObjectURL(blob);
-  }
-
-  /**
    * Process XHTML content and substitute relative URLs with blob URLs.
    *
    * Accepts either the serialized document or an already-parsed Document (the
@@ -644,14 +636,6 @@ export class BlobURLManager {
     }
 
     return processedCSS;
-  }
-
-  /**
-   * Get loaded extension libraries for transform context
-   * Currently returns empty object - extension library loading not yet implemented
-   */
-  getLoadedGlobals(): Record<string, any> {
-    return {};
   }
 }
 

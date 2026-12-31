@@ -810,31 +810,6 @@ export class WorkspaceService {
   }
 
   /**
-   * Remove spine item
-   */
-  async removeSpineItem(workspace: WorkspaceState, idref: string): Promise<WorkspaceState> {
-    const index = workspace.opf.spine.findIndex(item => item.idref === idref);
-    if (index === -1) {
-      throw new ValidationError(`Spine item with idref '${idref}' not found`);
-    }
-
-    // Create updated workspace
-    const updatedWorkspace: WorkspaceState = {
-      ...workspace,
-      opf: {
-        ...workspace.opf,
-        spine: workspace.opf.spine.filter(item => item.idref !== idref),
-        metadata: {
-          ...workspace.opf.metadata,
-          modifiedDate: generateEPUBTimestamp(),
-        },
-      },
-    };
-
-    return await this.saveWorkspace(updatedWorkspace);
-  }
-
-  /**
    * Update a spine item's attributes in place (e.g. the `linear` reading-order
    * flag or spine `properties`), preserving its position and other fields.
    */
@@ -1025,18 +1000,6 @@ export class WorkspaceService {
       return { buffer, mediaType: rowMeta.cover.mediaType };
     } catch {
       return null;
-    }
-  }
-
-  /**
-   * Check if workspace exists
-   */
-  async workspaceExists(id: string): Promise<boolean> {
-    try {
-      const workspaces = await this.fileStorage.listWorkspaces();
-      return workspaces.includes(id);
-    } catch {
-      return false;
     }
   }
 

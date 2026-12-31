@@ -205,16 +205,6 @@ module.exports = { transform${i} };
 }
 
 /**
- * Create corrupted settings.json for validation testing
- */
-export function createCorruptedSettings(): Record<string, string> {
-  return {
-    'SOURCE/settings.json': '{ "is_draft": true, "invalid": json }', // Invalid JSON
-    'SOURCE/text/chapter1.txt': SAMPLE_TEXT_FILES['chapter1.txt'],
-  };
-}
-
-/**
  * Create test data with specific file types for classification testing
  */
 export function createFileTypeTestData(): Record<string, string> {

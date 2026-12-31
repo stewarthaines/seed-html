@@ -127,42 +127,6 @@ describe('SettingsService Contract Tests', () => {
         editor_font_size: 14,
       });
     });
-
-    test('saveGlobalSettings persists to localStorage', () => {
-      const settings = {
-        theme: 'light' as const,
-        locale: 'de',
-        editor_font_size: 18,
-      };
-
-      service.saveGlobalSettings(settings);
-
-      // CONTRACT: MUST persist to localStorage
-      const stored = JSON.parse(localStorage.getItem('seedhtml_global_settings')!);
-      expect(stored).toEqual(settings);
-    });
-
-    test('saveGlobalSettings updates theme store', () => {
-      service.saveGlobalSettings({
-        theme: 'dark',
-        locale: 'en',
-        editor_font_size: 14,
-      });
-
-      // CONTRACT: MUST update theme store
-      expect(mockThemeStore.setTheme).toHaveBeenCalledWith('dark');
-    });
-
-    test('saveGlobalSettings updates i18n store', () => {
-      service.saveGlobalSettings({
-        theme: 'system',
-        locale: 'fr',
-        editor_font_size: 14,
-      });
-
-      // CONTRACT: MUST update i18n store
-      expect(mockI18nStore.setLocale).toHaveBeenCalledWith('fr');
-    });
   });
 
   describe('Contract: Workspace Settings Management', () => {
@@ -378,63 +342,6 @@ describe('SettingsService Contract Tests', () => {
     });
   });
 
-  describe('Contract: Draft Mode Utilities', () => {
-    test('incrementDraftId increases and saves draft ID', async () => {
-      const currentSettings = {
-        bust_cache: false,
-        draft_id: 2,
-        editor: { preview_delay_ms: 500 },
-      };
-
-      mockFileStorage.readTextFile.mockResolvedValue(JSON.stringify(currentSettings));
-
-      const result = await service.incrementDraftId('workspace-123');
-
-      // CONTRACT: MUST increment draft ID and save
-      expect(result).toBe(3);
-      expect(mockFileStorage.writeTextFile).toHaveBeenCalledWith(
-        'workspace-123',
-        '.workspace-metadata.json',
-        JSON.stringify(
-          {
-            bust_cache: false,
-            draft_id: 3,
-            editor: { preview_delay_ms: 500 },
-          },
-          null,
-          2
-        )
-      );
-    });
-
-    test('generateDraftTitle creates versioned title', () => {
-      const result = service.generateDraftTitle('My Book', 3);
-
-      // CONTRACT: MUST generate draft title format
-      expect(result).toBe('My Book (Draft 3)');
-    });
-
-    test('extractDraftInfo parses draft titles', () => {
-      const result = service.extractDraftInfo('My Book (Draft 5)');
-
-      // CONTRACT: MUST extract draft information
-      expect(result).toEqual({
-        baseTitle: 'My Book',
-        draftId: 5,
-      });
-    });
-
-    test('extractDraftInfo handles non-draft titles', () => {
-      const result = service.extractDraftInfo('Regular Book Title');
-
-      // CONTRACT: MUST handle non-draft titles
-      expect(result).toEqual({
-        baseTitle: 'Regular Book Title',
-        draftId: null,
-      });
-    });
-  });
-
   describe('Contract: Transform Management', () => {
     test('getAvailableTransforms returns extension transforms', async () => {
       const result = await service.getAvailableTransforms('workspace-123');
@@ -454,78 +361,9 @@ describe('SettingsService Contract Tests', () => {
       ]);
       expect(mockExtensionManager.getAvailableTransforms).toHaveBeenCalledWith('workspace-123');
     });
-
-    test('resolveTransformScripts loads script content', async () => {
-      const settings = {
-        text_transform: 'SOURCE/scripts/transform.js',
-        dom_transforms: ['SOURCE/scripts/cleanup.js'],
-        spine_basename: 'chapter',
-      };
-
-      mockFileStorage.readTextFile.mockImplementation(async (workspaceId, path) => {
-        if (path === 'SOURCE/scripts/transform.js') return '// text transform';
-        if (path === 'SOURCE/scripts/cleanup.js') return '// dom transform';
-        return '';
-      });
-
-      const result = await service.resolveTransformScripts('workspace-123', settings);
-
-      // CONTRACT: MUST resolve transform scripts
-      expect(result).toEqual({
-        textTransform: '// text transform',
-        domTransforms: ['// dom transform'],
-      });
-    });
   });
 
   describe('Contract: Settings Validation', () => {
-    test('validateGlobalSettings accepts valid settings', () => {
-      const validSettings = {
-        theme: 'dark' as const,
-        locale: 'en',
-        editor_font_size: 16,
-      };
-
-      const result = service.validateGlobalSettings(validSettings);
-
-      // CONTRACT: MUST validate successfully
-      expect(result).toEqual({
-        isValid: true,
-        errors: [],
-        warnings: [],
-      });
-    });
-
-    test('validateGlobalSettings rejects invalid theme', () => {
-      const invalidSettings = {
-        theme: 'invalid' as any,
-        locale: 'en',
-        editor_font_size: 14,
-      };
-
-      const result = service.validateGlobalSettings(invalidSettings);
-
-      // CONTRACT: MUST reject invalid values
-      expect(result.isValid).toBe(false);
-      expect(result.errors).toContain('Invalid theme: invalid');
-    });
-
-    test('validateWorkspaceSettings rejects invalid preview delay', () => {
-      const invalidSettings = {
-        bust_cache: false,
-        draft_id: 0,
-        editor: {
-          preview_delay_ms: 50, // Too low
-        },
-      };
-
-      const result = service.validateWorkspaceSettings(invalidSettings);
-
-      // CONTRACT: MUST reject out-of-range values
-      expect(result.isValid).toBe(false);
-      expect(result.errors).toContain('Preview delay must be between 100-2000ms');
-    });
-
     test('validateEPUBSettings validates transform paths', () => {
       const invalidSettings = {
         text_transform: 'invalid/path.js',

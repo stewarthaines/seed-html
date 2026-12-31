@@ -2,17 +2,13 @@
 
 ## Overview
 
-The Extension Manager provides unified JavaScript extension management for workspaces, including importing new extensions, managing existing ones, and utilizing a global extension cache. Extensions are stored in `SOURCE/extensions/` within workspaces and cached globally at `extensions-cache/` in File Storage for reuse.
+The Extension Manager provides unified JavaScript extension management for workspaces, including importing new extensions and managing existing ones. Each book carries its own copy of every extension it uses, in `SOURCE/extensions/` within its workspace.
 
 ## Main Classes
 
 ### ExtensionManager
 
-Core class for all extension operations including import, cache management, and workspace integration.
-
-### ExtensionCache
-
-Internal utility class for global cache operations (used by ExtensionManager).
+Core class for all extension operations including import and workspace integration.
 
 ## Core Methods
 
@@ -63,7 +59,6 @@ importExtension(workspaceId: string, file: File, extensionName: string): Promise
 
 - Creates `SOURCE/extensions/{extensionName}/` directory in workspace
 - Saves uploaded file to extension directory
-- Automatically caches extension to global cache
 
 **Usage:**
 
@@ -81,33 +76,6 @@ const extensionInfo = await extensionManager.importExtension(
 
 console.log('Extension created:', extensionInfo.name);
 console.log('Files:', extensionInfo.files.length);
-```
-
-#### addFileToExtension()
-
-```typescript
-addFileToExtension(workspaceId: string, extensionName: string, file: File): Promise<void>
-```
-
-**Input:**
-
-- `workspaceId: string` - Target workspace identifier
-- `extensionName: string` - Existing extension name
-- `file: File` - Additional JavaScript or LICENSE file
-
-**Output:** `Promise<void>`
-
-**Side Effects:**
-
-- Adds file to existing extension directory
-- Updates cache if extension is cached and content matches
-
-**Usage:**
-
-```typescript
-// Add a plugin file to existing markdown-it extension
-const pluginFile = new File([pluginCode], 'markdown-it-footnote.js');
-await extensionManager.addFileToExtension('workspace-123', 'markdown-it', pluginFile);
 ```
 
 ## Workspace Extension Management
@@ -149,129 +117,12 @@ deleteWorkspaceExtension(workspaceId: string, extensionName: string): Promise<vo
 
 **Output:** `Promise<void>`
 
-**Side Effects:** Removes entire extension directory from workspace (cache unaffected)
+**Side Effects:** Removes entire extension directory from workspace
 
 **Usage:**
 
 ```typescript
 await extensionManager.deleteWorkspaceExtension('workspace-123', 'old-extension');
-```
-
-## Cache Management Methods
-
-#### listCachedExtensions()
-
-```typescript
-listCachedExtensions(): Promise<ExtensionInfo[]>
-```
-
-**Input:** None
-
-**Output:** `Promise<ExtensionInfo[]>` - Array of globally cached extensions
-
-**Side Effects:** None (read-only operation)
-
-**Usage:**
-
-```typescript
-const cachedExtensions = await extensionManager.listCachedExtensions();
-
-// Show available extensions for import
-const availableForImport = cachedExtensions.filter(
-  ext => !currentWorkspaceExtensions.some(we => we.name === ext.name)
-);
-```
-
-#### importFromCache()
-
-```typescript
-importFromCache(workspaceId: string, extensionName: string): Promise<void>
-```
-
-**Input:**
-
-- `workspaceId: string` - Target workspace identifier
-- `extensionName: string` - Name of cached extension to import
-
-**Output:** `Promise<void>`
-
-**Side Effects:** Copies extension files from cache to workspace `SOURCE/extensions/`
-
-**Usage:**
-
-```typescript
-// Import popular extension from cache
-await extensionManager.importFromCache('workspace-123', 'markdown-it');
-```
-
-#### deleteCachedExtension()
-
-```typescript
-deleteCachedExtension(extensionName: string): Promise<void>
-```
-
-**Input:**
-
-- `extensionName: string` - Cached extension to delete
-
-**Output:** `Promise<void>`
-
-**Side Effects:** Removes extension from global cache (workspace copies unaffected)
-
-**Usage:**
-
-```typescript
-await extensionManager.deleteCachedExtension('unused-extension');
-```
-
-#### cacheExtension()
-
-```typescript
-cacheExtension(workspaceId: string, extensionName: string): Promise<void>
-```
-
-**Input:**
-
-- `workspaceId: string` - Source workspace identifier
-- `extensionName: string` - Extension to cache
-
-**Output:** `Promise<void>`
-
-**Side Effects:** Copies extension from workspace to global cache
-
-**Usage:**
-
-```typescript
-// Manually cache a workspace extension
-await extensionManager.cacheExtension('workspace-123', 'custom-extension');
-```
-
-## Batch Operations
-
-#### scanAndCacheExtensions()
-
-```typescript
-scanAndCacheExtensions(workspaceId: string): Promise<CachingSummary>
-```
-
-**Input:**
-
-- `workspaceId: string` - Workspace to scan for extensions
-
-**Output:** `Promise<CachingSummary>` - Summary of caching results
-
-**Side Effects:** Automatically caches all workspace extensions not already in cache
-
-**Usage:**
-
-```typescript
-// Called automatically during workspace import
-const summary = await extensionManager.scanAndCacheExtensions('workspace-123');
-
-console.log(`Cached ${summary.successCount} extensions`);
-if (summary.conflicts.length > 0) {
-  console.log(`Conflicts: ${summary.conflicts.join(', ')}`);
-}
 ```
 
 ## Utility Methods
@@ -338,7 +189,7 @@ interface ExtensionInfo {
   name: string; // Extension directory name
   files: ExtensionFile[]; // All JS and license files
   totalSize: number; // Combined size of all files in bytes
-  location: 'workspace' | 'cache'; // Where this info was retrieved from
+  location: 'workspace'; // Where this info was retrieved from
 }
 ```
 
@@ -349,27 +200,6 @@ interface ExtensionFile {
   filename: string; // e.g., "markdown-it.min.js", "LICENSE.txt"
   size: number; // File size in bytes
   type: 'javascript' | 'license'; // File type classification
-}
-```
-
-### CachingSummary
-
-```typescript
-interface CachingSummary {
-  successCount: number; // Number of extensions successfully cached
-  totalScanned: number; // Total extensions found in workspace
-  conflicts: string[]; // Names of extensions with cache conflicts
-  errors: CachingError[]; // Detailed error information
-}
-```
-
-### CachingError
-
-```typescript
-interface CachingError {
-  extensionName: string; // Extension that failed to cache
-  reason: 'conflict' | 'storage' | 'validation';
-  message: string; // Human-readable error message
 }
 ```
 
@@ -394,13 +224,6 @@ The Extension Manager throws standard JavaScript errors for various failure scen
 ```typescript
 // Thrown when importing extension with existing name in workspace
 throw new Error(`Extension '${extensionName}' already exists in workspace`);
-```
-
-#### Cache Conflicts
-
-```typescript
-// Thrown when manually caching extension that conflicts with existing cache
-throw new Error(`Extension '${extensionName}' already cached with different content`);
 ```
 
 #### File Storage Errors
@@ -432,13 +255,6 @@ try {
     showErrorNotification(error.message);
   }
 }
-
-// Batch operation error handling
-const summary = await extensionManager.scanAndCacheExtensions(workspaceId);
-if (summary.errors.length > 0) {
-  // Log errors but don't interrupt workflow
-  console.warn('Some extensions could not be cached:', summary.errors);
-}
 ```
 
 ## Common Integration Patterns
@@ -466,7 +282,7 @@ async function handleExtensionImport(workspaceId: string, file: File) {
       throw new Error(`Extension '${confirmedName}' already exists`);
     }
 
-    // 4. Import extension (automatically caches)
+    // 4. Import extension
     const extensionInfo = await extensionManager.importExtension(workspaceId, file, confirmedName);
 
     // 5. Update UI
@@ -474,67 +290,6 @@ async function handleExtensionImport(workspaceId: string, file: File) {
     refreshExtensionList();
   } catch (error) {
     showErrorMessage(`Failed to import extension: ${error.message}`);
-  }
-}
-```
-
-### Cache Import Workflow
-
-Importing an extension from the global cache:
-
-```typescript
-async function importExtensionFromCache(workspaceId: string, extensionName: string) {
-  try {
-    // 1. Verify extension exists in cache
-    const cached = await extensionManager.listCachedExtensions();
-    const extension = cached.find(ext => ext.name === extensionName);
-    if (!extension) {
-      throw new Error(`Extension '${extensionName}' not found in cache`);
-    }
-
-    // 2. Check workspace conflicts
-    const workspace = await extensionManager.listWorkspaceExtensions(workspaceId);
-    if (workspace.some(ext => ext.name === extensionName)) {
-      throw new Error(`Extension '${extensionName}' already exists in workspace`);
-    }
-
-    // 3. Import from cache
-    await extensionManager.importFromCache(workspaceId, extensionName);
-
-    // 4. Update UI
-    showSuccessMessage(`Extension '${extensionName}' imported from cache`);
-    refreshExtensionList();
-  } catch (error) {
-    showErrorMessage(`Failed to import from cache: ${error.message}`);
-  }
-}
-```
-
-### Workspace Import Integration
-
-Integration with workspace import process:
-
-```typescript
-async function importWorkspaceWithExtensions(epubFile: File) {
-  try {
-    // 1. Standard EPUB import
-    const result = await epubUnpacker.unpackEPUB(epubFile, workspaceId);
-
-    // 2. Auto-cache discovered extensions
-    const cachingSummary = await extensionManager.scanAndCacheExtensions(workspaceId);
-
-    // 3. Log caching results (non-blocking)
-    if (cachingSummary.successCount > 0) {
-      console.log(`Cached ${cachingSummary.successCount} new extensions`);
-    }
-    if (cachingSummary.conflicts.length > 0) {
-      console.log(`Cache conflicts: ${cachingSummary.conflicts.join(', ')}`);
-    }
-
-    // 4. Continue with normal import workflow
-    showSuccessMessage(`Workspace imported with ${result.extensionCount} extensions`);
-  } catch (error) {
-    showErrorMessage(`Import failed: ${error.message}`);
   }
 }
 ```
@@ -550,46 +305,6 @@ An extension may carry an editor for its own code block. The contract for author
 - `../infrastructure/fenced-frame.ts`: the fence, shared with the transform engine.
 
 ## Internal API Details
-
-### Cache Storage Structure
-
-Extensions are stored in the global cache using the File Storage API with workspace ID `'extensions-cache'`:
-
-```
-File Storage:
-├── workspace-123/           # Regular workspaces
-├── workspace-456/
-└── extensions-cache/        # Global extension cache
-    ├── markdown-it/
-    │   ├── markdown-it.min.js
-    │   ├── markdown-it-footnote.js
-    │   └── LICENSE.txt
-    └── prism/
-        └── prism.min.js
-```
-
-### Extension Comparison Logic
-
-For cache conflict detection, extensions are compared using file list and total size:
-
-```typescript
-interface ExtensionSignature {
-  files: Array<{ name: string; size: number }>;
-  totalSize: number;
-}
-
-function compareExtensions(sig1: ExtensionSignature, sig2: ExtensionSignature): boolean {
-  if (sig1.totalSize !== sig2.totalSize) return false;
-  if (sig1.files.length !== sig2.files.length) return false;
-
-  const files1 = sig1.files.sort((a, b) => a.name.localeCompare(b.name));
-  const files2 = sig2.files.sort((a, b) => a.name.localeCompare(b.name));
-
-  return files1.every(
-    (file, index) => file.name === files2[index].name && file.size === files2[index].size
-  );
-}
-```
 
 ### Name Normalization
 
@@ -607,12 +322,6 @@ function normalizeExtensionName(name: string): string {
 
 ## Performance Considerations
 
-### Efficient Cache Operations
-
-- **Lazy Loading**: Extension details loaded only when needed
-- **Batch Caching**: Multiple extensions cached in single operation during import
-- **Signature Comparison**: Fast conflict detection using file metadata
-
 ### Memory Management
 
 - **Streaming**: Large extension files processed in chunks
@@ -621,9 +330,7 @@ function normalizeExtensionName(name: string): string {
 
 ### Network Optimization
 
-- **Local Operations**: All caching operations use local File Storage
 - **No External Requests**: License validation doesn't fetch remote content
-- **Minimal Transfers**: Only necessary files copied between cache and workspace
 
 ## Browser Compatibility
 
@@ -637,7 +344,6 @@ function normalizeExtensionName(name: string): string {
 
 - **Error Handling**: Graceful degradation when File API unavailable
 - **Memory Limits**: Chunked processing for large extensions
-- **Storage Quota**: Quota-aware caching with cleanup
 
 ## Testing Considerations
 
@@ -645,13 +351,11 @@ function normalizeExtensionName(name: string): string {
 
 - Extension name detection and normalization
 - File validation logic
-- Cache conflict detection
 - Error handling scenarios
 
 ### Integration Test Scenarios
 
 - End-to-end import workflows
-- Cache population during workspace import
 - Multi-file extension handling
 - Error recovery and cleanup
 

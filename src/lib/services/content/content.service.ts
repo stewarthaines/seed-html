@@ -5,7 +5,7 @@
  * following the clean service architecture with single responsibility principle.
  */
 
-import type { ChapterContent, SampleContentData } from '../workspace/workspace.service.js';
+import type { SampleContentData } from '../workspace/workspace.service.js';
 import type { TransformExecutor, TransformContext } from '../../transform/transform-executor.js';
 import type { TranslationFunction } from '../../i18n/types.js';
 import type { EPUBMetadata } from '../../epub/opf-utils.js';
@@ -21,22 +21,6 @@ export interface TransformResult {
   xhtml: string;
   warnings: string[];
   transformTime: number;
-}
-
-export interface ContentPreview {
-  previewHtml: string;
-  warnings: string[];
-}
-
-export interface NavigationDocument {
-  xhtmlContent: string;
-  metadata: {
-    id: string;
-    href: string;
-    mediaType: string;
-    properties: string[];
-    linear: boolean;
-  };
 }
 
 export interface DemoChapter {
@@ -343,131 +327,6 @@ ${chapterLinks}
   }
 
   /**
-   * Generate content preview (simplified version of transformContent)
-   */
-  async previewContent(sourceText: string, context?: TransformContext): Promise<ContentPreview> {
-    const result = await this.transformContent(sourceText, context);
-
-    return {
-      previewHtml: result.xhtml,
-      warnings: result.warnings,
-    };
-  }
-
-  /**
-   * Generate EPUB-compliant navigation from pre-loaded chapter content
-   */
-  generateNavigationFromContent(chapters: ChapterContent[]): NavigationDocument {
-    // Filter to only linear chapters
-    const linearChapters = chapters.filter(chapter => chapter.linear);
-
-    // Generate navigation entries
-    const navEntries = linearChapters
-      .map(chapter => {
-        const title = this.extractTitleFromXHTML(chapter.xhtmlContent) || chapter.id;
-        return `    <li><a href="${chapter.href}">${this.escapeHtml(title)}</a></li>`;
-      })
-      .join('\n');
-
-    // Generate complete navigation XHTML
-    const navTitle = this.i18nSystem.translate('navigation.tableOfContents');
-    const xhtmlContent = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en">
-<head>
-  <title>${this.escapeHtml(navTitle)}</title>
-</head>
-<body>
-  <nav epub:type="toc" role="doc-toc">
-    <h1>${this.escapeHtml(navTitle)}</h1>
-    <ol>
-${navEntries}
-    </ol>
-  </nav>
-</body>
-</html>`;
-
-    return {
-      xhtmlContent,
-      metadata: {
-        id: 'nav',
-        href: 'nav.xhtml',
-        mediaType: 'application/xhtml+xml',
-        properties: ['nav'],
-        linear: false,
-      },
-    };
-  }
-
-  /**
-   * Process user-written navigation content into EPUB-compliant XHTML
-   */
-  processUserNavigation(navText: string): NavigationDocument {
-    const navTitle = this.i18nSystem.translate('navigation.tableOfContents');
-
-    if (!navText.trim()) {
-      // Handle empty navigation
-      const xhtmlContent = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en">
-<head>
-  <title>${this.escapeHtml(navTitle)}</title>
-</head>
-<body>
-  <nav epub:type="toc" role="doc-toc">
-    <h1>${this.escapeHtml(navTitle)}</h1>
-    <ol></ol>
-  </nav>
-</body>
-</html>`;
-
-      return {
-        xhtmlContent,
-        metadata: {
-          id: 'nav',
-          href: 'nav.xhtml',
-          mediaType: 'application/xhtml+xml',
-          properties: ['nav'],
-          linear: false,
-        },
-      };
-    }
-
-    // Parse navigation entries from user text
-    const navEntries = this.parseNavigationEntries(navText);
-    const navEntriesHtml = navEntries
-      .map(entry => `    <li><a href="${entry.href}">${this.escapeHtml(entry.title)}</a></li>`)
-      .join('\n');
-
-    const xhtmlContent = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en">
-<head>
-  <title>${this.escapeHtml(navTitle)}</title>
-</head>
-<body>
-  <nav epub:type="toc" role="doc-toc">
-    <h1>${this.escapeHtml(navTitle)}</h1>
-    <ol>
-${navEntriesHtml}
-    </ol>
-  </nav>
-</body>
-</html>`;
-
-    return {
-      xhtmlContent,
-      metadata: {
-        id: 'nav',
-        href: 'nav.xhtml',
-        mediaType: 'application/xhtml+xml',
-        properties: ['nav'],
-        linear: false,
-      },
-    };
-  }
-
-  /**
    * Generate complete localized sample content
    */
   async generateLocalizedContent(locale: string): Promise<LocalizedSampleContent> {
@@ -521,97 +380,6 @@ ${navEntriesHtml}
   }
 
   // Private helper methods
-
-  private extractTitleFromXHTML(xhtmlContent: string): string | null {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(xhtmlContent, 'text/xml');
-
-      // Look for headings in order of preference
-      const headings = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
-      for (const heading of headings) {
-        const element = doc.querySelector(heading);
-        if (element && element.textContent?.trim()) {
-          return element.textContent.trim();
-        }
-      }
-
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  private parseNavigationEntries(navText: string): Array<{ title: string; href: string }> {
-    const entries: Array<{ title: string; href: string }> = [];
-    const lines = navText.split('\n');
-
-    for (const line of lines) {
-      const trimmedLine = line.trim();
-
-      // Skip empty lines and headers
-      if (!trimmedLine || trimmedLine.startsWith('#')) {
-        continue;
-      }
-
-      // Try to parse markdown-style links: [Title](href)
-      const markdownMatch = trimmedLine.match(/\[([^\]]+)\]\(([^)]+)\)/);
-      if (markdownMatch) {
-        entries.push({
-          title: markdownMatch[1],
-          href: markdownMatch[2],
-        });
-        continue;
-      }
-
-      // Try to parse plain text: "Title - href"
-      const plainMatch = trimmedLine.match(/^(.+?)\s*-\s*(.+)$/);
-      if (plainMatch) {
-        entries.push({
-          title: plainMatch[1].trim(),
-          href: plainMatch[2].trim(),
-        });
-        continue;
-      }
-
-      // Try to parse list items: "- Title"
-      const listMatch = trimmedLine.match(/^-\s*(.+)$/);
-      if (listMatch) {
-        // If it's just a list item without href, use the title as href
-        const title = listMatch[1].trim();
-        entries.push({
-          title,
-          href: `Text/${title.toLowerCase().replace(/\s+/g, '_')}.xhtml`,
-        });
-      }
-    }
-
-    return entries;
-  }
-
-  private generateSampleChapterContent(_locale: string, chapterNumber: number): string {
-    // Generate basic sample content in markdown format
-    const chapterTitle = `# ${this.i18nSystem.translate(`content.chapter${chapterNumber}`) || `Chapter ${chapterNumber}`}`;
-
-    // Simple sample content that works for any locale
-    const content = `
-${chapterTitle}
-
-This is sample content for demonstration purposes.
-
-## Section 1
-
-Here is some **bold text** and *italic text*.
-
-## Section 2
-
-Here is more sample content with additional paragraphs to demonstrate the transformation process.
-
-This concludes the sample chapter.
-    `;
-
-    return content.trim();
-  }
 
   private escapeHtml(text: string): string {
     const div = document.createElement('div');

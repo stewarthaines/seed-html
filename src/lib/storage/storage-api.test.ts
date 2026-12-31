@@ -88,14 +88,16 @@ describe('FileStorageAPI', () => {
     await api.createWorkspace('ws');
   });
 
-  it('is a singleton; getInitializedInstance initializes lazily', async () => {
+  it('is a singleton; a reset instance starts uninitialized', async () => {
     expect(FileStorageAPI.getInstance()).toBe(api);
 
     FileStorageAPI.resetInstance();
     installBackend(await freshIdbBackend());
-    const fresh = await FileStorageAPI.getInitializedInstance();
+    const fresh = FileStorageAPI.getInstance();
 
     expect(fresh).not.toBe(api);
+    expect(fresh.isInitialized()).toBe(false);
+    await fresh.init();
     expect(fresh.isInitialized()).toBe(true);
   });
 
@@ -145,13 +147,6 @@ describe('FileStorageAPI', () => {
     expect(await api.fileExists('ws', 'target.bin')).toBe(false);
   });
 
-  it('estimateWorkspaceSize sums file sizes', async () => {
-    await api.writeFile('ws', 'a.bin', new ArrayBuffer(100));
-    await api.writeFile('ws', 'dir/b.bin', new ArrayBuffer(23));
-
-    expect(await api.estimateWorkspaceSize('ws')).toBe(123);
-  });
-
   it('getWorkspaceDirectoryHandle returns null on the IndexedDB backend', async () => {
     expect(await api.getWorkspaceDirectoryHandle('ws')).toBeNull();
     expect(api.supportsDirectBlobURLs()).toBe(false);
@@ -175,7 +170,8 @@ describe('FileStorageAPI on the OPFS async backend', () => {
   });
 
   it('hands out a live workspace directory handle and supports direct blob URLs', async () => {
-    const api = await FileStorageAPI.getInitializedInstance();
+    const api = FileStorageAPI.getInstance();
+    await api.init();
     await api.createWorkspace('ws');
     await api.writeTextFile('ws', 'OEBPS/ch1.xhtml', '<html />');
 
@@ -191,7 +187,8 @@ describe('FileStorageAPI on the OPFS async backend', () => {
   });
 
   it('getFile returns a real File for direct blob-URL creation', async () => {
-    const api = await FileStorageAPI.getInitializedInstance();
+    const api = FileStorageAPI.getInstance();
+    await api.init();
     await api.createWorkspace('ws');
     await api.writeTextFile('ws', 'Images/cover.svg', '<svg />');
 

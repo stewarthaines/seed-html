@@ -46,13 +46,6 @@ export class MetadataService {
   constructor(private workspaceService: WorkspaceService) {}
 
   /**
-   * Load metadata from cached workspace state
-   */
-  loadMetadata(workspace: WorkspaceState): EPUBMetadata {
-    return workspace.opf.metadata;
-  }
-
-  /**
    * Update a single metadata field
    */
   async updateField(

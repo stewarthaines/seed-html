@@ -21,10 +21,6 @@ export class StorageBackendFactory {
     return await this.featureDetector.detectOptimalBackend();
   }
 
-  static async testWorkerSyncAccessHandle(): Promise<boolean> {
-    return await this.featureDetector.testOPFSSyncWorker();
-  }
-
   static async create(): Promise<StorageBackend> {
     if (StorageBackendFactory.cachedBackend) {
       return StorageBackendFactory.cachedBackend;
@@ -51,13 +47,6 @@ export class StorageBackendFactory {
 
     StorageBackendFactory.cachedBackend = backend;
     return backend;
-  }
-
-  /**
-   * Get detailed capability information for debugging
-   */
-  static async getCapabilities() {
-    return await this.featureDetector.detectCapabilities();
   }
 
   /**
@@ -297,10 +286,6 @@ export class OPFSSyncBackend implements StorageBackend {
 
   constructor() {
     this.workerManager = new OPFSWorkerManager();
-  }
-
-  async sendMessage(type: string, data?: any): Promise<any> {
-    return await this.workerManager.sendMessage(type, data);
   }
 
   destroy(): void {
@@ -758,14 +743,6 @@ export class StorageManager {
     return await this.backend.getFileInfo(workspaceId, path);
   }
 
-  async getQuota(): Promise<StorageQuota> {
-    if (!this.backend) {
-      throw new Error('Storage manager not initialized');
-    }
-
-    return await this.backend.getQuota();
-  }
-
   /**
    * Utility method to write text files
    */
@@ -797,14 +774,6 @@ export class StorageManager {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * Get file size without reading full content
-   */
-  async getFileSize(workspaceId: string, path: string): Promise<number> {
-    const info = await this.getFileInfo(workspaceId, path);
-    return info.size;
   }
 
   /**
@@ -840,17 +809,6 @@ export class FileStorageAPI {
       FileStorageAPI.instance = new FileStorageAPI();
     }
     return FileStorageAPI.instance;
-  }
-
-  /**
-   * Get an initialized singleton instance of FileStorageAPI
-   */
-  static async getInitializedInstance(): Promise<FileStorageAPI> {
-    const instance = FileStorageAPI.getInstance();
-    if (!instance.isInitialized()) {
-      await instance.init();
-    }
-    return instance;
   }
 
   /**
@@ -900,13 +858,6 @@ export class FileStorageAPI {
    */
   isInitialized(): boolean {
     return this.manager.isInitialized();
-  }
-
-  /**
-   * Get the active backend type
-   */
-  getBackendType(): BackendType {
-    return this.manager.getBackendType();
   }
 
   // Workspace management
@@ -959,27 +910,6 @@ export class FileStorageAPI {
     path: string
   ): Promise<{ size: number; lastModified: Date }> {
     return await this.manager.getFileInfo(workspaceId, path);
-  }
-
-  // Storage monitoring
-  async getQuota(): Promise<{ used: number; available: number }> {
-    return await this.manager.getQuota();
-  }
-
-  async estimateWorkspaceSize(workspaceId: string): Promise<number> {
-    const files = await this.manager.listFiles(workspaceId);
-    let totalSize = 0;
-
-    for (const filePath of files) {
-      try {
-        const size = await this.manager.getFileSize(workspaceId, filePath);
-        totalSize += size;
-      } catch {
-        // Skip files that can't be read
-      }
-    }
-
-    return totalSize;
   }
 
   /**

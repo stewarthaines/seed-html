@@ -72,32 +72,6 @@ console.log('Current locale:', globalSettings.locale);
 console.log('Editor font size:', globalSettings.editor_font_size);
 ```
 
-#### saveGlobalSettings()
-
-```typescript
-saveGlobalSettings(settings: GlobalSettings): void
-```
-
-**Input:**
-
-- `settings: GlobalSettings` - Complete global settings object to save
-
-**Output:** None
-
-**Side Effects:**
-
-- Writes to localStorage key `seedhtml_global_settings`
-- Updates theme store if theme changed
-- Updates locale if language changed
-
-**Usage:**
-
-```typescript
-const settings = settingsManager.loadGlobalSettings();
-settings.editor_font_size = 16;
-settingsManager.saveGlobalSettings(settings);
-```
-
 #### getDefaultGlobalSettings()
 
 ```typescript
@@ -263,87 +237,6 @@ const defaults = settingsManager.getDefaultEPUBSettings();
 // }
 ```
 
-## Draft Mode Utilities
-
-Methods for managing cache busting and draft mode functionality.
-
-#### incrementDraftId()
-
-```typescript
-incrementDraftId(workspaceId: string): Promise<number>
-```
-
-**Input:**
-
-- `workspaceId: string` - Target workspace identifier
-
-**Output:** `Promise<number>` - New draft ID after increment
-
-**Side Effects:**
-
-- Updates `draft_id` in workspace settings
-- Saves updated settings to `.workspace-metadata.json`
-
-**Usage:**
-
-```typescript
-// Called during EPUB packaging when bust_cache is enabled
-const newDraftId = await settingsManager.incrementDraftId('workspace-123');
-console.log('Packaging with draft ID:', newDraftId);
-```
-
-#### generateDraftTitle()
-
-```typescript
-generateDraftTitle(baseTitle: string, draftId: number): string
-```
-
-**Input:**
-
-- `baseTitle: string` - Original book title
-- `draftId: number` - Draft ID to append
-
-**Output:** `string` - Title with draft ID suffix
-
-**Side Effects:** None (pure function)
-
-**Usage:**
-
-```typescript
-const draftTitle = settingsManager.generateDraftTitle('My Book', 3);
-// Returns: 'My Book 3'
-
-const draftTitle2 = settingsManager.generateDraftTitle('Guide to Testing', 1);
-// Returns: 'Guide to Testing 1'
-```
-
-#### extractDraftInfo()
-
-```typescript
-extractDraftInfo(title: string): { baseTitle: string; draftId: number | null }
-```
-
-**Input:**
-
-- `title: string` - Book title that may contain draft ID suffix
-
-**Output:** Object containing:
-
-- `baseTitle: string` - Title without draft ID
-- `draftId: number | null` - Extracted draft ID or null if not found
-
-**Side Effects:** None (pure function)
-
-**Usage:**
-
-```typescript
-const info = settingsManager.extractDraftInfo('My Book 3');
-// Returns: { baseTitle: 'My Book', draftId: 3 }
-
-const info2 = settingsManager.extractDraftInfo('Regular Title');
-// Returns: { baseTitle: 'Regular Title', draftId: null }
-```
-
 ## Transform Management Methods
 
 Methods for discovering and validating transform scripts from extensions.
@@ -377,104 +270,9 @@ const transforms = await settingsManager.getAvailableTransforms('workspace-123')
 // ]
 ```
 
-#### resolveTransformScripts()
-
-```typescript
-resolveTransformScripts(
-  workspaceId: string,
-  settings: EPUBSettings
-): Promise<{
-  textTransform: string | null;
-  domTransforms: string[];
-}>
-```
-
-**Input:**
-
-- `workspaceId: string` - Target workspace identifier
-- `settings: EPUBSettings` - Settings containing transform paths
-
-**Output:** Promise resolving to:
-
-- `textTransform: string | null` - Validated text transform path or null
-- `domTransforms: string[]` - Array of validated DOM transform paths
-
-**Side Effects:** None (validates file existence)
-
-**Usage:**
-
-```typescript
-const epubSettings = await settingsManager.loadEPUBSettings('workspace-123');
-const resolved = await settingsManager.resolveTransformScripts('workspace-123', epubSettings);
-
-if (resolved.textTransform) {
-  console.log('Text transform found:', resolved.textTransform);
-} else {
-  console.log('Text transform not found, using default');
-}
-```
-
 ## Validation Methods
 
 Methods for validating settings before saving.
-
-#### validateGlobalSettings()
-
-```typescript
-validateGlobalSettings(settings: Partial<GlobalSettings>): SettingsValidation
-```
-
-**Input:**
-
-- `settings: Partial<GlobalSettings>` - Settings to validate
-
-**Output:** `SettingsValidation` - Validation result
-
-**Side Effects:** None (pure validation)
-
-**Usage:**
-
-```typescript
-const validation = settingsManager.validateGlobalSettings({
-  theme: 'dark',
-  locale: 'invalid-locale',
-  editor_font_size: -5,
-});
-
-if (!validation.isValid) {
-  console.error('Validation errors:', validation.errors);
-  // ['Invalid locale: invalid-locale', 'Font size must be between 8 and 32']
-}
-```
-
-#### validateWorkspaceSettings()
-
-```typescript
-validateWorkspaceSettings(settings: Partial<WorkspaceSettings>): SettingsValidation
-```
-
-**Input:**
-
-- `settings: Partial<WorkspaceSettings>` - Settings to validate
-
-**Output:** `SettingsValidation` - Validation result
-
-**Side Effects:** None (pure validation)
-
-**Usage:**
-
-```typescript
-const validation = settingsManager.validateWorkspaceSettings({
-  bust_cache: true,
-  draft_id: -1,
-  editor: { preview_delay_ms: 50 },
-});
-
-if (!validation.isValid) {
-  console.error('Errors:', validation.errors);
-  // ['Draft ID must be non-negative', 'Preview delay must be at least 100ms']
-}
-```
 
 #### validateEPUBSettings()
 

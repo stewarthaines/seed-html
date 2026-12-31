@@ -261,13 +261,6 @@ export class TransformEngine {
   }
 
   /**
-   * Ping transform engine for connectivity testing
-   */
-  async ping(payload: any): Promise<any> {
-    return await this.sendMessage(await this.frameFor(), 'PING', payload);
-  }
-
-  /**
    * Load a book's extension libraries, on opening the book or after its
    * extensions changed. Another book's frame is replaced.
    */

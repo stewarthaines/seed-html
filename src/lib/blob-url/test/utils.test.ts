@@ -388,13 +388,6 @@ describe('Blob URL Manager Utilities', () => {
         mockFileStorage.supportsDirectBlobURLs.mockReturnValue(true);
       }
     });
-
-    it('should handle malformed blob creation', () => {
-      // Test with invalid content types
-      expect(() => manager.createBlobFromContent('test', '')).not.toThrow();
-      expect(() => manager.createBlobFromContent('test', 'invalid/mime/type')).not.toThrow();
-      expect(() => manager.createBlobFromContent(new ArrayBuffer(0), 'text/plain')).not.toThrow();
-    });
   });
 
   describe('Memory and Performance', () => {

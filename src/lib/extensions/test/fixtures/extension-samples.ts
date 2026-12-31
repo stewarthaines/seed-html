@@ -309,30 +309,6 @@ export function createLargeExtensionSample(): SampleExtension {
   };
 }
 
-// Extensions for conflict testing
-export const CONFLICTING_EXTENSIONS = {
-  MARKDOWN_V1: {
-    name: 'markdown-it',
-    files: {
-      'markdown-it.min.js': `// Markdown-it v12.0.0
-window.markdownit = function() {
-  return { render: function(text) { return '<p>' + text + '</p>'; } };
-};`,
-      'LICENSE.txt': 'MIT License v1',
-    },
-  },
-  MARKDOWN_V2: {
-    name: 'markdown-it',
-    files: {
-      'markdown-it.min.js': `// Markdown-it v13.0.1 (different content)
-window.markdownit = function() {
-  return { render: function(text) { return '<div>' + text + '</div>'; } };
-};`,
-      'LICENSE.txt': 'MIT License v2',
-    },
-  },
-};
-
 // Malformed extensions for security testing
 export const MALFORMED_EXTENSIONS = [
   {
@@ -366,17 +342,6 @@ export function createExtensionFiles(
 
   for (const [filename, content] of Object.entries(extension.files)) {
     files[`SOURCE/extensions/${extension.name}/${filename}`] = content;
-  }
-
-  return files;
-}
-
-// Helper function to create cache file structure
-export function createCacheFiles(extension: SampleExtension): Record<string, string> {
-  const files: Record<string, string> = {};
-
-  for (const [filename, content] of Object.entries(extension.files)) {
-    files[`${extension.name}/${filename}`] = content;
   }
 
   return files;

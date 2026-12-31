@@ -207,25 +207,6 @@ const allFiles = await storage.listFiles('workspace-id');
 const imageFiles = await storage.listFiles('workspace-id', 'OEBPS/images');
 ```
 
-#### getQuota()
-
-```typescript
-getQuota(): Promise<StorageQuota>
-```
-
-**Input:** None
-
-**Output:** `Promise<StorageQuota>` - Storage usage information
-
-**Side Effects:** None (read-only)
-
-**Usage:**
-
-```typescript
-const quota = await storage.getQuota();
-console.log(`Used: ${quota.used} bytes, Available: ${quota.available} bytes`);
-```
-
 #### getBackendType()
 
 ```typescript
@@ -310,14 +291,6 @@ static detectStorageBackend(): Promise<BackendType>
 
 Detects the optimal storage backend for the current browser environment.
 
-#### testWorkerSyncAccessHandle()
-
-```typescript
-static testWorkerSyncAccessHandle(): Promise<boolean>
-```
-
-Tests if OPFS synchronous access handles work in a Web Worker (most performant option).
-
 ## Type Definitions
 
 ### StorageQuota
@@ -386,26 +359,6 @@ await storage.writeTextFile(workspaceId, 'OEBPS/chapter1.xhtml', modifiedContent
 
 // Clean up old files
 await storage.deleteFile(workspaceId, 'OEBPS/unused-chapter.xhtml');
-```
-
-### Storage Monitoring
-
-```typescript
-// Check storage usage
-const quota = await storage.getQuota();
-const usedMB = quota.used / (1024 * 1024);
-const availableMB = quota.available / (1024 * 1024);
-
-if (quota.available < 10 * 1024 * 1024) {
-  // Less than 10MB available
-  console.warn('Low storage space available');
-}
-
-// Check backend type for feature availability
-const backend = storage.getBackendType();
-if (backend === 'indexeddb') {
-  console.info('Using IndexedDB fallback - some features may be slower');
-}
 ```
 
 ## Error Handling

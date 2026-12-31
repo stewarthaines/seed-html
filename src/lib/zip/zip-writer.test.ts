@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Zip } from './zip-reader.js';
 import { ZipWriter } from './zip-writer.js';
 
 // Mock the utils module
-vi.mock('./utils.js', () => ({
+vi.mock('./utils.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('./utils.js')>()),
   ZIP_FLAG_UTF8: 0x0800,
   bufferToStream: vi.fn(
     buffer =>
@@ -55,6 +57,11 @@ global.CompressionStream = class MockCompressionStream {
   }
 } as any;
 
+/** The names recorded in the built archive, read back through Zip. */
+async function entryNames(writer: ZipWriter): Promise<string[]> {
+  return new Zip(await writer.build()).entries.map(entry => entry.fileName);
+}
+
 describe('ZipWriter', () => {
   let zipWriter: ZipWriter;
 
@@ -75,7 +82,7 @@ describe('ZipWriter', () => {
 
       expect(result).toBe(zipWriter); // Should return self for chaining
       expect(zipWriter.fileCount).toBe(1);
-      expect(zipWriter.getFileNames()).toEqual(['test.txt']);
+      expect(await entryNames(zipWriter)).toEqual(['test.txt']);
     });
 
     it('should add ArrayBuffer data as file', async () => {
@@ -83,7 +90,7 @@ describe('ZipWriter', () => {
       await zipWriter.addFile('binary.dat', data);
 
       expect(zipWriter.fileCount).toBe(1);
-      expect(zipWriter.getFileNames()).toEqual(['binary.dat']);
+      expect(await entryNames(zipWriter)).toEqual(['binary.dat']);
     });
 
     it('should add Uint8Array data as file', async () => {
@@ -91,7 +98,7 @@ describe('ZipWriter', () => {
       await zipWriter.addFile('array.dat', data);
 
       expect(zipWriter.fileCount).toBe(1);
-      expect(zipWriter.getFileNames()).toEqual(['array.dat']);
+      expect(await entryNames(zipWriter)).toEqual(['array.dat']);
     });
 
     it('should add Blob data as file', async () => {
@@ -99,7 +106,7 @@ describe('ZipWriter', () => {
       await zipWriter.addFile('blob.txt', blob);
 
       expect(zipWriter.fileCount).toBe(1);
-      expect(zipWriter.getFileNames()).toEqual(['blob.txt']);
+      expect(await entryNames(zipWriter)).toEqual(['blob.txt']);
     });
 
     it('should handle mimetype file with no compression', async () => {
@@ -234,7 +241,7 @@ describe('ZipWriter', () => {
       const result = zipWriter.clear();
       expect(result).toBe(zipWriter); // Should return self for chaining
       expect(zipWriter.fileCount).toBe(0);
-      expect(zipWriter.getFileNames()).toEqual([]);
+      expect(await entryNames(zipWriter)).toEqual([]);
     });
   });
 
@@ -250,21 +257,6 @@ describe('ZipWriter', () => {
 
       zipWriter.clear();
       expect(zipWriter.fileCount).toBe(0);
-    });
-  });
-
-  describe('getFileNames', () => {
-    it('should return array of file names', async () => {
-      expect(zipWriter.getFileNames()).toEqual([]);
-
-      await zipWriter.addFile('first.txt', 'First');
-      expect(zipWriter.getFileNames()).toEqual(['first.txt']);
-
-      await zipWriter.addFile('second.txt', 'Second');
-      expect(zipWriter.getFileNames()).toEqual(['first.txt', 'second.txt']);
-
-      await zipWriter.addFile('third.txt', 'Third');
-      expect(zipWriter.getFileNames()).toEqual(['first.txt', 'second.txt', 'third.txt']);
     });
   });
 
@@ -419,7 +411,7 @@ describe('ZipWriter', () => {
       expect(writer.fileCount).toBe(8); // mimetype + container + opf + ncx + 3 chapters + css
 
       // Verify structure
-      const fileNames = writer.getFileNames();
+      const fileNames = await entryNames(writer);
       expect(fileNames).toContain('mimetype');
       expect(fileNames).toContain('META-INF/container.xml');
       expect(fileNames).toContain('OEBPS/content.opf');

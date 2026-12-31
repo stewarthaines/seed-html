@@ -6,8 +6,7 @@
  * (legacy SOURCE.zip still imported); the extracted working directory is SOURCE/.
  */
 
-import type { FileStorageAPI } from '../storage';
-import type { SourceFileType, SourceStats, SettingsValidation } from './types.js';
+import type { SourceFileType } from './types.js';
 
 /**
  * Filenames of the editor-source archive older books carry at the container
@@ -163,134 +162,6 @@ export function getSourceFileType(path: string): SourceFileType | null {
   }
 
   return classifySourceFile(path);
-}
-
-/**
- * Validate settings.json content
- */
-export function validateSettingsJson(content: string): SettingsValidation {
-  const result: SettingsValidation = {
-    isValid: true,
-    errors: [],
-    warnings: [],
-  };
-
-  // Check for empty content
-  if (!content || content.trim() === '') {
-    result.isValid = false;
-    result.errors.push('Empty settings');
-    return result;
-  }
-
-  let parsed: any;
-  try {
-    parsed = JSON.parse(content);
-  } catch (error) {
-    result.isValid = false;
-    const errorMsg = `Invalid JSON syntax: ${error}`;
-    result.errors.push(errorMsg);
-    return result;
-  }
-
-  // Check required fields
-  const requiredFields = ['version'];
-  for (const field of requiredFields) {
-    if (!(field in parsed)) {
-      result.isValid = false;
-      result.errors.push(`Missing required field: ${field}`);
-    } else if (parsed[field] === null || parsed[field] === undefined) {
-      result.isValid = false;
-      result.errors.push(`Field '${field}' cannot be null or undefined`);
-    }
-  }
-
-  // Check field types
-  if ('is_draft' in parsed && typeof parsed.is_draft !== 'boolean') {
-    result.isValid = false;
-    result.errors.push('Field "is_draft" must be a boolean');
-  }
-
-  if ('draft_id' in parsed && typeof parsed.draft_id !== 'number') {
-    result.isValid = false;
-    result.errors.push('Field "draft_id" must be a number');
-  }
-
-  if ('text_transform' in parsed && typeof parsed.text_transform !== 'string') {
-    result.isValid = false;
-    result.errors.push('Field "text_transform" must be a string');
-  }
-
-  if ('dom_transforms' in parsed && !Array.isArray(parsed.dom_transforms)) {
-    result.isValid = false;
-    result.errors.push('Field "dom_transforms" must be an array');
-  }
-
-  if ('version' in parsed && typeof parsed.version !== 'string') {
-    result.isValid = false;
-    result.errors.push('Field "version" must be a string');
-  }
-
-  // Check for unknown fields (warnings only)
-  const knownFields = ['is_draft', 'draft_id', 'text_transform', 'dom_transforms', 'version'];
-  for (const field in parsed) {
-    if (!knownFields.includes(field)) {
-      result.warnings.push(`Unknown field: ${field}`);
-    }
-  }
-
-  return result;
-}
-
-/**
- * Calculate directory statistics for SOURCE/ files
- */
-export async function calculateDirectoryStats(
-  fileStorage: FileStorageAPI,
-  workspaceId: string
-): Promise<SourceStats> {
-  const allFiles = await fileStorage.listFiles(workspaceId);
-  const sourceFiles = allFiles.filter(path => isSourceFile(path));
-
-  const stats: SourceStats = {
-    totalFiles: sourceFiles.length,
-    totalSize: 0,
-    directories: {
-      text: 0,
-      scripts: 0,
-      extensions: 0,
-      locale: 0,
-    },
-    hasSettingsFile: false,
-  };
-
-  for (const filePath of sourceFiles) {
-    // Calculate file size
-    try {
-      const content = await fileStorage.readFile(workspaceId, filePath);
-      stats.totalSize += content.byteLength;
-    } catch {
-      // Skip files that can't be read
-      continue;
-    }
-
-    // Check for settings file
-    if (filePath === 'SOURCE/settings.json') {
-      stats.hasSettingsFile = true;
-    }
-
-    // Count files by directory
-    if (filePath.startsWith('SOURCE/text/')) {
-      stats.directories.text++;
-    } else if (filePath.startsWith('SOURCE/scripts/')) {
-      stats.directories.scripts++;
-    } else if (filePath.startsWith('SOURCE/extensions/')) {
-      stats.directories.extensions++;
-    } else if (filePath.startsWith('SOURCE/locale/')) {
-      stats.directories.locale++;
-    }
-  }
-
-  return stats;
 }
 
 /**

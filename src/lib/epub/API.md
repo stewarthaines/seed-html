@@ -56,29 +56,6 @@ if (result.success) {
 }
 ```
 
-#### analyzeEPUB()
-
-```typescript
-analyzeEPUB(file: File): Promise<AnalysisResult>
-```
-
-**Input:**
-
-- `file: File` - Browser File object
-
-**Output:** `Promise<AnalysisResult>`
-
-**Side Effects:** None (read-only analysis)
-
-**Usage:**
-
-```typescript
-const analysis = await unpacker.analyzeEPUB(file);
-console.log(`Valid EPUB: ${analysis.isValid}`);
-console.log(`File count: ${analysis.fileCount}`);
-console.log(`Total size: ${analysis.totalSize} bytes`);
-```
-
 ### Important Notes
 
 - ❌ **Don't** convert File to ArrayBuffer before calling methods
@@ -329,18 +306,6 @@ interface PackageResult {
   compressedSize?: number;
   fileCount?: number;
   processingTime?: number;
-}
-```
-
-### AnalysisResult
-
-```typescript
-interface AnalysisResult {
-  isValid: boolean;
-  fileCount: number;
-  totalSize: number;
-  validation: ValidationResult;
-  fileList: string[];
 }
 ```
 

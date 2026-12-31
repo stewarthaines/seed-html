@@ -7,46 +7,12 @@
 
 import { _ } from '$lib/i18n/msgid.js';
 
-export interface LocalizedSampleContent {
-  /** Locale code (e.g., 'en', 'fr', 'ar') */
-  locale: string;
-
-  /** Book metadata in the target locale */
-  metadata: {
-    title: string;
-    description: string;
-    author: string;
-    publisher: string;
-  };
-
-  /** Chapter content in the target locale */
-  chapters: Array<{
-    id: string;
-    title: string;
-    content: string;
-    linear: boolean;
-  }>;
-
-  /** Whether this locale uses RTL text direction */
-  isRTL: boolean;
-
-  /** EPUB page progression direction for RTL languages */
-  pageProgressionDirection?: 'rtl' | 'ltr';
-}
-
 export interface DemoChapter {
   id: string;
   title: string;
   content: string;
   linear: boolean;
   mediaType: string;
-}
-
-export interface ValidationResult {
-  isValid: boolean;
-  missingKeys: string[];
-  emptyKeys: string[];
-  locale: string;
 }
 
 /**
@@ -90,16 +56,5 @@ export class UnsupportedLocaleError extends Error {
   constructor(public readonly locale: string) {
     super(`Unsupported locale: ${locale}`);
     this.name = 'UnsupportedLocaleError';
-  }
-}
-
-export class InvalidContentError extends Error {
-  constructor(
-    public readonly locale: string,
-    public readonly key: string,
-    public readonly reason: string
-  ) {
-    super(`Invalid content for ${locale}.${key}: ${reason}`);
-    this.name = 'InvalidContentError';
   }
 }

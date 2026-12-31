@@ -83,10 +83,9 @@ describe('SourceManager Integration Tests', () => {
         expect(validateFileContent(actualContent, expectedContent)).toBe(true);
       }
 
-      // 6. Verify structure validation passes
-      const validation = await sourceManager.validateSourceStructure(extractWorkspaceId);
-      expect(validation.isValid).toBe(true);
-      expect(validation.fileCount).toBe(Object.keys(originalFiles).length);
+      // 6. Verify nothing was added or dropped
+      const extracted = await sourceManager.listSourceFiles(extractWorkspaceId);
+      expect(extracted).toHaveLength(Object.keys(originalFiles).length);
     });
 
     it('should handle multiple round-trips without data loss', async () => {
@@ -158,10 +157,6 @@ describe('SourceManager Integration Tests', () => {
       // Should create SOURCE.zip even with just settings.json
       const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).not.toBeNull();
-
-      // hasSourceFiles should return true (settings.json counts as a source file)
-      const hasSource = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSource).toBe(true);
     });
   });
 
@@ -180,9 +175,6 @@ describe('SourceManager Integration Tests', () => {
       expect(epubFiles.length).toBeGreaterThan(0);
 
       // SOURCE files should be bundled into ZIP
-      const hasSource = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSource).toBe(true);
-
       const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).toBeInstanceOf(Blob);
 
@@ -201,9 +193,6 @@ describe('SourceManager Integration Tests', () => {
         'OEBPS/Text/chapter1.xhtml': '<html><body><h1>Chapter 1</h1></body></html>',
         mimetype: 'application/epub+zip',
       });
-
-      const hasSource = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSource).toBe(false);
 
       const sourceZip = await packSource(sourceManager, workspaceId);
       expect(sourceZip).toBeNull();
@@ -254,96 +243,8 @@ describe('SourceManager Integration Tests', () => {
       });
 
       // Should not have SOURCE/ files
-      const hasSource = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSource).toBe(false);
-
-      // Should not error when checking for SOURCE files
       const sourceFiles = await sourceManager.listSourceFiles(workspaceId);
       expect(sourceFiles).toHaveLength(0);
-    });
-
-    it('should validate SOURCE/ structure after extraction', async () => {
-      const originalWorkspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-      const originalFiles = createCompleteSourceStructure();
-      await mockFileStorage.addTestFiles(originalWorkspaceId, originalFiles);
-
-      const sourceZip = await packSource(sourceManager, originalWorkspaceId);
-      const extractWorkspaceId = TEST_WORKSPACE_IDS.MINIMAL;
-      await sourceManager.extractSourceZip(extractWorkspaceId, sourceZip!);
-
-      // Validate extracted structure
-      const validation = await sourceManager.validateSourceStructure(extractWorkspaceId);
-      expect(validation.isValid).toBe(true);
-      expect(validation.errors).toHaveLength(0);
-      expect(validation.hasSettings).toBe(true);
-      expect(validation.fileCount).toBe(Object.keys(originalFiles).length);
-    });
-  });
-
-  describe('Workspace Manager Integration', () => {
-    it('should initialize SOURCE/ structure in new workspaces', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.MINIMAL;
-
-      // Simulate new workspace creation
-      await sourceManager.initializeSourceStructure(workspaceId);
-
-      // Verify SOURCE/ structure was created
-      expect(await mockFileStorage.fileExists(workspaceId, 'SOURCE/settings.json')).toBe(true);
-
-      // Verify settings.json content
-      const settings = await mockFileStorage.readTextFile(workspaceId, 'SOURCE/settings.json');
-      const parsedSettings = JSON.parse(settings);
-      expect(parsedSettings).toHaveProperty('is_draft');
-      expect(parsedSettings).toHaveProperty('version');
-    });
-
-    it('should validate workspace structure including SOURCE/', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.COMPLETE;
-
-      // Create complete workspace with EPUB and SOURCE files
-      await mockFileStorage.addTestFiles(workspaceId, {
-        // EPUB structure
-        'OEBPS/content.opf': '<?xml version="1.0"?><package></package>',
-        'OEBPS/SEED.html': '<html><body>SEED.html Editor</body></html>',
-        mimetype: 'application/epub+zip',
-        // SOURCE structure
-        ...createCompleteSourceStructure(),
-      });
-
-      // Validate SOURCE/ structure separately
-      const sourceValidation = await sourceManager.validateSourceStructure(workspaceId);
-      expect(sourceValidation.isValid).toBe(true);
-
-      // Get SOURCE/ statistics
-      const sourceStats = await sourceManager.getSourceDirectoryStats(workspaceId);
-      expect(sourceStats.totalFiles).toBeGreaterThan(0);
-      expect(sourceStats.hasSettingsFile).toBe(true);
-    });
-
-    it('should handle workspace structure migration scenarios', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.INVALID;
-
-      // Simulate old workspace with SEED.html/ structure (should not be supported)
-      await mockFileStorage.addTestFiles(workspaceId, {
-        'OEBPS/content.opf': '<?xml version="1.0"?><package></package>',
-        'LEGACY/settings.json': JSON.stringify(DEFAULT_SETTINGS, null, 2), // Old structure
-        'LEGACY/text/chapter1.txt': 'Old content',
-      });
-
-      // SOURCE/ validation should show no SOURCE files
-      const hasSource = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSource).toBe(false);
-
-      // Initialize new SOURCE/ structure
-      await sourceManager.initializeSourceStructure(workspaceId);
-
-      // Now should have SOURCE/ structure
-      const hasSourceAfterInit = await sourceManager.hasSourceFiles(workspaceId);
-      expect(hasSourceAfterInit).toBe(true);
-
-      // Old SEED.html/ files should still exist but are ignored
-      expect(await mockFileStorage.fileExists(workspaceId, 'LEGACY/settings.json')).toBe(true);
-      expect(await mockFileStorage.fileExists(workspaceId, 'SOURCE/settings.json')).toBe(true);
     });
   });
 
@@ -380,22 +281,6 @@ describe('SourceManager Integration Tests', () => {
       expect(extractedFiles.length).toBeLessThan(Object.keys(originalFiles).length);
     });
 
-    it('should handle corrupted settings.json during validation', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.CORRUPTED;
-
-      await mockFileStorage.addTestFiles(workspaceId, {
-        'SOURCE/settings.json': '{ "is_draft": true, invalid json }',
-        'SOURCE/text/chapter1.txt': 'Valid content',
-      });
-
-      const validation = await sourceManager.validateSourceStructure(workspaceId);
-      expect(validation.isValid).toBe(false);
-      expect(validation.errors.some(e => e.includes('settings.json'))).toBe(true);
-
-      // Should still count other files
-      expect(validation.fileCount).toBe(2);
-    });
-
     it.skip('should handle storage quota exceeded scenarios', async () => {
       const workspaceId = TEST_WORKSPACE_IDS.LARGE;
       await mockFileStorage.addTestFiles(workspaceId, createCompleteSourceStructure());
@@ -430,26 +315,6 @@ describe('SourceManager Integration Tests', () => {
 
       expect(sourceZip).toBeInstanceOf(Blob);
       expect(endTime - startTime).toBeLessThan(5000); // Should complete within 5 seconds
-    });
-
-    it('should calculate statistics efficiently for large directories', async () => {
-      const workspaceId = TEST_WORKSPACE_IDS.LARGE;
-
-      // Create many files across different subdirectories
-      const largeFileSet: Record<string, string> = {};
-      for (let i = 1; i <= 50; i++) {
-        largeFileSet[`SOURCE/text/file${i}.txt`] = `Content ${i}`;
-        largeFileSet[`SOURCE/scripts/script${i}.js`] = `function script${i}() {}`;
-        largeFileSet[`SOURCE/extensions/ext${i}/index.js`] = `module.exports = ${i};`;
-      }
-
-      await mockFileStorage.addTestFiles(workspaceId, largeFileSet);
-
-      const stats = await sourceManager.getSourceDirectoryStats(workspaceId);
-      expect(stats.totalFiles).toBe(150); // 50 * 3 types
-      expect(stats.directories.text).toBe(50);
-      expect(stats.directories.scripts).toBe(50);
-      expect(stats.directories.extensions).toBe(50);
     });
   });
 });
