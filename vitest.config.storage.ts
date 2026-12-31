@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { minifyEmbedded } from './build-scripts/minify-embedded.js';
 
 // An instance's own `include` adds to the shared one, so leave the rest out.
 const ALL_BUT_EXITS = ['src/lib/**/!(transform-exits).browser.test.ts'];
@@ -12,6 +13,8 @@ const ALL_BUT_EXITS = ['src/lib/**/!(transform-exits).browser.test.ts'];
  * (`npm run test:storage`), not part of `validate`.
  */
 export default defineConfig({
+  // As in the build, so these run on the frame and worker code that ships.
+  plugins: [minifyEmbedded()],
   test: {
     name: 'storage',
     include: ['src/lib/{storage,infrastructure,preview}/**/*.browser.test.ts'],
