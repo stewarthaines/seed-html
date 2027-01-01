@@ -56,8 +56,9 @@ Settled and declined items, one entry each, newest first within a section. Read 
 
 ## Delivery
 
+- **2027-01-01 — Codeberg stays the home; GitHub is where cloud sessions work.** Cloud sessions can only clone and push on GitHub. The laptop pushes `main` to both, in place of Codeberg's mirror, which deleted the sessions' branches. Merges and releases stay on the laptop; the checks run in the cloud and again on GitHub; one staging address, not one per branch, so the books in it stay set up (`docs/CLOUD_WORKFLOW.md`).
 - **Deploys are local and separate from pushing.** `npm run build:i18n && npm run build:plugins && npm run deploy` (wrangler to Cloudflare Pages). Codeberg CI deploys were disabled 2026-07-18 because runners were unavailable; the workflow is `workflow_dispatch` only. Releases also publish the npm package from `npm-package/` (`docs/DEPLOYMENT.md`).
-- **The Codeberg repository is private; GitHub is the public mirror.** Reader-facing links use `github.com/stewarthaines/seed-html`. `origin` stays Codeberg.
+- **The Codeberg repository is private; GitHub is the public mirror.** Reader-facing links use `github.com/stewarthaines/seed-html`. `origin` stays Codeberg, and since 2027-01-01 a push to it goes to GitHub as well, so a pushed branch is public.
 - **~~The user manual ships as a sample SEED EPUB read inside the app.~~** Superseded 2026-11-27: the User Manual and the Advanced Reference are retired (`process/REMOVE_ADVANCED_MODE.md`). Still in force for the remaining docs books, which are read as EPUBs too: prefer cropped affordances to whole-app screenshots (`docs/user/CLAUDE.md`).
 - **Extension descriptions are one or two sentences of benefit**, never usage documentation; extensions render untranslated, so brevity counts twice.
 - **READ.html has its own service worker, separate from SEED.html's** (2026-12-19): readers outnumber authors, so the reader must not pull in the editor's precache. `READ.sw.js` with scope `/READ.html`; the reader's book route sits under its own path (`/READ.html/__book/`); SEED.html's worker also precaches `/READ.html` for authors offline. `process/READ_OFFLINE_WORKER.md`.

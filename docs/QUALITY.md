@@ -6,6 +6,8 @@ The quick check is narrower, and takes about a minute: type checks whole (they c
 
 When the quick check reports no test files for a change, no unit test exercises it: say so when reporting the change, and consider whether it needs one (a story's play test, for a component).
 
+GitHub runs validate and the browser checks it leaves out (`check:held-book`, `test:storage`, `test:plugins`) on every branch pushed there. A branch that passed there and already holds the latest `main` merges without running validate again (`docs/CLOUD_WORKFLOW.md`).
+
 ESLint and Prettier keep caches in `node_modules/.cache/`, so repeat runs check only what changed; `npm run metrics` clears them first so release timings stay comparable.
 
 | Gate | Command | Passes when |

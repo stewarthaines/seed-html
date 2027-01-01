@@ -12,6 +12,7 @@ import packageJson from "./package.json";
 import { isDomTransformStage } from "./src/lib/extensions/stages.js";
 import { readerWorkerVersion, workerSource } from "./src/pwa/worker-build.js";
 import { minifyEmbedded } from "./build-scripts/minify-embedded.js";
+import { stagingLabel } from "./build-scripts/staging-label.js";
 
 const dirname =
   typeof __dirname !== "undefined"
@@ -66,6 +67,8 @@ export default defineConfig({
     __VERSION__: JSON.stringify(packageJson.version),
   },
   plugins: [
+    // Cloudflare names the branch it builds.
+    stagingLabel(process.env.CF_PAGES_BRANCH),
     // TypeScript checking during development - this will catch API mismatches!
     checker({
       typescript: {

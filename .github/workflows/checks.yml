@@ -1,0 +1,47 @@
+# The checks a branch passes before it merges (docs/CLOUD_WORKFLOW.md). The
+# result is recorded against the exact commit, and the merge relies on it.
+name: Checks
+
+on:
+  push:
+    # Staging is branches checked already, combined for trying out.
+    branches-ignore: [staging]
+
+permissions:
+  contents: read
+
+# A newer push to the branch replaces the run still going.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run validate
+
+  # What validate leaves out, in real browsers.
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run build
+      - run: npm run check:held-book
+      - run: npm run test:storage
+      - run: npm run test:plugins

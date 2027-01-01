@@ -211,6 +211,9 @@ will only forward to matching hosts — recommended for any public/multi-user
 deployment. When unset, the built-in guards above apply but any public host is
 allowed.
 
+**Staging** is a Pages project of its own, built by Cloudflare from GitHub's
+`staging` branch: see [CLOUD_WORKFLOW.md](CLOUD_WORKFLOW.md).
+
 **Deploying:** Cloudflare's one-click Git integration supports GitHub/GitLab
 only, and Codeberg's action runners proved too rarely available for
 push-triggered deploys (the workflow in `.forgejo/workflows/deploy.yml` is
