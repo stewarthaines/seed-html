@@ -64,11 +64,8 @@ async function toPng(
 ): Promise<ArrayBuffer> {
   const img = new Image();
   img.src = url;
-  const head = new TextDecoder().decode(bytes.subarray(0, 60)).replace(/\s+/g, ' ');
-  const about = () =>
-    `box ${Math.round(box.width)}x${Math.round(box.height)}pt, image ${img.naturalWidth}x${img.naturalHeight}, ${bytes.length} bytes, "${head}"`;
-  await img.decode().catch((cause: unknown) => {
-    throw new Error(`${unreadable} [decode: ${String(cause)}; ${about()}]`);
+  await img.decode().catch(() => {
+    throw new Error(unreadable);
   });
   // A vector image has no pixels of its own: draw it at print resolution for
   // the largest box it's drawn at. A bitmap keeps its own pixels.
@@ -80,9 +77,9 @@ async function toPng(
   canvas.width = Math.max(1, width);
   canvas.height = Math.max(1, height);
   const context = canvas.getContext('2d');
-  if (!context) throw new Error(`${unreadable} [no canvas ${width}x${height}; ${about()}]`);
+  if (!context) throw new Error(unreadable);
   context.drawImage(img, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error(`${unreadable} [no PNG ${width}x${height}; ${about()}]`);
+  if (!blob) throw new Error(unreadable);
   return blob.arrayBuffer();
 }
