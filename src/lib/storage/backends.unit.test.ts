@@ -97,6 +97,34 @@ describe('IndexedDBBackend.listFiles', () => {
   });
 });
 
+describe('IndexedDBBackend.deleteWorkspace', () => {
+  it('deletes one book without loading any file contents, and leaves the others', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    const backend = new IndexedDBBackend();
+    await backend.init();
+    await backend.createWorkspace('ws');
+    await backend.createWorkspace('other');
+    await backend.writeFile('ws', 'a.txt', new ArrayBuffer(8));
+    await backend.writeFile('ws', 'images/b.png', new ArrayBuffer(8));
+    await backend.writeFile('other', 'a.txt', new ArrayBuffer(8));
+    const loads = [
+      vi.spyOn(IDBIndex.prototype, 'getAll'),
+      vi.spyOn(IDBObjectStore.prototype, 'getAll'),
+      vi.spyOn(IDBObjectStore.prototype, 'get'),
+    ];
+
+    await backend.deleteWorkspace('ws');
+
+    for (const load of loads) {
+      expect(load).not.toHaveBeenCalled();
+      load.mockRestore();
+    }
+    expect(await backend.listWorkspaces()).toEqual(['other']);
+    expect(await backend.listFiles('ws')).toEqual([]);
+    expect(await backend.listFiles('other')).toEqual(['a.txt']);
+  });
+});
+
 describe('OPFSAsyncBackend.writeFileWithFallback (Safari path)', () => {
   const content = new TextEncoder().encode('fallback bytes').buffer as ArrayBuffer;
 
