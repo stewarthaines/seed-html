@@ -58,6 +58,11 @@ export class StorageBackendFactory {
   }
 }
 
+/** The bytes of a file to write, for the stores that can't take a Blob. */
+async function toArrayBuffer(content: ArrayBuffer | Blob): Promise<ArrayBuffer> {
+  return content instanceof Blob ? await content.arrayBuffer() : content;
+}
+
 export class OPFSAsyncBackend implements StorageBackend {
   private root: FileSystemDirectoryHandle | null = null;
 
@@ -154,14 +159,14 @@ export class OPFSAsyncBackend implements StorageBackend {
     }
   }
 
-  async writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void> {
+  async writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void> {
     const fileHandle = await this.getFileHandle(workspaceId, path, true);
     await this.writeFileWithFallback(fileHandle, content);
   }
 
   private async writeFileWithFallback(
     fileHandle: FileSystemFileHandle,
-    content: ArrayBuffer
+    content: ArrayBuffer | Blob
   ): Promise<void> {
     try {
       // Try createWritable first (Chrome, Firefox, Edge)
@@ -174,14 +179,15 @@ export class OPFSAsyncBackend implements StorageBackend {
     } catch (error) {
       // Fallback to createSyncAccessHandle (Safari)
       if ('createSyncAccessHandle' in fileHandle) {
+        const buffer = await toArrayBuffer(content);
         const syncHandle = await (fileHandle as any).createSyncAccessHandle();
         try {
           // Truncate the file first to ensure complete overwrite. Write a
           // Uint8Array view rather than the raw ArrayBuffer — same bytes in
           // real browsers, uniformly handled by every sync-handle
           // implementation (including test fakes).
-          syncHandle.truncate(content.byteLength);
-          syncHandle.write(new Uint8Array(content), { at: 0 });
+          syncHandle.truncate(buffer.byteLength);
+          syncHandle.write(new Uint8Array(buffer), { at: 0 });
           syncHandle.flush();
         } finally {
           syncHandle.close();
@@ -315,8 +321,9 @@ export class OPFSSyncBackend implements StorageBackend {
     return (result as any).workspaces || [];
   }
 
-  async writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void> {
-    const result = await this.workerManager.writeFile(workspaceId, path, content);
+  async writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void> {
+    const buffer = await toArrayBuffer(content);
+    const result = await this.workerManager.writeFile(workspaceId, path, buffer);
     if (!result.success) {
       throw new Error(result.error || 'Failed to write file');
     }
@@ -551,13 +558,15 @@ export class IndexedDBBackend implements StorageBackend {
     });
   }
 
-  async writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void> {
+  async writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void> {
+    // Before the transaction, which would close while a Blob is being read.
+    const buffer = await toArrayBuffer(content);
     await this.transaction(['files'], 'readwrite', async transaction => {
       const store = transaction.objectStore('files');
       await this.putRecord(store, {
         workspaceId,
         path,
-        content,
+        content: buffer,
         modified: Date.now(),
       });
     });
@@ -706,7 +715,7 @@ export class StorageManager {
     return await this.backend.listWorkspaces();
   }
 
-  async writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void> {
+  async writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void> {
     if (!this.backend) {
       throw new Error('Storage manager not initialized');
     }
@@ -880,7 +889,7 @@ export class FileStorageAPI {
   }
 
   // File operations
-  async writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void> {
+  async writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void> {
     await this.manager.writeFile(workspaceId, path, content);
   }
 

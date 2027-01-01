@@ -128,11 +128,7 @@ describe('EPUBPackager', () => {
       // The packaged epub is written to the shared, reserved 'publish' workspace
       // under its generated filename, so the Publish view (and later the plugin)
       // can list and act on it.
-      expect(mockStorage.writeFile).toHaveBeenCalledWith(
-        'publish',
-        result.filename,
-        expect.any(ArrayBuffer)
-      );
+      expect(mockStorage.writeFile).toHaveBeenCalledWith('publish', result.filename, result.blob);
     });
 
     it('should handle empty workspace', async () => {

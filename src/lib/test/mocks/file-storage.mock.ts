@@ -101,12 +101,17 @@ export class MockFileStorage implements Partial<FileStorageAPI> {
   }
 
   // File operations
-  async writeFile(workspaceId: string, path: string, content: string | ArrayBuffer): Promise<void> {
+  async writeFile(
+    workspaceId: string,
+    path: string,
+    data: string | ArrayBuffer | Blob
+  ): Promise<void> {
     this.operationCount++;
     if (this.failureMode === 'write') {
       throw new Error('Failed to write file');
     }
 
+    const content = data instanceof Blob ? await data.arrayBuffer() : data;
     const workspace = this.getWorkspace(workspaceId);
     const size =
       typeof content === 'string' ? new TextEncoder().encode(content).length : content.byteLength;

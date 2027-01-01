@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A link that opens a book from another website asks before importing it.
 - SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
 - SEED.html is a smaller download, by about 27KB, and adds less to a book that includes it.
+- Packaging a book with many pictures or recordings is quicker, uses less memory, and holds up the page for less time.
 
 ### Fixed
 
