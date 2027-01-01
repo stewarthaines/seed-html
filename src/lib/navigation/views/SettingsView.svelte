@@ -781,7 +781,8 @@
   // Working on an extension: replace the book's copy with the dev server's in one
   // click. Not in Storybook, which is a dev build too and takes the manual's
   // screenshots.
-  const canUpdateExtensions = import.meta.env.DEV && !import.meta.env.STORYBOOK;
+  const canUpdateExtensions =
+    (import.meta.env.DEV || import.meta.env.STAGING) && !import.meta.env.STORYBOOK;
   let updatingExtensionId = $state<string | null>(null);
   async function handleUpdateExtension(id: string): Promise<void> {
     if (!workspaceId || readOnly) return;

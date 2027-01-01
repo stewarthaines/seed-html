@@ -1,0 +1,2 @@
+# Branches each add their own lines: keep both sides' rather than stop.
+CHANGELOG.md merge=union
