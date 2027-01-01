@@ -49,6 +49,9 @@ const PRECACHE_URLS = [
   '/pdf-fonts/NotoSans-BoldItalic.ttf',
   '/pdf-fonts/NotoSansMono-Regular.ttf',
   '/pdf-fonts/NotoSansMono-Bold.ttf',
+  // Loaded when an accessible PDF is made (src/lib/pdf/measure.ts). The build
+  // adds a hash of the file, as the app asks for it.
+  '/pdf/measure.js',
   '/axe.min.js',
   // Lazy-loaded into the preview realm on demand, like axe — precached so the
   // first announcement walk works offline rather than only after one online use.

@@ -47,6 +47,7 @@ describe('loadImageFiles', () => {
     const files: Record<string, Uint8Array> = { 'a.jpg': JPEG, 'b.png': PNG };
     const out = await loadImageFiles(
       { images: ['b.png', 'a.jpg'], pages: [] },
+      'unreadable',
       async url => files[url].slice().buffer
     );
     expect(out.map(b => sniffImageFormat(new Uint8Array(b)))).toEqual(['png', 'jpeg']);
