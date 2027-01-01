@@ -1,17 +1,15 @@
 /**
  * The core's half of the accessible PDF (process/ACCESSIBLE_PDF_PDFKIT.md): lay
  * out the whole book with Paged.js, exactly as Save as PDF does, in a frame off
- * screen; measure it into a page description; and gather the book's font and
- * image files for it. The accessible-pdf plugin writes the PDF from what this returns.
+ * screen; and have it measured into a page description, with the book's font and
+ * image files gathered for it, by a file loaded for that (measure.ts). The accessible-pdf plugin writes the PDF from what this returns.
  */
 import { BlobURLManager } from '../blob-url/blob-url-manager.js';
 import type { FileStorageAPI } from '../storage/index.js';
 import type { WorkspaceService, WorkspaceState } from '../services/workspace/workspace.service.js';
 import type { PrintSettings } from '../services/settings/settings.service.js';
 import { buildBookDocument } from './pdf-export.js';
-import { describePages, type PageDescription } from './page-description.js';
-import { collectFontFaces, loadFontFiles } from './font-files.js';
-import { loadImageFiles } from './image-files.js';
+import type { Measurements } from './measure.js';
 import { applyRules, newNonce, type ScriptRules } from '../preview/script-policy.js';
 import { translate } from '../i18n/index.js';
 
@@ -26,17 +24,20 @@ const WRITE_STAMP = 'data-seed-render';
 const WRITE_CHECK_MS = 250;
 const MAX_REWRITES = 3;
 
-export interface BookDescription {
-  description: PageDescription;
-  /** One file per `description.fonts` entry, in order. */
-  fonts: ArrayBuffer[];
-  /** One JPEG or PNG file per `description.images` entry, in order. */
-  images: ArrayBuffer[];
+/** `missingFonts`: the PDF can't be written without them. */
+export interface BookDescription extends Measurements {
   author?: string;
-  /** Font families with no face in the book; the PDF can't be written without them. */
-  missingFonts: string[];
   /** Chapters that could not be parsed and are not in the description. */
   skippedChapterIds: string[];
+}
+
+/** The measuring code, served beside the app and not part of it (measure.ts). */
+async function loadMeasure(): Promise<typeof import('./measure.js')> {
+  try {
+    return await import(/* @vite-ignore */ new URL('pdf/measure.js', document.baseURI).href);
+  } catch (cause) {
+    throw new Error(translate('The PDF plugin could not be loaded.'), { cause });
+  }
 }
 
 /** Lay out the book, measure it and gather its fonts and images. */
@@ -47,6 +48,8 @@ export async function describeBook(
   rules: ScriptRules,
   print?: PrintSettings
 ): Promise<BookDescription & { scriptsHeld: boolean }> {
+  // First, so that a failure doesn't wait for the layout.
+  const { measureBook } = await loadMeasure();
   const own = newNonce();
   const { master, skippedChapterIds, meta } = await buildBookDocument(
     workspace,
@@ -123,16 +126,14 @@ export async function describeBook(
     const frameDoc = frame.contentDocument;
     if (!frameDoc) throw new Error(translate('The book could not be laid out.'));
 
-    const description = describePages(frameDoc, { title: meta.title?.trim() || '' });
-    const { files, missing } = await loadFontFiles(collectFontFaces(frameDoc), description.fonts);
     // Before the cleanup below: the images are the frame's blob URLs.
-    const images = await loadImageFiles(description);
+    const measured = await measureBook(frameDoc, {
+      title: meta.title?.trim() || '',
+      unreadableImage: translate('An image in the book could not be read.'),
+    });
     return {
-      description,
-      fonts: files,
-      images,
+      ...measured,
       author: meta.creator?.[0]?.name?.trim() || undefined,
-      missingFonts: missing,
       skippedChapterIds,
       scriptsHeld: finalDoc.found,
     };
