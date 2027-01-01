@@ -182,8 +182,9 @@
   const canRead = isHttpContext();
 
   async function handleRead(filename: string) {
+    error = null;
     try {
-      openEpubInReader(await publishService.getPublishedEpubBlob(filename));
+      await openEpubInReader(() => publishService.getPublishedEpubBlob(filename));
     } catch (e) {
       error = e instanceof Error ? e.message : 'Failed to open the reader';
     }
