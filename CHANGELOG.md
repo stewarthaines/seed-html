@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The accessible PDF and the other plugins you have opened online stay available offline after SEED.html updates.
 - `npx seed-html` keeps running when it is asked for an address it can't read.
 - Deleting a large book is quick, and no longer fills the device's memory, in browsers where SEED.html keeps books in IndexedDB.
+- A chapter or other file that can't be read says so and can't be typed over. It used to open empty, and typing replaced it.
 
 ## [0.39.0] - 2026-12-31
 

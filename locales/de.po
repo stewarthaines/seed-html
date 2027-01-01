@@ -98,6 +98,10 @@ msgstr "vor {count} Wo."
 msgid "{done}/{total} addressed"
 msgstr "{done}/{total} behoben"
 
+#: src/lib/navigation/views/SpineView.svelte
+msgid "{file} could not be read. It has not been changed. Reload the page to try again."
+msgstr "{file} konnte nicht gelesen werden. Die Datei wurde nicht verändert. Zum erneuten Versuch die Seite neu laden."
+
 #: src/lib/components/spine/EditorPane.svelte
 msgid "{href} already exists with different content. Overwrite it?"
 msgstr ""
