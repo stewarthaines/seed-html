@@ -23,6 +23,7 @@
     currentView,
     settingsOpen = false,
     readOnly = false,
+    readOnlyReason = '',
     reviewMode = false,
     agentBridgeAvailable = false,
     agentStatus = null,
@@ -42,6 +43,8 @@
     settingsOpen?: boolean;
     /** The whole book is read-only (not a SEED EPUB): packaging and edits are off. */
     readOnly?: boolean;
+    /** Why it is read-only, for the author. */
+    readOnlyReason?: string;
     /** Track-changes review mode: structure and metadata are locked. */
     reviewMode?: boolean;
     agentBridgeAvailable?: boolean;
@@ -187,9 +190,7 @@
         onclick={onPackage}
         disabled={readOnly || packaging}
         aria-busy={packaging}
-        title={readOnly
-          ? $t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")
-          : $t('Package EPUB')}
+        title={readOnly ? readOnlyReason : $t('Package EPUB')}
         data-testid="package-epub"
       >
         <Package size={18} aria-hidden="true" />

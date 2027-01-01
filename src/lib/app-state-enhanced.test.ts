@@ -302,6 +302,39 @@ describe('EnhancedAppState Integration Tests', () => {
     });
   });
 
+  describe('A book open in two tabs', () => {
+    function locks(editable: boolean) {
+      return { open: vi.fn().mockResolvedValue(editable), leave: vi.fn() };
+    }
+
+    test('opens read-only while another tab edits it', async () => {
+      appState.bookLocks = locks(false) as any;
+      await appState.loadWorkspace('workspace-123');
+      expect(appState.editedElsewhere).toBe(true);
+
+      appState.bookLocks = locks(true) as any;
+      await appState.loadWorkspace('workspace-123');
+      expect(appState.editedElsewhere).toBe(false);
+    });
+
+    test('lets go of the book before when another is opened', async () => {
+      const bookLocks = locks(true);
+      appState.bookLocks = bookLocks as any;
+      appState.workspace = { id: 'workspace-before' } as any;
+      await appState.loadWorkspace('workspace-123');
+      expect(bookLocks.leave.mock.calls).toEqual([['workspace-before']]);
+    });
+
+    test('a reload comes back to this tab’s book, not the last one opened in any', async () => {
+      const bookLocks = locks(true);
+      appState.bookLocks = bookLocks as any;
+      sessionStorage.setItem('seedhtml_app_workspace_id', 'workspace-here');
+      localStorage.setItem('seedhtml_app_workspace_id', 'workspace-there');
+      await appState.initialize();
+      expect(bookLocks.open).toHaveBeenCalledWith('workspace-here');
+    });
+  });
+
   describe('Selection State', () => {
     beforeEach(async () => {
       await appState.loadWorkspace('workspace-123');

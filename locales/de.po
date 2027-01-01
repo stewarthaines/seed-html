@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2027-01-01\n"
-"PO-Revision-Date: 2026-12-30\n"
+"PO-Revision-Date: 2027-01-01\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -1830,6 +1830,10 @@ msgstr "Kapitel bearbeiten"
 msgid "Edit generator"
 msgstr "Generator bearbeiten"
 
+#: src/App.svelte
+msgid "Edit here"
+msgstr "Hier bearbeiten"
+
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Edit…"
 msgstr "Bearbeiten…"
@@ -2407,6 +2411,10 @@ msgstr "Einstellungen konnten nicht geladen werden"
 #: src/lib/components/manifest/MoveReviewDialog.svelte
 msgid "Failed to move files"
 msgstr "Dateien konnten nicht verschoben werden"
+
+#: src/App.svelte
+msgid "Failed to open the book"
+msgstr "Das Buch konnte nicht geöffnet werden"
 
 #: src/lib/navigation/views/BooksView.svelte
 msgid "Failed to open workspace: {error}"
@@ -5404,6 +5412,10 @@ msgstr "Der verknüpfte Ordner ist nicht verfügbar — Laufwerk anschließen od
 msgid "The new package {name} was not found."
 msgstr ""
 
+#: src/App.svelte
+msgid "The other tab is still working on this book. Try again when it has finished."
+msgstr "Der andere Tab arbeitet noch an diesem Buch. Versuchen Sie es erneut, wenn er fertig ist."
+
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
@@ -5465,6 +5477,14 @@ msgstr ""
 msgid "This book has scripts that are new to this browser. They could read your other books and storage sign-ins."
 msgstr ""
 
+#: src/App.svelte
+msgid "This book is open in another tab. Close it there first."
+msgstr "Dieses Buch ist in einem anderen Tab geöffnet. Schließen Sie es zuerst dort."
+
+#: src/App.svelte
+msgid "This book was opened in another tab, so it can’t be changed here."
+msgstr "Dieses Buch wurde in einem anderen Tab geöffnet und kann daher hier nicht geändert werden."
+
 #: plugins/midi-note-entry/src/App.svelte
 msgid "This browser can't use a MIDI keyboard."
 msgstr ""
@@ -5480,9 +5500,6 @@ msgid "This EPUB is read-only, so extensions can't be added."
 msgstr "Dieses EPUB ist schreibgeschützt, daher können keine Erweiterungen hinzugefügt werden."
 
 #: src/App.svelte
-#: src/lib/components/outline/OutlineView.svelte
-#: src/lib/components/shell/TopBar.svelte
-#: src/lib/navigation/views/SpineView.svelte
 msgid "This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited."
 msgstr "Dieses EPUB wurde nicht im Simple EPUB Editor erstellt und kann daher nicht bearbeitet werden."
 
