@@ -111,7 +111,7 @@ buildBlob(): Promise<Blob>
 
 **Output:** `Promise<Blob>` - Complete ZIP file as blob
 
-**Side Effects:** Finalizes ZIP structure and creates blob
+**Side Effects:** Finalizes ZIP structure and creates blob. The bytes are the same as `build()` gives, without also holding the whole archive in one `ArrayBuffer`, so prefer it for large archives
 
 **Usage:**
 
