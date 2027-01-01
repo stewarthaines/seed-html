@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
 - Signing in to a storage provider works only with secure (https) addresses.
 - An extension's website link shows only when it leads to a web page.
+- The preview keeps showing every image, however many a chapter or a book has. It used to lose them, and then the whole page, after about a hundred.
+- An edit to the contents is saved even if you leave the page straight after typing.
+- The preview follows your typing sooner: about a third of a second after you pause, instead of two thirds.
 
 ## [0.39.0] - 2026-12-31
 

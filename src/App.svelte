@@ -1701,7 +1701,7 @@
     const scratchBlobs = new BlobURLManager({
       fileStorage,
       basePath: 'OEBPS',
-      maxBlobURLs: 100,
+      maxBlobURLs: 2000,
       onCapacityReached: () => {
         /* scratch pass — capacity pressure is irrelevant, URLs are discarded */
       },
@@ -1744,8 +1744,7 @@
         await manager.switchToSpineItem(item.idref);
         await manager.forcePreviewUpdate();
         // The chapter's XHTML is saved with its own hrefs; the blob URLs were
-        // only for this render. Revoke them so a book with more pictures than
-        // the manager's cap renders to the end.
+        // only for this render.
         scratchBlobs.cleanup();
         const ms = Math.round(performance.now() - started);
         const error = lastError as string | null;
@@ -2466,7 +2465,7 @@
         blobURLManager = new BlobURLManager({
           fileStorage,
           basePath: 'OEBPS',
-          maxBlobURLs: 100,
+          maxBlobURLs: 2000,
           onCapacityReached: () => {
             console.warn('Blob URL capacity reached - consider cleanup');
           },

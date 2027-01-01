@@ -53,6 +53,14 @@ export class BlobURLManager {
   // blob keeps its file's stamp, and a cached URL whose file has changed since
   // is made afresh.
   private snapshots = new Map<string, string>();
+  // The files the documents being processed refer to. When the last of them is
+  // done, every other URL is released, so the registry holds what is on show
+  // rather than everything shown since the book was opened.
+  private inUse = new Set<string>();
+  private processing = 0;
+  // The files each stylesheet names, which go unmentioned when the sheet
+  // itself comes from the registry.
+  private stylesheetFiles = new Map<string, Set<string>>();
 
   constructor(config: BlobURLManagerConfig) {
     this.fileStorage = config.fileStorage;
@@ -144,17 +152,20 @@ export class BlobURLManager {
    * processing pipeline which loops through elements sequentially.
    */
   async createBlobURL(filePath: string): Promise<string> {
-    // Check capacity before creating
-    if (this.registry.count >= this.registry.maxCount) {
-      this.onCapacityReached?.();
-      throw new BlobURLCapacityError(this.registry.count, this.registry.maxCount);
-    }
+    this.markInUse(filePath);
 
     // Check if already cached
     const cached = this.registry.urls.get(filePath);
     if (cached) {
       if (!(await this.isStaleSnapshot(filePath))) return cached;
       this.revokeBlobURL(cached);
+    }
+
+    // At the limit, give up what the documents in hand do not use.
+    if (this.isAtCapacity() && this.processing > 0) this.releaseUnused();
+    if (this.isAtCapacity()) {
+      this.onCapacityReached?.();
+      throw new BlobURLCapacityError(this.registry.count, this.registry.maxCount);
     }
 
     if (!this.activeWorkspaceId) {
@@ -221,13 +232,15 @@ export class BlobURLManager {
    * render pipeline parses the chapter once and shares it — see
    * process/CHAPTER_SWITCH_PERFORMANCE.md). A passed Document is mutated in
    * place (asset URLs swapped for blob URLs) and serialized.
+   *
+   * Afterwards, blob URLs the document does not use are released.
    */
   async processXHTMLForPreview(xhtmlContent: string | Document): Promise<string> {
-    // Check capacity before processing
-    if (this.isAtCapacity()) {
-      this.onCapacityReached?.();
-      throw new BlobURLCapacityError(this.getBlobURLCount(), this.registry.maxCount);
-    }
+    // Documents can overlap (a read-only book's chapters load unqueued), so
+    // what each uses is kept until all are done.
+    if (this.processing === 0) this.inUse.clear();
+    this.processing++;
+    let processed = false;
 
     try {
       let doc: Document;
@@ -263,7 +276,9 @@ export class BlobURLManager {
 
       // Serialize back to string
       const serializer = new XMLSerializer();
-      return serializer.serializeToString(doc);
+      const serialized = serializer.serializeToString(doc);
+      processed = true;
+      return serialized;
     } catch (error) {
       if (error instanceof BlobURLError) {
         throw error;
@@ -272,6 +287,24 @@ export class BlobURLManager {
         `XHTML processing failed: ${error instanceof Error ? error.message : String(error)}`,
         error instanceof Error ? error : new Error(String(error))
       );
+    } finally {
+      this.processing--;
+      // A document that failed never replaced the one on show.
+      if (processed && this.processing === 0) this.releaseUnused();
+    }
+  }
+
+  /** Note a file, and the files it names if it is a stylesheet, as in use. */
+  private markInUse(filePath: string): void {
+    if (this.inUse.has(filePath)) return;
+    this.inUse.add(filePath);
+    for (const named of this.stylesheetFiles.get(filePath) ?? []) this.markInUse(named);
+  }
+
+  /** Release the blob URLs of files the processed documents do not use. */
+  private releaseUnused(): void {
+    for (const [filePath, blobURL] of [...this.registry.urls]) {
+      if (!this.inUse.has(filePath)) this.revokeBlobURL(blobURL);
     }
   }
 
@@ -306,6 +339,7 @@ export class BlobURLManager {
     this.registry.urls.clear();
     this.registry.created.clear();
     this.snapshots.clear();
+    this.stylesheetFiles.clear();
     this.registry.count = 0;
   }
 
@@ -459,12 +493,6 @@ export class BlobURLManager {
     }
 
     try {
-      // Check capacity before creating blob URL
-      if (this.getBlobURLCount() >= this.registry.maxCount) {
-        this.onCapacityReached?.();
-        throw new BlobURLCapacityError(this.getBlobURLCount(), this.registry.maxCount);
-      }
-
       // The reference as a manifest path, resolved against the document.
       const manifestPath = this.manifestPathFor(href);
       if (this.opensHeldDocument(element, attr, manifestPath)) return;
@@ -581,6 +609,7 @@ export class BlobURLManager {
         this.registry.urls.delete(filePath);
         this.registry.created.delete(filePath);
         this.snapshots.delete(filePath);
+        this.stylesheetFiles.delete(filePath);
         this.registry.count--;
         break;
       }
@@ -612,12 +641,6 @@ export class BlobURLManager {
       }
 
       try {
-        // Check capacity before creating blob URL
-        if (this.getBlobURLCount() >= this.registry.maxCount) {
-          this.onCapacityReached?.();
-          throw new BlobURLCapacityError(this.getBlobURLCount(), this.registry.maxCount);
-        }
-
         // The url() as a manifest path: relative to the stylesheet it is in,
         // or to the document for an inline style.
         const manifestPath = this.manifestPathFor(url, fromManifestPath);
@@ -625,6 +648,10 @@ export class BlobURLManager {
         // Create blob URL for the font file (recursive call but for non-CSS file)
         // createBlobURL() will handle path resolution internally
         const blobURL = await this.createBlobURL(manifestPath);
+        if (fromManifestPath) {
+          const named = this.stylesheetFiles.get(fromManifestPath) ?? new Set<string>();
+          this.stylesheetFiles.set(fromManifestPath, named.add(manifestPath));
+        }
 
         // Replace the URL in CSS while preserving quotes and syntax
         const replacement = `url(${quote}${blobURL}${quote})`;

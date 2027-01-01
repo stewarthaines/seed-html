@@ -100,9 +100,35 @@
   // React to store changes for transform processing (only once content is loaded).
   $effect(() => {
     if (contentLoaded && $outlineStore.lastUpdated) {
-      handleContentChange($outlineStore.isEmpty);
+      contentChange = handleContentChange($outlineStore.isEmpty);
     }
   });
+
+  // The latest run of the handler above, which a save on leaving waits out so
+  // that its older text cannot land last.
+  let contentChange: Promise<void> = Promise.resolve();
+
+  // The project on show. By the time the editor closes, the prop may already be
+  // the next one.
+  let shownId = untrack(() => workspace.id);
+  $effect(() => {
+    shownId = workspace.id;
+  });
+
+  /**
+   * Saves an edit made just before leaving. Only nav.txt: packaging renders
+   * nav.xhtml from it, and a transform here would swap the engine's scripts
+   * under the chapter being opened.
+   */
+  async function saveOnLeave(content: string): Promise<void> {
+    const workspaceId = shownId;
+    await contentChange;
+    try {
+      await workspaceService.writeFile(workspaceId, 'SOURCE/text/nav.txt', content);
+    } catch (e) {
+      console.error('Failed to save the contents on leaving:', e);
+    }
+  }
 
   async function handleContentChange(isEmpty: boolean) {
     // A read-only EPUB must never regenerate/overwrite its nav.
@@ -596,6 +622,7 @@
         editorStore={outlineStore}
         placeholder={$t('The contents are made from your chapters until you write your own.')}
         onContentChanged={handleEditorContentChanged}
+        onLeave={saveOnLeave}
       />
     {/if}
   </div>

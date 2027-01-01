@@ -474,6 +474,7 @@ interface OutlineEditorEvents {
 **Event Emission:**
 
 - Emits `contentChanged` events debounced at 300ms after user stops typing
+- Text still waiting when the editor closes goes to `onLeave(content)`, and OutlineView saves it
 - Event includes lightweight metadata (timestamp, isEmpty) without content string
 - Empty state detection uses store's derived `isEmpty` flag
 - Parent components access content via `store.getContent()` when needed
