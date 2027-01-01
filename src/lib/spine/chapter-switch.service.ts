@@ -1,11 +1,13 @@
 /**
  * Chapter-switch orchestration (process/CHAPTER_SWITCH_SERVICE.md).
  *
- * The switch's I/O runs behind one entry point: `performSwitch` lists the
- * spine, builds the shared per-switch context (one workspace enumeration, one
- * settings read — shared by generators, extension preview-heads, and the
- * editor's file dropdown), and reads the incoming chapter's source text
- * exactly once, for both the preview manager and the editor store to consume.
+ * The switch's I/O runs behind one entry point: `performSwitch` looks up the
+ * incoming chapter (never the whole spine, so a switch costs the same however
+ * long the book is), builds the shared per-switch context (one workspace
+ * enumeration, one settings read — shared by generators, extension
+ * preview-heads, and the editor's file dropdown), and reads the incoming
+ * chapter's source text exactly once, for both the preview manager and the
+ * editor store to consume.
  * The context is built fresh on every switch and discarded — the orchestrator
  * holds no cross-switch state, so there is nothing to invalidate; services
  * that want longer-lived caching own it themselves (workspace mtime cache
@@ -115,7 +117,6 @@ export interface PerformSwitchDeps extends SwitchContextDeps {
 }
 
 export interface SwitchResult {
-  spineItems: SpineItemWithSource[];
   /** The item matching selectedItemId, or null when it is not in the spine. */
   selectedItem: SpineItemWithSource | null;
   context: SwitchContext;
@@ -124,15 +125,14 @@ export interface SwitchResult {
 }
 
 /**
- * Run one chapter switch's I/O: list the spine, build the shared context, and
- * read the incoming chapter's source once. Pure data in/out — UI sequencing
+ * Run one chapter switch's I/O: look up the chapter, build the shared context,
+ * and read the incoming chapter's source once. Pure data in/out — UI sequencing
  * (stores, panes, the single render trigger) stays with the caller.
  */
 export async function performSwitch(deps: PerformSwitchDeps): Promise<SwitchResult> {
   const { fileStorage, spineService, workspace, selectedItemId } = deps;
 
-  const spineItems = await spineService.loadSpineItems(workspace);
-  const selectedItem = spineItems.find(item => item.id === selectedItemId) ?? null;
+  const selectedItem = await spineService.loadSpineItem(workspace, selectedItemId);
 
   const context = await buildSwitchContext(deps);
 
@@ -148,7 +148,7 @@ export async function performSwitch(deps: PerformSwitchDeps): Promise<SwitchResu
     source = { state: 'error', error };
   }
 
-  return { spineItems, selectedItem, context, source };
+  return { selectedItem, context, source };
 }
 
 /**

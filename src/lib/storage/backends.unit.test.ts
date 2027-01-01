@@ -75,6 +75,28 @@ describeBackendContract({
 
 // ── Targeted edge paths ──────────────────────────────────────────────────────
 
+describe('IndexedDBBackend.listFiles', () => {
+  it('lists names without loading any file contents', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    const backend = new IndexedDBBackend();
+    await backend.init();
+    await backend.writeFile('ws', 'a.txt', new ArrayBuffer(8));
+    await backend.writeFile('other', 'b.txt', new ArrayBuffer(8));
+    const loads = [
+      vi.spyOn(IDBIndex.prototype, 'getAll'),
+      vi.spyOn(IDBObjectStore.prototype, 'getAll'),
+      vi.spyOn(IDBObjectStore.prototype, 'get'),
+    ];
+
+    expect(await backend.listFiles('ws')).toEqual(['a.txt']);
+
+    for (const load of loads) {
+      expect(load).not.toHaveBeenCalled();
+      load.mockRestore();
+    }
+  });
+});
+
 describe('OPFSAsyncBackend.writeFileWithFallback (Safari path)', () => {
   const content = new TextEncoder().encode('fallback bytes').buffer as ArrayBuffer;
 

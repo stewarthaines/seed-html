@@ -54,19 +54,52 @@ export class SpineService {
   constructor(private workspaceService: WorkspaceService) {}
 
   /**
-   * Load spine items with source file information from cached workspace state
+   * Load spine items with source file information from cached workspace state.
+   * One folder listing says which chapters have a source, rather than a check
+   * per chapter. A listing that fails rejects: no list is not "no sources".
    */
   async loadSpineItems(workspace: WorkspaceState): Promise<SpineItemWithSource[]> {
+    return this.loadItems(workspace, workspace.opf.spine, async () => {
+      const files = new Set(await this.workspaceService.listFiles(workspace.id, 'SOURCE/text'));
+      return path => files.has(path);
+    });
+  }
+
+  /**
+   * Load one chapter, or null when it is not in the spine. Its cost does not
+   * grow with the book: use it where only one chapter is wanted, as a chapter
+   * switch does (process/CHAPTER_SWITCH_SERVICE.md).
+   */
+  async loadSpineItem(
+    workspace: WorkspaceState,
+    idref: string
+  ): Promise<SpineItemWithSource | null> {
+    const entry = workspace.opf.spine.find(item => item.idref === idref);
+    if (!entry) return null;
+    const [item] = await this.loadItems(
+      workspace,
+      [entry],
+      async () => path => this.workspaceService.fileExists(workspace.id, path)
+    );
+    return item ?? null;
+  }
+
+  private async loadItems(
+    workspace: WorkspaceState,
+    spine: SpineItem[],
+    sourceCheck: () => Promise<(path: string) => boolean | Promise<boolean>>
+  ): Promise<SpineItemWithSource[]> {
     try {
+      const hasSource = await sourceCheck();
       const spineItems: SpineItemWithSource[] = [];
 
-      for (const spineItem of workspace.opf.spine) {
+      for (const spineItem of spine) {
         const manifestItem = workspace.opf.manifest.find(item => item.id === spineItem.idref);
         if (!manifestItem) continue;
 
         // Check for source file existence
         const sourceFilePath = `SOURCE/text/${manifestItem.id}.txt`;
-        const hasSourceFile = await this.workspaceService.fileExists(workspace.id, sourceFilePath);
+        const hasSourceFile = await hasSource(sourceFilePath);
 
         // A source-less chapter (regular/read-only EPUB) has no editable source to
         // label it; read its stored XHTML <title> so the sidebar can show a real

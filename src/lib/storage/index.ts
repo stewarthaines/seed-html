@@ -502,6 +502,16 @@ export class IndexedDBBackend implements StorageBackend {
     });
   }
 
+  /** Paths of the matching file records, from their [workspaceId, path] keys. */
+  private async getAllPaths(index: IDBIndex, query: IDBKeyRange): Promise<string[]> {
+    return new Promise((resolve, reject) => {
+      const request = index.getAllKeys(query);
+      request.onsuccess = () =>
+        resolve((request.result as [string, string][]).map(([, path]) => path));
+      request.onerror = () => reject(new Error(`GetAllKeys failed: ${request.error?.message}`));
+    });
+  }
+
   async createWorkspace(id: string): Promise<void> {
     await this.transaction(['workspaces'], 'readwrite', async transaction => {
       const store = transaction.objectStore('workspaces');
@@ -577,12 +587,8 @@ export class IndexedDBBackend implements StorageBackend {
     return await this.transaction(['files'], 'readonly', async transaction => {
       const store = transaction.objectStore('files');
       const index = store.index('workspaceId');
-      const files = await this.getAllRecords<{ path: string }>(
-        index,
-        IDBKeyRange.only(workspaceId)
-      );
-
-      let paths = files.map(f => f.path);
+      // Keys only: the records carry every file's contents.
+      let paths = await this.getAllPaths(index, IDBKeyRange.only(workspaceId));
 
       if (basePath) {
         // Sanitize basePath to remove trailing slashes for consistent API contract
