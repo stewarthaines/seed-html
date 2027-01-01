@@ -12,7 +12,7 @@ function nameFlags(nameBytes: Uint8Array): number {
  */
 export class ZipWriter {
   #entries: ZipWriterEntry[] = [];
-  private static _crcTable: number[] = [];
+  private static _crcTables: Int32Array[] = [];
 
   constructor() {
     this.#entries = [];
@@ -89,9 +89,9 @@ export class ZipWriter {
   }
 
   /**
-   * Builds the ZIP file as an ArrayBuffer
+   * The ZIP file as consecutive pieces: headers and entry data, in file order
    */
-  async build(): Promise<ArrayBuffer> {
+  #buildChunks(): ArrayBuffer[] {
     const chunks: ArrayBuffer[] = [];
     let offset = 0;
 
@@ -130,7 +130,14 @@ export class ZipWriter {
     );
     chunks.push(endOfCentralDir);
 
-    // Combine all chunks
+    return chunks;
+  }
+
+  /**
+   * Builds the ZIP file as an ArrayBuffer
+   */
+  async build(): Promise<ArrayBuffer> {
+    const chunks = this.#buildChunks();
     const totalSize = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
     const result = new Uint8Array(totalSize);
     let position = 0;
@@ -144,11 +151,11 @@ export class ZipWriter {
   }
 
   /**
-   * Builds the ZIP file as a Blob
+   * Builds the ZIP file as a Blob. The Blob is made from the pieces, so a large
+   * archive is never also copied into one ArrayBuffer.
    */
   async buildBlob(): Promise<Blob> {
-    const arrayBuffer = await this.build();
-    return new Blob([arrayBuffer], { type: 'application/zip' });
+    return new Blob(this.#buildChunks(), { type: 'application/zip' });
   }
 
   /**
@@ -288,37 +295,58 @@ export class ZipWriter {
   }
 
   /**
-   * Calculates CRC32 checksum for given data
+   * Calculates CRC32 checksum for given data, eight bytes at a time
+   * ("slicing-by-8"), then the last few bytes singly
    */
   #calculateCRC32(data: Uint8Array): number {
-    // CRC-32 lookup table
-    const crcTable = this.#getCRC32Table();
-    let crc = 0xffffffff;
+    const [t0, t1, t2, t3, t4, t5, t6, t7] = this.#getCRC32Tables();
+    const end = data.length & ~7;
+    let crc = -1;
+    let i = 0;
 
-    for (let i = 0; i < data.length; i++) {
-      const byte = data[i];
-      crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
+    for (; i < end; i += 8) {
+      crc ^= data[i] | (data[i + 1] << 8) | (data[i + 2] << 16) | (data[i + 3] << 24);
+      crc =
+        t7[crc & 0xff] ^
+        t6[(crc >>> 8) & 0xff] ^
+        t5[(crc >>> 16) & 0xff] ^
+        t4[crc >>> 24] ^
+        t3[data[i + 4]] ^
+        t2[data[i + 5]] ^
+        t1[data[i + 6]] ^
+        t0[data[i + 7]];
     }
 
-    return (crc ^ 0xffffffff) >>> 0;
+    for (; i < data.length; i++) {
+      crc = (crc >>> 8) ^ t0[(crc ^ data[i]) & 0xff];
+    }
+
+    return ~crc >>> 0;
   }
 
   /**
-   * Gets or creates the CRC32 lookup table
+   * Gets or creates the CRC32 lookup tables. Table 0 is the usual one; table k
+   * gives the effect of a byte followed by k zero bytes.
    */
-  #getCRC32Table(): number[] {
-    if (ZipWriter._crcTable.length === 0) {
-      const table: number[] = Array.from({ length: 256 }, () => 0);
+  #getCRC32Tables(): Int32Array[] {
+    if (ZipWriter._crcTables.length === 0) {
+      const tables = Array.from({ length: 8 }, () => new Int32Array(256));
       for (let i = 0; i < 256; i++) {
         let crc = i;
         for (let j = 0; j < 8; j++) {
           crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
         }
-        table[i] = crc;
+        tables[0][i] = crc;
       }
-      ZipWriter._crcTable = table;
+      for (let k = 1; k < 8; k++) {
+        for (let i = 0; i < 256; i++) {
+          const previous = tables[k - 1][i];
+          tables[k][i] = (previous >>> 8) ^ tables[0][previous & 0xff];
+        }
+      }
+      ZipWriter._crcTables = tables;
     }
-    return ZipWriter._crcTable;
+    return ZipWriter._crcTables;
   }
 
   // Utility methods

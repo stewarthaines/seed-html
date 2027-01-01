@@ -26,7 +26,7 @@ export interface StorageBackend {
   listWorkspaces(): Promise<string[]>;
 
   // File operations
-  writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void>;
+  writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void>;
   readFile(workspaceId: string, path: string): Promise<ArrayBuffer>;
   deleteFile(workspaceId: string, path: string): Promise<void>;
   listFiles(workspaceId: string, path?: string): Promise<string[]>;
