@@ -23,29 +23,12 @@ const indexPath = path.join(distDir, 'index.html');
 const PORT = 4178;
 const MOUNT_TIMEOUT_MS = 20000;
 
-// Size budget for the embeddable single file (process/ICON_CSS_SIZE_REDUCTION.md).
-// Raise this DELIBERATELY (with a changelog-worthy reason), never to silence the
-// failure. Raised 1010→1040 on 2026-07-17: the READ.html reader swap, the Package
-// as READ.html / SEED.html exports, and the About outputs diagram grew the build
-// to ~1027KB (the breach accumulated while smoke wasn't being run per-commit).
-// Raised 1040→1060 on 2026-07-23: v0.13's screen reader announcement preview
-// (panel, caption overlay, spoken vocabulary) shipped at ~1050KB — another
-// breach that accumulated unnoticed; the agent-bridge button adds ~0.5KB more.
-// Raised 1060→1075 on 2026-07-24: the READ.html device preview (toolbar
-// controls, pager, wrapper builder, page-restore) lands at ~1062KB. The
-// foliate renderer itself is dist/foliate/ assets, not inlined.
-// Raised 1075→1175 on 2026-08-03: another unnoticed accumulation — v0.16's
-// split preview, translation editions and Source tree grew the build to
-// ~1148KB — plus ~14KB now that the agent-bridge loader and write-review
-// dialog ship in every bundle behind the runtime localhost gate (the module
-// itself stays external; see the canary below).
-// Raised 1175→1375 on 2026-12-22: smoke wasn't in validate, so every release
-// from 0.24.0 (1265KB) to 0.35.0 (1361KB) shipped over budget unnoticed; see
-// sizes.app in metrics.jsonl. Validate now runs build + smoke before a merge,
-// and the growth is to be looked at separately.
-// Raised 1375→1400 on 2026-12-27 for holding a received book's scripts
-// (process/SCRIPT_EXPOSURE.md), 11KB.
-const SIZE_BUDGET_KB = 1400;
+// The most dist/index.html may weigh compressed (gzip), which is what a visitor
+// downloads and what an EPUB that includes SEED.html carries. Raw size is
+// printed but not limited. Raising this needs a dated reason here saying what
+// the feature costs; code that only works over HTTP ships beside the file
+// instead (process/DECISIONS.md).
+const COMPRESSED_LIMIT_KB = 390;
 
 // Console errors that are noise, not boot failures.
 const IGNORED_CONSOLE = [/favicon\.ico/i, /Failed to load resource.*favicon/i];
@@ -92,21 +75,34 @@ function startServer() {
   return new Promise(resolve => server.listen(PORT, () => resolve(server)));
 }
 
+/** The last release's line in metrics.jsonl, which `npm run metrics` appends. */
+function lastRelease() {
+  const lines = fs.readFileSync(path.resolve(process.cwd(), 'metrics.jsonl'), 'utf8').trim();
+  return JSON.parse(lines.slice(lines.lastIndexOf('\n') + 1));
+}
+
 /** Static assertions on the build artifacts themselves (no browser needed). */
 function artifactChecks() {
   const problems = [];
   const html = fs.readFileSync(indexPath, 'utf8');
 
-  // Size budget: the single file is embedded in every published EPUB, so growth
-  // is a product cost — make it visible in every smoke run.
-  const sizeKB = Buffer.byteLength(html) / 1024;
+  // Growth is printed on every run, so it shows while a feature is being built.
+  const rawKB = Buffer.byteLength(html) / 1024;
   const gzipKB = zlib.gzipSync(html).length / 1024;
+  const release = lastRelease();
+  const growth = (now, bytes) => {
+    const change = (now - bytes / 1024).toFixed(1);
+    return `${Number(change) > 0 ? '+' : ''}${change}KB`;
+  };
   console.log(
-    `• [artifact] dist/index.html ${sizeKB.toFixed(1)}KB (gzip ${gzipKB.toFixed(1)}KB), budget ${SIZE_BUDGET_KB}KB`
+    `• [artifact] dist/index.html ${gzipKB.toFixed(1)}KB compressed, limit ${COMPRESSED_LIMIT_KB}KB (${rawKB.toFixed(1)}KB raw)`
   );
-  if (sizeKB > SIZE_BUDGET_KB) {
+  console.log(
+    `• [artifact] since ${release.version}: ${growth(gzipKB, release.sizes.app.gzip)} compressed, ${growth(rawKB, release.sizes.app.bytes)} raw`
+  );
+  if (gzipKB > COMPRESSED_LIMIT_KB) {
     problems.push(
-      `[artifact] dist/index.html is ${sizeKB.toFixed(1)}KB — over the ${SIZE_BUDGET_KB}KB budget (raise SIZE_BUDGET_KB deliberately if this growth is intended)`
+      `[artifact] dist/index.html is ${gzipKB.toFixed(1)}KB compressed, over the ${COMPRESSED_LIMIT_KB}KB limit (see COMPRESSED_LIMIT_KB before raising it)`
     );
   }
 

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In READ.html, a video or other page a book shows from the web waits until you enable the book's interactive features, and the reader now asks about it.
 - A link that opens a book from another website asks before importing it.
 - SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
+- SEED.html is a smaller download, by about 27KB, and adds less to a book that includes it.
 
 ### Fixed
 
