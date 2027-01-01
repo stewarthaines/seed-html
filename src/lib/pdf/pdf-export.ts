@@ -28,6 +28,7 @@ import {
 import { translate } from '../i18n/index.js';
 import printCss from '../../assets/universal/print.css?raw';
 import { pdfFontCss } from './pdf-fonts.js';
+import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
 
 function xmlEscape(s: string): string {
   return s
@@ -464,27 +465,63 @@ ${inject}</body>
  * "Save as PDF" button the user taps, rather than a hidden iframe we print for them:
  * a parent printing a child iframe fails on Android, and a programmatic print() fails
  * on Android Chrome too — a user-driven tap is the one path that works everywhere.
- * Shows a placeholder while the caller builds the document. Throws if blocked.
+ * Throws if blocked. `prepareWindow` makes it ready to write into.
+ *
+ * It opens on the service worker's empty page when there is a worker: a window that
+ * begins at about:blank is outside the worker, so offline it can load neither
+ * Paged.js nor the PDF's fonts.
  */
 function openPdfWindow(): Window {
-  const win = window.open('', '_blank');
+  const url = isBookServingAvailable() ? new URL(BOOK_FRAME_PATH, location.origin).href : '';
+  const win = window.open(url, '_blank');
   if (!win) {
     throw new Error(
       translate('Could not open the print window. Allow pop-ups for this site to save as PDF.')
     );
   }
+  return win;
+}
+
+/** Wait for the window's first page, then show a placeholder while the caller builds the document. */
+async function prepareWindow(win: Window): Promise<void> {
+  if (isBookServingAvailable()) await workerPageArrived(win);
   const preparing = xmlEscape(translate('Preparing your PDF…'));
   win.document.write(
     `<!DOCTYPE html><html><head><meta charset="utf-8" /><title>${preparing}</title></head>` +
       `<body style="font:16px system-ui,sans-serif;color:#444;padding:2rem">${preparing}</body></html>`
   );
-  return win;
+}
+
+/**
+ * Resolves once the worker's page is in the window, since a write before then is
+ * lost when it arrives. Checked on a timer as well as on load, because the window
+ * may change its Window object on the way. Also resolves if the user closes the
+ * window: the write that follows is where that is dealt with.
+ */
+function workerPageArrived(win: Window): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      try {
+        const arrived =
+          win.closed ||
+          (new URL(win.document.URL).pathname === BOOK_FRAME_PATH &&
+            win.document.readyState === 'complete');
+        if (!arrived) return;
+        resolve();
+      } catch (error) {
+        reject(error); // the browser's own error page, which we can't read
+      }
+      clearInterval(poll);
+    };
+    const poll = setInterval(check, 50);
+    win.addEventListener('load', check);
+  });
 }
 
 /**
  * Resolve the document's OPFS-relative assets to blob URLs and write it into the
- * already-open print window. The window is same-origin with this opener (about:blank
- * inherits our origin), so it can load our blob URLs. Hands off: keeps the blob URLs
+ * already-open print window. The window is same-origin with this opener (so is
+ * about:blank, which inherits our origin), so it can load our blob URLs. Hands off: keeps the blob URLs
  * alive until the user closes the print window (detached watcher), so the app isn't
  * blocked and the user can print/retry until they close it. Shared by the full-book
  * and per-chapter exports. On a pre-hand-off error the blobs are freed and the error
@@ -645,6 +682,7 @@ export async function exportPdf(
   const win = openPdfWindow();
   const own = newNonce();
   try {
+    await prepareWindow(win);
     const { master, skippedChapterIds } = await buildBookDocument(
       workspace,
       workspaceService,
@@ -687,6 +725,7 @@ export async function exportChapterPdf(
   const win = openPdfWindow();
   const own = newNonce();
   try {
+    await prepareWindow(win);
     const [chapter] = await workspaceService.loadChapterContents(workspace, [chapterId]);
     if (!chapter) throw new Error(translate('Chapter not found.'));
     const wrapped = chapterToSection(chapter.xhtmlContent, chapter.id);
