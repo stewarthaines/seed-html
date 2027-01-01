@@ -153,6 +153,20 @@ describe('OPFSAsyncBackend.writeFileWithFallback (Safari path)', () => {
     expect(calls).toEqual([`truncate:${content.byteLength}`, 'write', 'flush', 'close']);
   });
 
+  it('gives the sync handle the bytes of a Blob', async () => {
+    const syncHandle = makeSyncHandle([]);
+    const handle = {
+      createWritable: vi.fn().mockRejectedValue(new Error('NotAllowedError')),
+      createSyncAccessHandle: vi.fn().mockResolvedValue(syncHandle),
+    };
+
+    const backend = new OPFSAsyncBackend();
+    await (backend as any).writeFileWithFallback(handle, new Blob([content]));
+
+    expect(syncHandle.truncate).toHaveBeenCalledWith(content.byteLength);
+    expect(syncHandle.write).toHaveBeenCalledWith(new Uint8Array(content), { at: 0 });
+  });
+
   it('closes the sync handle even when its write throws', async () => {
     const calls: string[] = [];
     const handle = {
