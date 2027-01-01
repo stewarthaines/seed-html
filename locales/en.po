@@ -3773,6 +3773,10 @@ msgstr ""
 msgid "Not plugged in · plug the reader in to send"
 msgstr ""
 
+#: src/lib/components/Toast.svelte
+msgid "Not saved: {files}. This device may be out of space. Trying again…"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Not sent"
 msgstr ""
