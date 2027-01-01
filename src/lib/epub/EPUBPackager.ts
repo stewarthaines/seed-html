@@ -140,7 +140,7 @@ export class EPUBPackager {
       // Publish view (and the publish plugin) can list and act on it. Skipped for a
       // throwaway direct-download export (persistToPublish: false).
       if (options.persistToPublish !== false) {
-        await this.fileStorage.writeFile(PUBLISH_WORKSPACE_ID, filename, await blob.arrayBuffer());
+        await this.fileStorage.writeFile(PUBLISH_WORKSPACE_ID, filename, blob);
       }
 
       options.progressCallback?.({

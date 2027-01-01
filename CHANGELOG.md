@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In READ.html, a video or other page a book shows from the web waits until you enable the book's interactive features, and the reader now asks about it.
 - A link that opens a book from another website asks before importing it.
 - SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
+- SEED.html is a smaller download, by about 27KB, and adds less to a book that includes it.
+- Packaging a book with many pictures or recordings is quicker, uses less memory, and holds up the page for less time.
 
 ### Fixed
 
@@ -39,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview follows your typing sooner: about a third of a second after you pause, instead of two thirds.
 - In Chrome and Edge, making an accessible PDF works offline. It used to stop at “Laying out the book…”.
 - The accessible PDF and the other plugins you have opened online stay available offline after SEED.html updates.
+- `npx seed-html` keeps running when it is asked for an address it can't read.
+- Deleting a large book is quick, and no longer fills the device's memory, in browsers where SEED.html keeps books in IndexedDB.
 
 ## [0.39.0] - 2026-12-31
 

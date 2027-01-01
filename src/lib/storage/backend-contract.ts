@@ -82,6 +82,16 @@ export function describeBackendContract(def: BackendContractDef): void {
       expect(read).toEqual(payload);
     });
 
+    it('writes a Blob as its bytes, and reads them back as an ArrayBuffer', async () => {
+      const payload = new Uint8Array([0x00, 0xff, 0x50, 0x4b]);
+      await backend.writeFile(WS, 'book.epub', new Blob([payload.slice(0, 1), payload.slice(1)]));
+
+      const read = await backend.readFile(WS, 'book.epub');
+
+      expect(read).toBeInstanceOf(ArrayBuffer);
+      expect(new Uint8Array(read)).toEqual(payload);
+    });
+
     it('round-trips multi-byte unicode text', async () => {
       const text = 'ქართული — ½ Æ 📚 «SEED»';
       await backend.writeFile(WS, 'SOURCE/text/ch1.txt', textBuffer(text));
