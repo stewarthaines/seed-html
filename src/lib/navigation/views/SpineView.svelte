@@ -1472,13 +1472,16 @@
   async function renderReadOnlyChapter() {
     if (!selectedItemId || !spineService) return;
     const workspaceId = workspace.id;
+    const itemId = selectedItemId;
     if (!servicesInitialized) await initializeServices();
 
     isLoading = true;
     error = null;
     try {
-      const spineItems = await spineService.loadSpineItems(workspace);
-      selectedItem = spineItems.find(item => item.id === selectedItemId) || null;
+      const item = await spineService.loadSpineItem(workspace, itemId);
+      // Another chapter was selected meanwhile; its own load shows it.
+      if (itemId !== selectedItemId) return;
+      selectedItem = item;
       if (!selectedItem) return;
 
       const manifestItem = workspace.opf.manifest.find(m => m.id === selectedItem!.idref);
@@ -1503,6 +1506,7 @@
         }
         persistedXhtml = stored;
       }
+      if (itemId !== selectedItemId) return;
 
       onPreviewUpdate?.({
         xhtmlContent,
@@ -1533,7 +1537,7 @@
     () => selectedItemId,
     async () => {
       if (!selectedItemId || !spineService) return;
-      await performSpineItemLoad();
+      await performSpineItemLoad(selectedItemId);
     }
   );
 
@@ -1543,18 +1547,18 @@
     await spineItemLoads.run();
   }
 
-  async function performSpineItemLoad() {
+  async function performSpineItemLoad(itemId: string) {
     isLoading = true;
     error = null;
 
     try {
-      // One entry point for the switch's I/O: spine listing, the shared
+      // One entry point for the switch's I/O: chapter lookup, the shared
       // per-switch context, and the chapter source's single read
       // (process/CHAPTER_SWITCH_SERVICE.md). Before the services exist, only
-      // the spine listing is possible (or needed) — selection still updates.
+      // the lookup is possible (or needed) — selection still updates.
       let result: SwitchResult | null = null;
       let newSelectedItem: SpineItemWithSource | null;
-      if (servicesInitialized && selectedItemId) {
+      if (servicesInitialized) {
         result = await performSwitch({
           fileStorage,
           settingsService: settingsService!,
@@ -1562,12 +1566,11 @@
           workspaceId: workspace.id,
           spineService,
           workspace,
-          selectedItemId,
+          selectedItemId: itemId,
         });
         newSelectedItem = result.selectedItem;
       } else {
-        const spineItems = await spineService.loadSpineItems(workspace);
-        newSelectedItem = spineItems.find(item => item.id === selectedItemId) || null;
+        newSelectedItem = await spineService.loadSpineItem(workspace, itemId);
       }
 
       // Check if this is a spine item switch (not initial load)

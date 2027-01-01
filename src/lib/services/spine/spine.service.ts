@@ -57,10 +57,32 @@ export class SpineService {
    * Load spine items with source file information from cached workspace state
    */
   async loadSpineItems(workspace: WorkspaceState): Promise<SpineItemWithSource[]> {
+    return this.loadItems(workspace, workspace.opf.spine);
+  }
+
+  /**
+   * Load one chapter, or null when it is not in the spine. Its cost does not
+   * grow with the book: use it where only one chapter is wanted, as a chapter
+   * switch does (process/CHAPTER_SWITCH_SERVICE.md).
+   */
+  async loadSpineItem(
+    workspace: WorkspaceState,
+    idref: string
+  ): Promise<SpineItemWithSource | null> {
+    const entry = workspace.opf.spine.find(item => item.idref === idref);
+    if (!entry) return null;
+    const [item] = await this.loadItems(workspace, [entry]);
+    return item ?? null;
+  }
+
+  private async loadItems(
+    workspace: WorkspaceState,
+    spine: SpineItem[]
+  ): Promise<SpineItemWithSource[]> {
     try {
       const spineItems: SpineItemWithSource[] = [];
 
-      for (const spineItem of workspace.opf.spine) {
+      for (const spineItem of spine) {
         const manifestItem = workspace.opf.manifest.find(item => item.id === spineItem.idref);
         if (!manifestItem) continue;
 

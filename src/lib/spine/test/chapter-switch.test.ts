@@ -3,8 +3,11 @@ import { MockFileStorage } from '../../test/mocks/file-storage.mock.js';
 import type { FileStorageAPI } from '../../storage/index.js';
 import type { SettingsService, EPUBSettings } from '../../services/settings/settings.service.js';
 import type { ExtensionManager } from '../../extensions/extension-manager.js';
-import type { SpineService } from '../../services/spine/spine.service.js';
-import type { WorkspaceState } from '../../services/workspace/workspace.service.js';
+import { SpineService } from '../../services/spine/spine.service.js';
+import type {
+  WorkspaceService,
+  WorkspaceState,
+} from '../../services/workspace/workspace.service.js';
 import type { SpineItemWithSource } from '../types.js';
 import { buildSwitchContext, performSwitch } from '../chapter-switch.service.js';
 
@@ -121,7 +124,9 @@ describe('buildSwitchContext', () => {
     beforeEach(async () => {
       await storage.writeTextFile(ws, 'SOURCE/text/ch2.txt', '# Chapter Two');
       spineService = {
-        loadSpineItems: vi.fn(async () => [item('ch1'), item('ch2')]),
+        loadSpineItem: vi.fn(async (_ws: WorkspaceState, id: string) =>
+          ['ch1', 'ch2'].includes(id) ? item(id) : null
+        ),
       } as unknown as SpineService;
     });
 
@@ -148,11 +153,46 @@ describe('buildSwitchContext', () => {
       expect(result.source).toEqual({ state: 'missing' });
     });
 
+    it('makes the same number of storage calls however long the book is', async () => {
+      const callsToSwitch = async (chapters: number, sources: boolean) => {
+        const mock = new MockFileStorage();
+        const ids = Array.from({ length: chapters }, (_, i) => `ch${i + 1}`);
+        for (const id of ids) {
+          await mock.writeTextFile(ws, `OEBPS/text/${id}.xhtml`, '<title>T</title>');
+          if (sources) await mock.writeTextFile(ws, `SOURCE/text/${id}.txt`, 'text');
+        }
+        const book = {
+          id: ws,
+          pathInfo: { basePath: 'OEBPS' },
+          opf: {
+            manifest: ids.map(id => ({
+              id,
+              href: `text/${id}.xhtml`,
+              mediaType: 'application/xhtml+xml',
+            })),
+            spine: ids.map(idref => ({ idref })),
+          },
+        } as unknown as WorkspaceState;
+        const before = mock.getOperationCount();
+        const result = await performSwitch({
+          ...switchDeps(`ch${chapters}`),
+          fileStorage: mock as unknown as FileStorageAPI,
+          spineService: new SpineService(mock as unknown as WorkspaceService),
+          workspace: book,
+        });
+        expect(result.selectedItem?.hasSourceFile).toBe(sources);
+        return mock.getOperationCount() - before;
+      };
+
+      expect(await callsToSwitch(200, true)).toBe(await callsToSwitch(2, true));
+      // Without sources a chapter's title is read from its XHTML: one, not all.
+      expect(await callsToSwitch(200, false)).toBe(await callsToSwitch(2, false));
+    });
+
     it('returns a null selection for an id not in the spine', async () => {
       const result = await performSwitch(switchDeps('nope'));
 
       expect(result.selectedItem).toBeNull();
-      expect(result.spineItems).toHaveLength(2);
     });
   });
 });

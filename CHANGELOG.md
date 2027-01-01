@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Switching chapters stays quick however many chapters the book has.
 - MIDI note entry keeps its connection to your keyboard when you close the panel or change chapters.
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
 - In READ.html, a book whose interactive features are off can no longer show the reader or the editor inside its own pages.

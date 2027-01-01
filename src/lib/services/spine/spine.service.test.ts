@@ -241,6 +241,28 @@ describe('SpineService.loadSpineItems edge cases', () => {
   });
 });
 
+describe('SpineService.loadSpineItem', () => {
+  it('returns the same item as the full list, touching only that chapter', async () => {
+    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const service = new SpineService(ws);
+
+    const item = await service.loadSpineItem(makeWorkspace(), 'chap02');
+
+    expect(ws.fileExists).toHaveBeenCalledTimes(1);
+    expect(ws.fileExists).toHaveBeenCalledWith('ws', 'SOURCE/text/chap02.txt');
+    expect(item).toEqual((await service.loadSpineItems(makeWorkspace()))[1]);
+  });
+
+  it('returns null for a chapter outside the spine or the manifest', async () => {
+    const workspace = makeWorkspace();
+    workspace.opf.spine.push({ idref: 'ghost' });
+    const service = new SpineService(makeMutatorService());
+
+    expect(await service.loadSpineItem(workspace, 'nope')).toBeNull();
+    expect(await service.loadSpineItem(workspace, 'ghost')).toBeNull();
+  });
+});
+
 describe('SpineService.addChapter', () => {
   it('creates a manifest item, spine item, and XHTML file with an auto-numbered id', async () => {
     const ws = makeMutatorService();
