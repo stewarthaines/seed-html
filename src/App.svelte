@@ -86,6 +86,7 @@
   import { EnhancedAppState } from './lib/app-state-enhanced.svelte.js';
   import { FileStorageAPI } from './lib/storage/index.js';
   import { requestPersistentStorage } from './lib/storage/persist.js';
+  import { BookOpenElsewhereError, createBookLocks } from './lib/storage/book-locks.js';
   import { TransformExecutor } from './lib/transform/transform-executor.js';
   import { TransformEngine } from './lib/infrastructure/transform-engine.js';
   import { i18nService } from './lib/i18n/index.js';
@@ -166,6 +167,72 @@
   const epubUnpacker = new EPUBUnpacker();
   // Which books may run their scripts here (process/SCRIPT_EXPOSURE.md).
   const bookScripts = new BookScripts(fileStorage);
+
+  // One tab edits a book at a time (src/lib/storage/book-locks.ts). What runs
+  // over many files counts itself here, so another tab can't take the book
+  // half way through it.
+  const bookTasks: Record<string, number> = {};
+  async function duringBookTask<T>(workspaceId: string, task: () => Promise<T>): Promise<T> {
+    bookTasks[workspaceId] = (bookTasks[workspaceId] ?? 0) + 1;
+    try {
+      return await task();
+    } finally {
+      bookTasks[workspaceId] -= 1;
+    }
+  }
+
+  // The chapter to come back to when a book is closed and shown again.
+  let chapterToReopen: string | null = null;
+  // Taking the views down sends what they have not saved yet to storage.
+  async function closeBook(workspaceId: string): Promise<void> {
+    if (appState?.workspace?.id !== workspaceId) return;
+    chapterToReopen = appState.selectedChapterId;
+    appState.workspace = null;
+    await tick();
+  }
+  async function showBook(workspaceId: string): Promise<void> {
+    // The author opened something else meanwhile.
+    if (!appState || appState.workspace) return;
+    await appState.loadWorkspace(workspaceId);
+    appState.selectChapter(chapterToReopen);
+  }
+
+  let takingOver = $state(false);
+  async function editHere(): Promise<void> {
+    const id = currentWorkspaceId;
+    if (!id || !appState?.bookLocks || takingOver) return;
+    takingOver = true;
+    try {
+      if ((await appState.bookLocks.takeOver(id)) === 'busy') {
+        showToast(
+          $t('The other tab is still working on this book. Try again when it has finished.'),
+          'error'
+        );
+        return;
+      }
+      // Read again: the other tab has changed the book since it was opened here.
+      await closeBook(id);
+      await showBook(id);
+    } catch (error) {
+      console.error('Failed to take the book over:', error);
+      showToast(error instanceof Error ? error.message : $t('Failed to open the book'), 'error');
+    } finally {
+      takingOver = false;
+    }
+  }
+
+  /** Change a book that may be open in another tab; if it is, say so. */
+  async function changeBook<T>(workspaceId: string, change: () => Promise<T>): Promise<T> {
+    try {
+      const locks = appState?.bookLocks;
+      return await (locks ? locks.withBook(workspaceId, change) : change());
+    } catch (error) {
+      if (!(error instanceof BookOpenElsewhereError)) throw error;
+      throw new Error($t('This book is open in another tab. Close it there first.'));
+    }
+  }
+  const deleteBook = (workspaceId: string) =>
+    changeBook(workspaceId, async () => appState?.deleteWorkspace(workspaceId));
 
   // BlobURLManager will be created after FileStorageAPI is initialized
   let blobURLManager = $state<BlobURLManager>();
@@ -249,12 +316,16 @@
     });
     if (!agreed) return { outcome: 'cancelled', identifier: replace.identifier };
     const file = new File([payload as BlobPart], filename, { type: 'application/epub+zip' });
-    await replaceWorkspaceContents(
-      fileStorage,
-      (epub, id) => epubUnpacker.unpackEPUB(epub, id),
-      workspaceId,
-      file,
-      'workspace-' + randomUUID()
+    await changeBook(workspaceId, () =>
+      duringBookTask(workspaceId, () =>
+        replaceWorkspaceContents(
+          fileStorage,
+          (epub, id) => epubUnpacker.unpackEPUB(epub, id),
+          workspaceId,
+          file,
+          'workspace-' + randomUUID()
+        )
+      )
     );
     if (workspaceId === currentWorkspaceId) await appState.loadWorkspace(workspaceId);
     await refreshKnownIdentifiers();
@@ -491,7 +562,18 @@
   let initialized = $derived(appState?.initialized || false);
   let currentWorkspaceState = $derived(appState?.workspace);
   // A regular EPUB (no SOURCE/) opens read-only: viewable, every editor disabled.
-  let isReadOnly = $derived(appState?.readOnly ?? false);
+  // So does a book that another tab is editing.
+  let editedElsewhere = $derived(
+    !!appState && appState.editedElsewhere && !appState.readOnly && !!appState.workspace
+  );
+  let isReadOnly = $derived((appState?.readOnly ?? false) || editedElsewhere);
+  let readOnlyReason = $derived(
+    editedElsewhere
+      ? $t('This book was opened in another tab, so it can’t be changed here.')
+      : $t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")
+  );
+  const readOnlyForAgent = () =>
+    editedElsewhere ? 'this book is being edited in another tab' : 'this project is read-only';
   // Track-changes review mode: structure + metadata are locked (no add/remove/reorder
   // of spine or manifest items, no metadata edits) while the content editor stays live.
   // Combined with isReadOnly when gating the structural surfaces.
@@ -555,7 +637,7 @@
   async function deleteCurrentBook() {
     const id = currentWorkspaceId;
     if (!id || !appState) return;
-    await appState.deleteWorkspace(id);
+    await deleteBook(id);
     await refreshKnownIdentifiers();
     deleteOpen = false;
     navigationStore.navigateTo('workspace');
@@ -1087,7 +1169,7 @@
       throw new Error(
         reviewMode
           ? 'track changes is on, and it locks the chapter list — ask the author to turn it off to add chapters'
-          : 'this project is read-only'
+          : readOnlyForAgent()
       );
     }
     const id = request.id;
@@ -1271,7 +1353,7 @@
         renderChapters: async ids => {
           const workspaceId = currentWorkspaceState?.id;
           if (!workspaceId) throw new Error('no project open');
-          if (isReadOnly) throw new Error('this project is read-only');
+          if (isReadOnly) throw new Error(readOnlyForAgent());
           if (ids) {
             const known = new Set(currentWorkspaceState!.opf.spine.map(item => item.idref));
             const unknown = ids.filter(id => !known.has(id));
@@ -1282,7 +1364,7 @@
         packageBook: async () => {
           const workspaceId = currentWorkspaceState?.id;
           if (!workspaceId) throw new Error('no project open');
-          if (isReadOnly) throw new Error('this project is read-only');
+          if (isReadOnly) throw new Error(readOnlyForAgent());
           const filename = await handlePackageRequest(workspaceId);
           if (!filename) throw new Error('packaging produced no file');
           return { filename };
@@ -1305,7 +1387,7 @@
             throw new Error(
               reviewMode
                 ? 'track changes is on, and it locks the book’s file list — ask the author to turn it off to add media'
-                : 'this project is read-only'
+                : readOnlyForAgent()
             );
           }
           const plan = await checkAgentMedia(request, workspace, workspaceService);
@@ -1679,7 +1761,15 @@
    * bridge's seed_render. A chapter with no text source is reported and left
    * alone, so hand-authored XHTML is never replaced by an empty render.
    */
-  async function renderChapters(
+  function renderChapters(
+    workspaceId: string,
+    ids?: string[],
+    onProgress?: (done: number, total: number) => void
+  ): Promise<ChapterRenderResult[]> {
+    return duringBookTask(workspaceId, () => renderEachChapter(workspaceId, ids, onProgress));
+  }
+
+  async function renderEachChapter(
     workspaceId: string,
     ids?: string[],
     onProgress?: (done: number, total: number) => void
@@ -2095,7 +2185,7 @@
   // anything the iframe supplied — and hard-scopes it under SOURCE/data/preview/.
   const handleSavePreviewData = async (idref: string, slot: string, text: string) => {
     const workspaceId = currentWorkspaceState?.id;
-    if (!workspaceId) return;
+    if (!workspaceId || editedElsewhere) return;
     const path = previewDataPath(idref, slot);
     if (!path) {
       console.warn('seed.saveData: rejected idref/slot', { idref, slot });
@@ -2161,18 +2251,20 @@
     );
   };
 
-  const handlePackageRequest = async (
-    workspaceId: string,
-    opts?: {
-      includeSource?: boolean;
-      download?: boolean;
-      format?: 'epub' | 'read-html' | 'seed-html';
-      /** Render every chapter first, so the package carries current output. */
-      rerender?: boolean;
-      onRenderProgress?: (done: number, total: number) => void;
-      onProgress?: (progress: PackageProgress) => void;
-    }
-  ) => {
+  type PackageRequestOptions = {
+    includeSource?: boolean;
+    download?: boolean;
+    format?: 'epub' | 'read-html' | 'seed-html';
+    /** Render every chapter first, so the package carries current output. */
+    rerender?: boolean;
+    onRenderProgress?: (done: number, total: number) => void;
+    onProgress?: (progress: PackageProgress) => void;
+  };
+
+  const handlePackageRequest = (workspaceId: string, opts?: PackageRequestOptions) =>
+    duringBookTask(workspaceId, () => packageBook(workspaceId, opts));
+
+  const packageBook = async (workspaceId: string, opts?: PackageRequestOptions) => {
     if (!currentWorkspaceState || isReadOnly) return;
 
     try {
@@ -2500,6 +2592,12 @@
         );
 
         appState.bookScripts = bookScripts;
+        appState.bookLocks = await createBookLocks({
+          isBusy: id => (bookTasks[id] ?? 0) > 0,
+          closeBook,
+          showBook,
+        });
+        fileStorage.setWriteGuard(appState.bookLocks);
         await bookScripts.settleExisting(
           (await workspaceService.listWorkspaces()).map(workspace => workspace.id),
           allowedReadOnlyBooks()
@@ -2638,6 +2736,14 @@
     window.addEventListener('seed:source-files-changed', handleSourceFilesChanged);
     window.addEventListener('seed:source-text-saved', handleSourceTextSaved);
 
+    // Back from the background, where iPad Safari suspends a tab: another may
+    // have taken the book meanwhile.
+    const handleReturn = () => {
+      if (document.visibilityState === 'visible') void appState?.bookLocks?.recheck();
+    };
+    document.addEventListener('visibilitychange', handleReturn);
+    window.addEventListener('pageshow', handleReturn);
+
     window.addEventListener('select-spine-item', handleSelectSpineItem);
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('seed:swap-recovered', handleSwapRecovered);
@@ -2645,6 +2751,8 @@
     window.addEventListener('workspace-list-refresh', refreshKnownIdentifiers);
 
     return () => {
+      document.removeEventListener('visibilitychange', handleReturn);
+      window.removeEventListener('pageshow', handleReturn);
       window.removeEventListener('select-spine-item', handleSelectSpineItem);
       window.removeEventListener('seed:source-files-changed', handleSourceFilesChanged);
       window.removeEventListener('seed:source-text-saved', handleSourceTextSaved);
@@ -2701,6 +2809,7 @@
         currentView={contentView}
         {settingsOpen}
         readOnly={isReadOnly}
+        {readOnlyReason}
         {reviewMode}
         {agentBridgeAvailable}
         agentStatus={agentBridge?.status ?? null}
@@ -2786,9 +2895,19 @@
       {/if}
       {#if isReadOnly && contentView !== 'workspace'}
         <div class="readonly-banner">
-          <span role="status">
-            {$t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")}
-          </span>
+          <span role="status">{readOnlyReason}</span>
+          {#if editedElsewhere}
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              onclick={editHere}
+              disabled={takingOver}
+              aria-busy={takingOver}
+              data-testid="edit-here"
+            >
+              {$t('Edit here')}
+            </button>
+          {/if}
         </div>
       {/if}
       <!-- Main content area - switches based on current view -->
@@ -2797,7 +2916,7 @@
           onListWorkspaces={() => appState?.listWorkspaces() ?? Promise.resolve([])}
           onCreateNewRequested={openCreateDialog}
           onDeleteWorkspace={async id => {
-            await (appState?.deleteWorkspace(id) ?? Promise.resolve());
+            await deleteBook(id);
             await refreshKnownIdentifiers();
           }}
           onDuplicateWorkspace={async (id, title) => {
@@ -2875,6 +2994,7 @@
             {blobURLManager}
             {fileStorage}
             readOnly={isReadOnly}
+            {readOnlyReason}
             {structureLocked}
             startReading={appState.epubSettings?.start_reading ?? null}
             textTransform={appState.epubSettings?.text_transform}
@@ -2897,6 +3017,7 @@
             contentService={appState.getContentService()}
             audioClipService={appState.getAudioClipService()}
             readOnly={isReadOnly}
+            {readOnlyReason}
             {scriptsHeld}
             {audioPluginUrl}
             {photoPluginUrl}

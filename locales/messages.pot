@@ -1811,6 +1811,10 @@ msgstr ""
 msgid "Edit generator"
 msgstr ""
 
+#: src/App.svelte
+msgid "Edit here"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/PublishedSurface.svelte
 msgid "Edit…"
 msgstr ""
@@ -2387,6 +2391,10 @@ msgstr ""
 #: src/lib/components/manifest/ManifestPreview.svelte
 #: src/lib/components/manifest/MoveReviewDialog.svelte
 msgid "Failed to move files"
+msgstr ""
+
+#: src/App.svelte
+msgid "Failed to open the book"
 msgstr ""
 
 #: src/lib/navigation/views/BooksView.svelte
@@ -5385,6 +5393,10 @@ msgstr ""
 msgid "The new package {name} was not found."
 msgstr ""
 
+#: src/App.svelte
+msgid "The other tab is still working on this book. Try again when it has finished."
+msgstr ""
+
 #: plugins/accessible-pdf/src/App.svelte
 msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
@@ -5446,6 +5458,14 @@ msgstr ""
 msgid "This book has scripts that are new to this browser. They could read your other books and storage sign-ins."
 msgstr ""
 
+#: src/App.svelte
+msgid "This book is open in another tab. Close it there first."
+msgstr ""
+
+#: src/App.svelte
+msgid "This book was opened in another tab, so it can’t be changed here."
+msgstr ""
+
 #: plugins/midi-note-entry/src/App.svelte
 msgid "This browser can't use a MIDI keyboard."
 msgstr ""
@@ -5461,9 +5481,6 @@ msgid "This EPUB is read-only, so extensions can't be added."
 msgstr ""
 
 #: src/App.svelte
-#: src/lib/components/outline/OutlineView.svelte
-#: src/lib/components/shell/TopBar.svelte
-#: src/lib/navigation/views/SpineView.svelte
 msgid "This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited."
 msgstr ""
 

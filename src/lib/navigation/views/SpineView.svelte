@@ -78,6 +78,7 @@
     selectedItemId = null,
     transformEngine = null as any,
     readOnly = false,
+    readOnlyReason = '',
     scriptsHeld = false,
     audioPluginUrl = null,
     photoPluginUrl = null,
@@ -98,6 +99,8 @@
     transformEngine: TransformEngine;
     /** Read-only EPUB: preview the stored XHTML, no editor, no writes. */
     readOnly?: boolean;
+    /** Why it is read-only, for the author. */
+    readOnlyReason?: string;
     /** The book's scripts wait for the author (process/SCRIPT_EXPOSURE.md). */
     scriptsHeld?: boolean;
     /** Resolved iframe src for the audio clip panel plugin (supersedes the
@@ -1917,7 +1920,7 @@
         <div class="readonly-icon" aria-hidden="true"><Lock size={40} aria-hidden="true" /></div>
         <h3>{$t('Read-only chapter')}</h3>
         <p>
-          {$t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")}
+          {readOnlyReason}
         </p>
       </div>
     {:else if selectedItem && servicesInitialized && previewManager && settingsService}
