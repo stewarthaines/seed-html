@@ -3780,6 +3780,10 @@ msgstr "Nicht angeschlossen · Reader anschließen und aktualisieren"
 msgid "Not plugged in · plug the reader in to send"
 msgstr "Nicht angeschlossen · Reader anschließen, um zu senden"
 
+#: src/lib/components/Toast.svelte
+msgid "Not saved: {files}. This device may be out of space. Trying again…"
+msgstr "Nicht gespeichert: {files}. Der Speicherplatz auf diesem Gerät reicht möglicherweise nicht aus. Neuer Versuch läuft…"
+
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Not sent"
 msgstr "Nicht gesendet"

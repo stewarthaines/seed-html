@@ -60,7 +60,7 @@
     createTextEditorStore,
     clearAllTextEditorStores,
   } from '../../stores/text-editor-store.js';
-  import { createPendingSaves } from '$lib/editor/pending-saves';
+  import { editorSaves, unsavedFiles } from '$lib/editor/editor-saves.svelte.js';
   import { manifestHrefToPath } from '$lib/epub/path-utils.js';
   import type { TextEditorStore } from '../../stores/index.js';
   import { Lock } from 'phosphor-svelte';
@@ -320,18 +320,9 @@
   // All debounced persistence goes through the pending-saves manager
   // ($lib/editor/API.md): save identity is captured at schedule time, pending
   // saves flush to their own workspace on a switch, and writes serialize per
-  // file. This component only wires lifecycle (invalidateWorkspace /
-  // flushAll / destroy) and the post-save preview side effects.
-  const pendingSaves = createPendingSaves({
-    write: async (wsId, path, content) => {
-      await workspaceService.writeFile(wsId, path, content);
-      // Chapter search re-reads saved chapter sources; the bridge's
-      // seed:source-files-changed does not fire for the editor's own saves.
-      window.dispatchEvent(
-        new CustomEvent('seed:source-text-saved', { detail: { workspaceId: wsId, path } })
-      );
-    },
-  });
+  // file. This component only wires lifecycle (invalidateWorkspace / flushAll)
+  // and the post-save preview side effects.
+  const pendingSaves = untrack(() => editorSaves(workspaceService));
 
   // Simple reactive store variables - assigned imperatively in handleFileSelect
   // Raw, because they are compared with the stores in fileContentStores.
@@ -502,6 +493,12 @@
       if (pane2Store === store) pane2Store = null;
       store.destroy();
       previewManager?.forgetChapter(match[1]);
+    }
+    // Nor may text that is still waiting to be saved bring such a chapter back.
+    for (const file of [...unsavedFiles]) {
+      const match = /^SOURCE\/text\/([^/]+)\.txt$/.exec(file.path);
+      if (file.workspaceId === workspaceId && match && !manifestIds.has(match[1]))
+        pendingSaves.cancel(workspaceId, file.path);
     }
   }
 
@@ -759,6 +756,7 @@
 
     // Initial content: the switch's already-read chapter source when supplied
     // (one read per switch — process/CHAPTER_SWITCH_SERVICE.md), else read it.
+    seededContent ??= pendingSaves.unsaved(workspaceId, filePath) ?? undefined;
     let initialContent = seededContent ?? '';
     if (seededContent === undefined) {
       try {
@@ -1569,6 +1567,9 @@
           selectedItemId: itemId,
         });
         newSelectedItem = result.selectedItem;
+        // Text that could not be stored is newer than what was just read.
+        const text = pendingSaves.unsaved(workspace.id, `SOURCE/text/${itemId}.txt`);
+        if (text !== null) result.source = { state: 'loaded', text };
       } else {
         newSelectedItem = await spineService.loadSpineItem(workspace, itemId);
       }
@@ -1804,8 +1805,8 @@
     window.removeEventListener('seed:agent-file-state', handleAgentFileStateQuery);
 
     // Flush pending saves while the stores backing their getContent are still
-    // alive, and reject any stray schedule after this point.
-    pendingSaves.destroy();
+    // alive; none of them may call back into this component.
+    pendingSaves.invalidateWorkspace();
 
     // Cancel the preview manager's queued render and invalidate any
     // in-flight render, so nothing persists or calls back into this destroyed

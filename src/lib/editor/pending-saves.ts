@@ -20,6 +20,8 @@
  *   would otherwise touch the NEW workspace's preview objects.
  * - Writes are serialized per key, so a slow older write can never land on
  *   top of a newer one.
+ * - Text that could not be written is kept and tried again until it is saved,
+ *   replaced by a newer edit, or dropped with its file or book.
  */
 
 export interface PendingSavesConfig {
@@ -28,6 +30,15 @@ export interface PendingSavesConfig {
   write: (workspaceId: string, path: string, content: string) => Promise<void>;
   /** Default debounce delay in ms. */
   delay?: number;
+  /** True for a failure that must not be tried again: the text is dropped. */
+  isRefusal?: (error: unknown) => boolean;
+  /** Told of every file whose latest text is not stored, when that changes. */
+  onUnsavedChange?: (files: UnsavedFile[]) => void;
+}
+
+export interface UnsavedFile {
+  workspaceId: string;
+  path: string;
 }
 
 export interface ScheduleOptions {
@@ -48,11 +59,13 @@ export interface PendingSaves {
   flush(workspaceId: string, path: string): void;
   flushAll(): void;
   cancel(workspaceId: string, path: string): void;
-  destroy(): void;
+  discardWorkspace(workspaceId: string): void;
+  unsaved(workspaceId: string, path: string): string | null;
   settled(): Promise<void>;
 }
 
 const DEFAULT_DELAY = 300;
+const RETRY_DELAY = 5000;
 
 interface PendingEntry {
   workspaceId: string;
@@ -67,10 +80,16 @@ export function createPendingSaves(config: PendingSavesConfig): PendingSaves {
   const defaultDelay = config.delay ?? DEFAULT_DELAY;
 
   let epoch = 0;
-  let destroyed = false;
   const pending = new Map<string, PendingEntry>();
   /** Tail of the per-key write chain (serialization). */
   const chains = new Map<string, Promise<void>>();
+  /** The newest entry handed to a write, per key; an older one's failure is moot. */
+  const latest = new Map<string, PendingEntry>();
+  /** Text whose write failed, waiting for its retry. */
+  const failed = new Map<
+    string,
+    { entry: PendingEntry; content: string; retry: ReturnType<typeof setTimeout> }
+  >();
   let activeWrites = 0;
   let settleWaiters: Array<() => void> = [];
 
@@ -84,23 +103,58 @@ export function createPendingSaves(config: PendingSavesConfig): PendingSaves {
     }
   }
 
+  function unsavedChanged(): void {
+    config.onUnsavedChange?.(
+      [...failed.values()].map(({ entry }) => ({
+        workspaceId: entry.workspaceId,
+        path: entry.path,
+      }))
+    );
+  }
+
+  function clearFailed(key: string): void {
+    const failure = failed.get(key);
+    if (!failure) return;
+    clearTimeout(failure.retry);
+    failed.delete(key);
+    unsavedChanged();
+  }
+
   /** Chain a write onto the key's queue. onSaved (when provided) runs only if
       the epoch is still `entryEpoch` after the write resolves. */
   function enqueueWrite(key: string, entry: PendingEntry, content: string, withOnSaved: boolean) {
     activeWrites++;
+    latest.set(key, entry);
+    clearTimeout(failed.get(key)?.retry);
+    const write = async () => {
+      try {
+        await config.write(entry.workspaceId, entry.path, content);
+      } catch (error) {
+        console.error('[pending-saves] write failed:', entry.path, error);
+        if (latest.get(key) !== entry) return;
+        if (config.isRefusal?.(error)) {
+          latest.delete(key);
+          clearFailed(key);
+          return;
+        }
+        // A newer edit still waiting for its pause will do the writing instead.
+        const retry = setTimeout(() => {
+          if (!pending.has(key)) enqueueWrite(key, entry, content, withOnSaved);
+        }, RETRY_DELAY);
+        failed.set(key, { entry, content, retry });
+        unsavedChanged();
+        return;
+      }
+      if (latest.get(key) === entry) {
+        latest.delete(key);
+        clearFailed(key);
+      }
+      if (withOnSaved && entry.epoch === epoch) entry.onSaved?.(content);
+    };
     const prev = chains.get(key) ?? Promise.resolve();
     const next = prev
-      .then(() => config.write(entry.workspaceId, entry.path, content))
-      .then(() => {
-        if (withOnSaved && entry.epoch === epoch) {
-          entry.onSaved?.(content);
-        }
-      })
-      .catch(error => {
-        // Best-effort persistence: log and swallow; the entry is already
-        // cleared, so the next edit re-schedules cleanly.
-        console.error('[pending-saves] write failed:', entry.path, error);
-      })
+      .then(write)
+      .catch(error => console.error('[pending-saves] after saving:', entry.path, error))
       .finally(() => {
         activeWrites--;
         if (chains.get(key) === next) {
@@ -139,12 +193,16 @@ export function createPendingSaves(config: PendingSavesConfig): PendingSaves {
     enqueueWrite(key, entry, content, false);
   }
 
+  function drop(key: string): void {
+    clearTimeout(pending.get(key)?.timer);
+    pending.delete(key);
+    latest.delete(key);
+    clearFailed(key);
+    maybeSettle();
+  }
+
   return {
     schedule(workspaceId, path, getContent, opts) {
-      if (destroyed) {
-        console.error('[pending-saves] schedule after destroy ignored:', path);
-        return;
-      }
       const key = keyOf(workspaceId, path);
       const existing = pending.get(key);
       if (existing) {
@@ -183,20 +241,17 @@ export function createPendingSaves(config: PendingSavesConfig): PendingSaves {
     },
 
     cancel(workspaceId, path) {
-      const key = keyOf(workspaceId, path);
-      const entry = pending.get(key);
-      if (entry) {
-        clearTimeout(entry.timer);
-        pending.delete(key);
-        maybeSettle();
+      drop(keyOf(workspaceId, path));
+    },
+
+    discardWorkspace(workspaceId) {
+      for (const key of new Set([...pending.keys(), ...latest.keys()])) {
+        if (key.startsWith(keyOf(workspaceId, ''))) drop(key);
       }
     },
 
-    destroy() {
-      destroyed = true;
-      for (const [key, entry] of [...pending]) {
-        flushEntry(key, entry);
-      }
+    unsaved(workspaceId, path) {
+      return failed.get(keyOf(workspaceId, path))?.content ?? null;
     },
 
     settled() {

@@ -127,6 +127,7 @@
   } from './lib/import/boot-payload.js';
   import { bookLinkHostToAsk, parseBookParam } from './lib/import/book-param.js';
   import { downloadBlob } from './lib/zip/index.js';
+  import { discardUnsaved } from './lib/editor/editor-saves.svelte.js';
   import { showToast } from './lib/stores/toast.svelte.js';
   import ReaderOverlay from './lib/components/reader/ReaderOverlay.svelte';
   import { writePublishSidecar } from './lib/services/publish/publish-sidecar.js';
@@ -248,6 +249,8 @@
       cancelLabel: $t('Cancel'),
     });
     if (!agreed) return { outcome: 'cancelled', identifier: replace.identifier };
+    // Text still waiting to be saved belongs to the copy being replaced.
+    discardUnsaved(workspaceId);
     const file = new File([payload as BlobPart], filename, { type: 'application/epub+zip' });
     await replaceWorkspaceContents(
       fileStorage,

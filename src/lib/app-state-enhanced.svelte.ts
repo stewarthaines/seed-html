@@ -16,6 +16,7 @@ import { EPUBProcessor } from './services/epub/epub-processor.service.js';
 import { AudioClipService } from './audio/audio-clip.service.js';
 import type { WorkspaceState, WorkspaceInfo } from './services/workspace/workspace.service.js';
 import type { BookScripts } from './preview/book-scripts.svelte.js';
+import { discardUnsaved } from './editor/editor-saves.svelte.js';
 import { workspaceIsReadOnly } from './source/source-utils.js';
 import { setReviewMode } from './track-changes/base-snapshot.js';
 import { recoverPendingSwap, swapMetadataUpdates } from './translations/editions.js';
@@ -383,6 +384,8 @@ export class EnhancedAppState {
       this.isLoading = true;
       this.errorMessage = null;
 
+      // A later retry would bring some of the book's files back.
+      discardUnsaved(workspaceId);
       await this.workspaceService.deleteWorkspace(workspaceId);
       await this.bookScripts?.forget(workspaceId);
 
