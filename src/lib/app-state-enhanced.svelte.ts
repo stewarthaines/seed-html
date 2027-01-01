@@ -15,6 +15,7 @@ import { SettingsService } from './services/settings/settings.service.js';
 import { EPUBProcessor } from './services/epub/epub-processor.service.js';
 import { AudioClipService } from './audio/audio-clip.service.js';
 import type { WorkspaceState, WorkspaceInfo } from './services/workspace/workspace.service.js';
+import type { BookLocks } from './storage/book-locks.js';
 import type { BookScripts } from './preview/book-scripts.svelte.js';
 import { workspaceIsReadOnly } from './source/source-utils.js';
 import { setReviewMode } from './track-changes/base-snapshot.js';
@@ -80,6 +81,8 @@ export class EnhancedAppState {
   errorMessage = $state<string | null>(null);
   // True for a regular EPUB (no SOURCE/ files) — viewable but not editable.
   readOnly = $state(false);
+  // True while another tab is editing this book: shown here, not changed here.
+  editedElsewhere = $state(false);
 
   // Settings state
   globalSettings = $state<GlobalSettings | null>(null);
@@ -88,6 +91,9 @@ export class EnhancedAppState {
 
   /** Which books may run their scripts; set before `initialize()`. */
   bookScripts: BookScripts | null = null;
+
+  /** Which books this tab may edit; null where the browser has no locks. */
+  bookLocks: BookLocks | null = null;
 
   constructor(
     fileStorage: FileStorageAPI,
@@ -292,7 +298,11 @@ export class EnhancedAppState {
       await this.bookScripts?.load(workspace.id);
 
       // Set the newly created workspace
+      const previousId = this.workspace?.id;
+      await this.bookLocks?.open(workspace.id);
+      this.editedElsewhere = false;
       this.workspace = populatedWorkspace;
+      if (previousId) this.bookLocks?.leave(previousId);
       // A freshly created project always has SOURCE/ — it's editable.
       this.readOnly = false;
 
@@ -326,26 +336,40 @@ export class EnhancedAppState {
       this.isLoading = true;
       this.errorMessage = null;
 
-      const workspace = await this.workspaceService.loadWorkspace(workspaceId);
-      // Before anything can show the book: whether its scripts may run.
-      await this.bookScripts?.load(workspaceId);
+      // Before the book is read, so what is read can't change underneath.
+      const editable = (await this.bookLocks?.open(workspaceId)) ?? true;
+      const previousId = this.workspace?.id;
+      let workspace: WorkspaceState;
+      try {
+        workspace = await this.workspaceService.loadWorkspace(workspaceId);
+        // Before anything can show the book: whether its scripts may run.
+        await this.bookScripts?.load(workspaceId);
+      } catch (error) {
+        if (previousId !== workspaceId) this.bookLocks?.leave(workspaceId);
+        throw error;
+      }
+      this.editedElsewhere = !editable;
       this.workspace = workspace;
+      if (previousId && previousId !== workspaceId) this.bookLocks?.leave(previousId);
 
       // Complete an interrupted language switch before the user can edit.
       // Failure is surfaced but doesn't block opening — the journal stays put
       // for another attempt on the next load.
       try {
-        const recovered = await recoverPendingSwap(
-          this.fileStorage,
-          workspaceId,
-          async (incoming, toTag, fromTag) => {
-            if (!this.workspace) return;
-            this.workspace = await this.workspaceService.updateMetadata(
-              this.workspace,
-              swapMetadataUpdates(this.workspace.opf.metadata, toTag, fromTag, incoming)
-            );
-          }
-        );
+        // In a book being edited elsewhere, a switch under way is not an interrupted one.
+        const recovered =
+          editable &&
+          (await recoverPendingSwap(
+            this.fileStorage,
+            workspaceId,
+            async (incoming, toTag, fromTag) => {
+              if (!this.workspace) return;
+              this.workspace = await this.workspaceService.updateMetadata(
+                this.workspace,
+                swapMetadataUpdates(this.workspace.opf.metadata, toTag, fromTag, incoming)
+              );
+            }
+          ));
         if (recovered) {
           // App re-renders all chapters and refreshes open editors on this.
           window.dispatchEvent(
@@ -384,6 +408,7 @@ export class EnhancedAppState {
       this.errorMessage = null;
 
       await this.workspaceService.deleteWorkspace(workspaceId);
+      this.bookLocks?.leave(workspaceId);
       await this.bookScripts?.forget(workspaceId);
 
       // Clear current workspace if it was deleted
@@ -521,12 +546,12 @@ export class EnhancedAppState {
   private async restoreWorkspaceState(): Promise<void> {
     try {
       // Restore workspace ID
-      const savedWorkspaceId = localStorage.getItem(STORAGE_KEYS.WORKSPACE_ID);
+      const savedWorkspaceId = this.restored(STORAGE_KEYS.WORKSPACE_ID);
       if (savedWorkspaceId) {
         await this.loadWorkspace(savedWorkspaceId);
 
         // Restore spine item selection after workspace is loaded
-        const savedSpineItemId = localStorage.getItem(STORAGE_KEYS.SPINE_ITEM_ID);
+        const savedSpineItemId = this.restored(STORAGE_KEYS.SPINE_ITEM_ID);
         if (savedSpineItemId) {
           this.selectedChapterId = savedSpineItemId;
         }
@@ -540,15 +565,27 @@ export class EnhancedAppState {
   }
 
   /**
+   * What this tab had open, which a reload comes back to; in a new tab, what was
+   * open last in any. Without the first, reloading one of two tabs would open
+   * the other's book, where it is read-only.
+   */
+  private restored(key: string): string | null {
+    return sessionStorage.getItem(key) ?? localStorage.getItem(key);
+  }
+
+  private persist(key: string, value: string | null): void {
+    for (const storage of [sessionStorage, localStorage]) {
+      if (value) storage.setItem(key, value);
+      else storage.removeItem(key);
+    }
+  }
+
+  /**
    * Persist workspace ID to localStorage
    */
   private persistWorkspaceId(workspaceId: string | null): void {
     try {
-      if (workspaceId) {
-        localStorage.setItem(STORAGE_KEYS.WORKSPACE_ID, workspaceId);
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.WORKSPACE_ID);
-      }
+      this.persist(STORAGE_KEYS.WORKSPACE_ID, workspaceId);
     } catch (error) {
       console.warn('Failed to persist workspace ID:', error);
     }
@@ -559,11 +596,7 @@ export class EnhancedAppState {
    */
   private persistSpineItemId(spineItemId: string | null): void {
     try {
-      if (spineItemId) {
-        localStorage.setItem(STORAGE_KEYS.SPINE_ITEM_ID, spineItemId);
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.SPINE_ITEM_ID);
-      }
+      this.persist(STORAGE_KEYS.SPINE_ITEM_ID, spineItemId);
     } catch (error) {
       console.warn('Failed to persist spine item ID:', error);
     }
@@ -574,8 +607,8 @@ export class EnhancedAppState {
    */
   private clearPersistedState(): void {
     try {
-      localStorage.removeItem(STORAGE_KEYS.WORKSPACE_ID);
-      localStorage.removeItem(STORAGE_KEYS.SPINE_ITEM_ID);
+      this.persist(STORAGE_KEYS.WORKSPACE_ID, null);
+      this.persist(STORAGE_KEYS.SPINE_ITEM_ID, null);
     } catch (error) {
       console.warn('Failed to clear persisted state:', error);
     }
@@ -590,5 +623,6 @@ export class EnhancedAppState {
     this.isLoading = false;
     this.errorMessage = null;
     this.readOnly = false;
+    this.editedElsewhere = false;
   }
 }

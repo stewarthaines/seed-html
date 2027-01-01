@@ -230,6 +230,8 @@ export async function seedProject(options: SeedProjectOptions = {}): Promise<See
   }
 
   localStorage.setItem(WORKSPACE_ID_KEY, workspace.id);
+  // The app puts a tab's own last book first; the seeded one stands in for it.
+  sessionStorage.setItem(WORKSPACE_ID_KEY, workspace.id);
   if (view) localStorage.setItem(NAV_VIEW_KEY, view);
 
   // Neutralise persisted UI state other stories may have left behind (a
@@ -247,6 +249,7 @@ export async function seedProject(options: SeedProjectOptions = {}): Promise<See
     spineService,
     cleanup: async () => {
       localStorage.removeItem(WORKSPACE_ID_KEY);
+      sessionStorage.removeItem(WORKSPACE_ID_KEY);
       localStorage.removeItem(NAV_VIEW_KEY);
       try {
         await workspaceService.deleteWorkspace(workspace.id);
