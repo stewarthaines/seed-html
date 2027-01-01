@@ -14,6 +14,9 @@ import { applyRules, newNonce, type ScriptRules } from '../preview/script-policy
 import { translate } from '../i18n/index.js';
 import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
 
+/** Where this build's measuring code is (build-scripts/pdf-measure.js). */
+declare const __PDF_MEASURE__: string;
+
 const DONE_MESSAGE = 'accessible-pdf-paged';
 /**
  * A long book takes a while to paginate, and Firefox much longer than Chrome;
@@ -35,7 +38,7 @@ export interface BookDescription extends Measurements {
 /** The measuring code, served beside the app and not part of it (measure.ts). */
 async function loadMeasure(): Promise<typeof import('./measure.js')> {
   try {
-    return await import(/* @vite-ignore */ new URL('pdf/measure.js', document.baseURI).href);
+    return await import(/* @vite-ignore */ new URL(__PDF_MEASURE__, document.baseURI).href);
   } catch (cause) {
     throw new Error(translate('The PDF plugin could not be loaded.'), { cause });
   }

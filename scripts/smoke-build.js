@@ -134,6 +134,13 @@ function artifactChecks() {
   } else if (!fs.readFileSync(measurePath, 'utf8').includes(measureCanary)) {
     problems.push(`[artifact] dist/pdf/measure.js does not contain "${measureCanary}"`);
   }
+  // The app and its worker must ask for this build's file, by its hash.
+  const addresses = [html, fs.readFileSync(path.join(distDir, 'sw.js'), 'utf8')].map(
+    text => text.match(/pdf\/measure\.js\?v=[0-9a-f]{12}/)?.[0]
+  );
+  if (!addresses[0] || addresses[0] !== addresses[1]) {
+    problems.push(`[artifact] pdf/measure.js is asked for as ${addresses.join(' and ')}`);
+  }
   if (html.includes(measureCanary)) {
     problems.push('[artifact] the PDF measuring code leaked into the app');
   }
