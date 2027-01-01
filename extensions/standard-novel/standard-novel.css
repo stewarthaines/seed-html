@@ -1,0 +1,147 @@
+/* Standard Novel: classic book typography, after the stylesheets of Standard
+   Ebooks (CC0). It loads after page.css and wins over it for paragraphs,
+   headings, rules and quotations. This copy is the book's own: edit it freely.
+   To go back to page.css, remove the extension and delete this file.
+
+   No :is() or :not() lists: Paged.js cannot read them, and the print preview fails. */
+
+p {
+  margin-block: 0;
+  text-indent: 1em;
+}
+
+p:first-child,
+h1 + p,
+h2 + p,
+h3 + p,
+h4 + p,
+h5 + p,
+h6 + p,
+hr + p,
+blockquote + p,
+.fleuron + p {
+  text-indent: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin-block: 2em;
+  font-weight: normal;
+  text-align: center;
+  hyphens: none;
+}
+
+h1 {
+  margin-block: 3em;
+  font-size: 1.5em;
+}
+
+h2 {
+  font-size: 1.25em;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: 1em;
+}
+
+/* The line after a break in a heading: a chapter's title, under its number. */
+.heading-second {
+  font-size: 0.8em;
+}
+
+/* On screen only: the accessible PDF has no small caps. */
+@media screen {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: inherit;
+    font-variant: small-caps;
+  }
+}
+
+/* A scene break. */
+hr {
+  inline-size: 25%;
+  margin-block: 1.5em;
+  margin-inline: auto;
+  border: 0;
+  border-block-start: 1px solid;
+}
+
+/* The rule above a chapter's notes. */
+[role='doc-endnotes'] > hr {
+  margin-inline-start: 0;
+}
+
+blockquote {
+  margin-block: 1em;
+  margin-inline: 2.5em;
+  padding: 0;
+  font-style: normal;
+}
+
+/* Verse: a paragraph is a stanza and a span is a line. */
+.verse p {
+  text-indent: 0;
+}
+
+.verse p + p {
+  margin-block-start: 1em;
+}
+
+.verse p > span {
+  display: block;
+  padding-inline-start: 1em;
+  text-indent: -1em;
+}
+
+.verse p > br {
+  display: none;
+}
+
+.epigraph blockquote,
+blockquote.epigraph {
+  font-style: italic;
+}
+
+.epigraph blockquote em,
+blockquote.epigraph em {
+  font-style: normal;
+}
+
+/* Who said it. */
+.epigraph > p {
+  margin-inline: 2.5em;
+  text-align: end;
+}
+
+/* Front-matter pages. */
+section.titlepage,
+section.halftitlepage,
+section.dedication {
+  text-align: center;
+}
+
+section.titlepage p,
+section.halftitlepage p,
+section.dedication p,
+section.epigraph p,
+section.copyright-page p {
+  margin-block: 1em;
+  text-indent: 0;
+}
+
+section.dedication,
+section.epigraph {
+  padding-block-start: 3em;
+}
