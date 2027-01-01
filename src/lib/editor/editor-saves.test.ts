@@ -80,4 +80,18 @@ describe('editorSaves', () => {
     expect(writeFile).toHaveBeenCalledTimes(1);
     expect(unsavedFiles).toEqual([]);
   });
+
+  it('keeps a copy of text typed just before the page is hidden, until it is stored', async () => {
+    const { service, writeFile } = storage();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    editorSaves(service).schedule('book', PATH, () => 'typed');
+    document.dispatchEvent(new Event('visibilitychange'));
+    visibility.mockRestore();
+    expect(Object.keys(localStorage)).toEqual([`seedhtml_unsaved/book/${PATH}`]);
+
+    await vi.runAllTimersAsync();
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith('book', PATH, 'typed');
+    expect(Object.keys(localStorage)).toEqual([]);
+  });
 });
