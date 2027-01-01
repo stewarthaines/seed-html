@@ -102,7 +102,8 @@ export async function buildSwitchContext(deps: SwitchContextDeps): Promise<Switc
  * The incoming chapter's source text, read once per switch. `missing` means
  * there is no source file (new chapter, or hand-authored XHTML) — render
  * empty but never persist over the stored XHTML; `error` means the read
- * failed (possibly transient) — same persistence block, but surfaced.
+ * failed (possibly transient) — same persistence block, and the editor must not
+ * open the chapter: typing into an empty pane would replace the real text.
  */
 export type ChapterSource =
   | { state: 'loaded'; text: string }
@@ -138,14 +139,17 @@ export async function performSwitch(deps: PerformSwitchDeps): Promise<SwitchResu
 
   let source: ChapterSource;
   const sourcePath = `SOURCE/text/${selectedItemId}.txt`;
-  try {
-    if (await fileStorage.fileExists(workspace.id, sourcePath)) {
+  // Only the enumeration can say a file is missing: a failed read or stat looks
+  // the same whether the file is absent or can't be read. An empty list means
+  // the enumeration itself failed, since an open project always has files.
+  if (context.files.length > 0 && !context.files.includes(sourcePath)) {
+    source = { state: 'missing' };
+  } else {
+    try {
       source = { state: 'loaded', text: await fileStorage.readTextFile(workspace.id, sourcePath) };
-    } else {
-      source = { state: 'missing' };
+    } catch (error) {
+      source = { state: 'error', error };
     }
-  } catch (error) {
-    source = { state: 'error', error };
   }
 
   return { selectedItem, context, source };
