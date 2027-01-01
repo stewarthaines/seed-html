@@ -279,6 +279,16 @@ console.log(`File size: ${fileInfo.size} bytes`);
 console.log(`Last modified: ${fileInfo.lastModified.toISOString()}`);
 ```
 
+### Write guard
+
+#### setWriteGuard()
+
+```typescript
+setWriteGuard(guard: WriteGuard | null): void
+```
+
+Every call that changes a project (`writeFile`, `writeTextFile`, `deleteFile`, `renameFile`, `deleteWorkspace`) runs through the guard. The app sets a `BookLocks` (`book-locks.ts`), which rejects with `BookOpenElsewhereError` when another tab is editing the book. A plugin that writes through a directory handle does not pass it.
+
 ## StorageBackendFactory
 
 ### Static Methods
