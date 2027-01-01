@@ -62,8 +62,16 @@ export function serve(argv) {
   }
 
   const server = createServer((req, res) => {
-    const url = new URL(req.url, 'http://localhost');
-    const path = decodeURIComponent(url.pathname);
+    // Either line throws on an address it cannot read (`//`, `/%ff`), and an
+    // error thrown in here would end the process.
+    let url, path;
+    try {
+      url = new URL(req.url, 'http://localhost');
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+      return;
+    }
 
     // Mirror the hosted site's branded routes (Cloudflare Pages Functions in
     // functions/): the app lives at /SEED.html, the reader at /READ.html, and
