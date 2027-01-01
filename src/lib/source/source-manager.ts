@@ -39,6 +39,17 @@ export interface SourceImportResult {
   skipped: { name: string; reason: string }[];
 }
 
+/** A source file that is in the workspace but can't be read. */
+export class SourceReadError extends Error {
+  constructor(
+    public readonly path: string,
+    cause: unknown
+  ) {
+    super(`Failed to read file ${path}: ${cause}`);
+    this.name = 'SourceReadError';
+  }
+}
+
 export class SourceManager {
   constructor(private fileStorage: FileStorageAPI) {}
 
@@ -77,7 +88,7 @@ export class SourceManager {
       try {
         content = await this.fileStorage.readFile(workspaceId, filePath);
       } catch (error) {
-        throw new Error(`Failed to read file ${filePath}: ${error}`);
+        throw new SourceReadError(filePath, error);
       }
 
       if (filePath.startsWith(BASE_PREFIX)) {
