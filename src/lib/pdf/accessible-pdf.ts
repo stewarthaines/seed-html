@@ -1,19 +1,21 @@
 /**
  * The core's half of the accessible PDF (process/ACCESSIBLE_PDF_PDFKIT.md): lay
  * out the whole book with Paged.js, exactly as Save as PDF does, in a frame off
- * screen; measure it into a page description; and gather the book's font and
- * image files for it. The accessible-pdf plugin writes the PDF from what this returns.
+ * screen; and have it measured into a page description, with the book's font and
+ * image files gathered for it, by a file loaded for that (measure.ts). The accessible-pdf plugin writes the PDF from what this returns.
  */
 import { BlobURLManager } from '../blob-url/blob-url-manager.js';
 import type { FileStorageAPI } from '../storage/index.js';
 import type { WorkspaceService, WorkspaceState } from '../services/workspace/workspace.service.js';
 import type { PrintSettings } from '../services/settings/settings.service.js';
 import { buildBookDocument } from './pdf-export.js';
-import { describePages, type PageDescription } from './page-description.js';
-import { collectFontFaces, loadFontFiles } from './font-files.js';
-import { loadImageFiles } from './image-files.js';
+import type { Measurements } from './measure.js';
 import { applyRules, newNonce, type ScriptRules } from '../preview/script-policy.js';
 import { translate } from '../i18n/index.js';
+import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
+
+/** Where this build's measuring code is (build-scripts/pdf-measure.js). */
+declare const __PDF_MEASURE__: string;
 
 const DONE_MESSAGE = 'accessible-pdf-paged';
 /**
@@ -26,17 +28,20 @@ const WRITE_STAMP = 'data-seed-render';
 const WRITE_CHECK_MS = 250;
 const MAX_REWRITES = 3;
 
-export interface BookDescription {
-  description: PageDescription;
-  /** One file per `description.fonts` entry, in order. */
-  fonts: ArrayBuffer[];
-  /** One JPEG or PNG file per `description.images` entry, in order. */
-  images: ArrayBuffer[];
+/** `missingFonts`: the PDF can't be written without them. */
+export interface BookDescription extends Measurements {
   author?: string;
-  /** Font families with no face in the book; the PDF can't be written without them. */
-  missingFonts: string[];
   /** Chapters that could not be parsed and are not in the description. */
   skippedChapterIds: string[];
+}
+
+/** The measuring code, served beside the app and not part of it (measure.ts). */
+async function loadMeasure(): Promise<typeof import('./measure.js')> {
+  try {
+    return await import(/* @vite-ignore */ new URL(__PDF_MEASURE__, document.baseURI).href);
+  } catch (cause) {
+    throw new Error(translate('The PDF plugin could not be loaded.'), { cause });
+  }
 }
 
 /** Lay out the book, measure it and gather its fonts and images. */
@@ -47,6 +52,8 @@ export async function describeBook(
   rules: ScriptRules,
   print?: PrintSettings
 ): Promise<BookDescription & { scriptsHeld: boolean }> {
+  // First, so that a failure doesn't wait for the layout.
+  const { measureBook } = await loadMeasure();
   const own = newNonce();
   const { master, skippedChapterIds, meta } = await buildBookDocument(
     workspace,
@@ -80,8 +87,8 @@ export async function describeBook(
     pointerEvents: 'none',
     zIndex: '-1',
   });
-  document.body.appendChild(frame);
   try {
+    await startFrame(frame);
     const finalDoc = await applyRules(await blobManager.processXHTMLForPreview(master), rules, own);
     const frameWindow = frame.contentWindow;
     if (!frameWindow || !frame.contentDocument) {
@@ -123,16 +130,14 @@ export async function describeBook(
     const frameDoc = frame.contentDocument;
     if (!frameDoc) throw new Error(translate('The book could not be laid out.'));
 
-    const description = describePages(frameDoc, { title: meta.title?.trim() || '' });
-    const { files, missing } = await loadFontFiles(collectFontFaces(frameDoc), description.fonts);
     // Before the cleanup below: the images are the frame's blob URLs.
-    const images = await loadImageFiles(description);
+    const measured = await measureBook(frameDoc, {
+      title: meta.title?.trim() || '',
+      unreadableImage: translate('An image in the book could not be read.'),
+    });
     return {
-      description,
-      fonts: files,
-      images,
+      ...measured,
       author: meta.creator?.[0]?.name?.trim() || undefined,
-      missingFonts: missing,
       skippedChapterIds,
       scriptsHeld: finalDoc.found,
     };
@@ -140,6 +145,29 @@ export async function describeBook(
     frame.remove();
     blobManager.cleanup();
   }
+}
+
+/**
+ * Put the frame in the page, on the service worker's empty page when there is
+ * a worker: in Chromium a frame that begins at about:blank is outside the
+ * worker, so offline it can load neither Paged.js nor the PDF's fonts. Resolves
+ * once that page has arrived, since a write before then would cancel it.
+ * Exported for tests.
+ */
+export function startFrame(frame: HTMLIFrameElement): Promise<void> {
+  if (!isBookServingAvailable()) {
+    document.body.appendChild(frame);
+    return Promise.resolve();
+  }
+  return new Promise(resolve => {
+    frame.addEventListener('load', function onLoad() {
+      if (frame.contentDocument?.URL === 'about:blank') return;
+      frame.removeEventListener('load', onLoad);
+      resolve();
+    });
+    frame.src = new URL(BOOK_FRAME_PATH, location.origin).href;
+    document.body.appendChild(frame);
+  });
 }
 
 /** Wait for `message` from `source`, running `check` meanwhile; it can fail the wait. */

@@ -49,6 +49,9 @@ const PRECACHE_URLS = [
   '/pdf-fonts/NotoSans-BoldItalic.ttf',
   '/pdf-fonts/NotoSansMono-Regular.ttf',
   '/pdf-fonts/NotoSansMono-Bold.ttf',
+  // Loaded when an accessible PDF is made (src/lib/pdf/measure.ts). The build
+  // adds a hash of the file, as the app asks for it.
+  '/pdf/measure.js',
   '/axe.min.js',
   // Lazy-loaded into the preview realm on demand, like axe — precached so the
   // first announcement walk works offline rather than only after one online use.
@@ -119,16 +122,50 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches
       .keys()
-      .then(keys =>
-        Promise.all(
-          keys
-            .filter(key => key.startsWith('seed-shell-') && key !== CACHE_NAME)
-            .map(key => caches.delete(key))
-        )
-      )
+      .then(async keys => {
+        for (const key of keys) {
+          if (!key.startsWith('seed-shell-') || key === CACHE_NAME) continue;
+          await keepPlugins(key);
+          await caches.delete(key);
+        }
+      })
       .then(() => self.clients.claim())
   );
 });
+
+/**
+ * Plugins are cached on use, and an update mustn't lose the ones in use: bring
+ * them over from the cache it replaces.
+ */
+async function keepPlugins(oldName) {
+  const [from, to] = await Promise.all([caches.open(oldName), caches.open(CACHE_NAME)]);
+  for (const request of await from.keys()) {
+    if (!new URL(request.url).pathname.startsWith('/plugins/')) continue;
+    if (await to.match(request)) continue;
+    await to.put(request, await from.match(request));
+  }
+}
+
+/**
+ * A plugin's page: from the network, or offline the copy from its last use. The
+ * host redirects /x.html to /x. A navigation is handed that redirect unfollowed,
+ * which can't be cached, and refuses a response that was redirected; so the
+ * redirect is followed here and the page kept as a plain response.
+ */
+async function pluginPage(event) {
+  const { url } = event.request;
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(url);
+    const page = response.redirected
+      ? new Response(response.body, { status: response.status, headers: response.headers })
+      : response;
+    if (page.ok) event.waitUntil(cache.put(url, page.clone()));
+    return page;
+  } catch {
+    return (await cache.match(url)) ?? new Response('', { status: 504, statusText: 'Offline' });
+  }
+}
 
 self.addEventListener('fetch', event => {
   const { request } = event;
@@ -180,8 +217,8 @@ self.addEventListener('fetch', event => {
   // Crucially, ONLY these paths are treated as the shell. Plugin views load their
   // own HTML document in an iframe (e.g. /plugins/<id>/plugin.html) — also a
   // `navigate` request. Those must NOT overwrite the cached shell, or an offline
-  // reload would serve the last-loaded plugin page instead of the app. They fall
-  // through to the per-URL asset cache below and are served under their own URL.
+  // reload would serve the last-loaded plugin page instead of the app. They are
+  // cached and served under their own URL (pluginPage).
   if (
     request.mode === 'navigate' &&
     (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/SEED.html')
@@ -222,7 +259,12 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Same-origin assets (and non-root navigations, e.g. plugin iframe documents):
+  if (request.mode === 'navigate' && url.pathname.startsWith('/plugins/')) {
+    event.respondWith(pluginPage(event));
+    return;
+  }
+
+  // Same-origin assets (and any other navigation):
   // stale-while-revalidate, cached under their own URL.
   event.respondWith(
     (async () => {
