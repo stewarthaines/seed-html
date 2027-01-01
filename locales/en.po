@@ -98,6 +98,10 @@ msgstr ""
 msgid "{done}/{total} addressed"
 msgstr ""
 
+#: src/lib/navigation/views/SpineView.svelte
+msgid "{file} could not be read. It has not been changed. Reload the page to try again."
+msgstr ""
+
 #: src/lib/components/spine/EditorPane.svelte
 msgid "{href} already exists with different content. Overwrite it?"
 msgstr ""

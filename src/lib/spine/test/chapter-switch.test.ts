@@ -134,6 +134,24 @@ describe('buildSwitchContext', () => {
       return { ...deps(), spineService, workspace, selectedItemId };
     }
 
+    it('tells a chapter that cannot be read from one with no source file', async () => {
+      // Both the read and the stat fail, as they do for a file that isn't there.
+      const mock = storage as unknown as MockFileStorage;
+      vi.spyOn(mock, 'readTextFile').mockRejectedValue(new Error('timed out'));
+      vi.spyOn(mock, 'fileExists').mockResolvedValue(false);
+
+      expect((await performSwitch(switchDeps('ch2'))).source.state).toBe('error');
+      expect((await performSwitch(switchDeps('ch1'))).source.state).toBe('missing');
+    });
+
+    it('never calls a chapter missing when the workspace cannot be enumerated', async () => {
+      const mock = storage as unknown as MockFileStorage;
+      listFilesSpy.mockRejectedValue(new Error('gone'));
+      expect((await performSwitch(switchDeps('ch2'))).source.state).toBe('loaded');
+      vi.spyOn(mock, 'readTextFile').mockRejectedValue(new Error('gone'));
+      expect((await performSwitch(switchDeps('ch2'))).source.state).toBe('error');
+    });
+
     it('reads the chapter source exactly once and enumerates exactly once', async () => {
       const readSpy = vi.spyOn(storage as unknown as MockFileStorage, 'readTextFile');
 
