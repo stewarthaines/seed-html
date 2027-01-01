@@ -1307,6 +1307,10 @@ msgstr "Die Screenreader-Vorschau konnte nicht geladen werden."
 msgid "Could not open the print window. Allow pop-ups for this site to save as PDF."
 msgstr ""
 
+#: src/lib/reader/open-in-reader.ts
+msgid "Could not open the reader. Allow pop-ups for this site to read."
+msgstr "Der Lesemodus konnte nicht geöffnet werden. Erlauben Sie Pop-ups für diese Website, um zu lesen."
+
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 #: src/lib/navigation/views/BooksView.svelte
 msgid "Could not read that file"

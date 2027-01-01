@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On an iPad, Read in Share opens the book. It used to do nothing.
 - In a long book, switching chapters is much quicker and the chapter list appears sooner.
 - On an iPad, the accessible PDF of a book with a cover no longer stops with “An image in the book could not be read.”
 - MIDI note entry keeps its connection to your keyboard when you close the panel or change chapters.

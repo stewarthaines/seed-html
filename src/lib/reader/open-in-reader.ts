@@ -12,6 +12,7 @@
  */
 
 import { writable } from 'svelte/store';
+import { translate } from '../i18n/index.js';
 import { queryValue } from './query-value';
 
 /** True when the app is served over HTTP(S) — HTTP-only features may be offered. */
@@ -32,6 +33,11 @@ function isStandaloneDisplayMode(): boolean {
   );
 }
 
+/** The reader's address with the given EPUB as its book. */
+function readerUrlFor(epubUrl: string): string {
+  return new URL(`READ.html?book=${queryValue(epubUrl)}`, document.baseURI).href;
+}
+
 /**
  * The reader URL currently shown as an in-app overlay (standalone mode only);
  * null when no overlay is open. App.svelte renders ReaderOverlay from this.
@@ -39,15 +45,32 @@ function isStandaloneDisplayMode(): boolean {
 export const readerOverlayUrl = writable<string | null>(null);
 
 /**
- * Open the reader tab for the given EPUB bytes.
+ * Open the reader tab for an EPUB that has still to be read from storage. Call it
+ * directly from the click: the tab opens before `loadEpub` runs, because Safari
+ * blocks a tab opened once the click has waited on something. Rejects if the tab is
+ * blocked or the EPUB can't be read.
  *
  * The blob URL is deliberately never revoked: the reader tab fetches it after
  * this function returns, and it must stay resolvable for reloads of that tab.
  * It is released automatically when this document unloads.
  */
-export function openEpubInReader(blob: Blob): void {
-  const blobUrl = URL.createObjectURL(blob);
-  openEpubUrlInReader(blobUrl);
+export async function openEpubInReader(loadEpub: () => Promise<Blob>): Promise<void> {
+  if (isStandaloneDisplayMode()) {
+    readerOverlayUrl.set(readerUrlFor(URL.createObjectURL(await loadEpub())));
+    return;
+  }
+  const tab = window.open('', '_blank');
+  if (!tab) {
+    throw new Error(translate('Could not open the reader. Allow pop-ups for this site to read.'));
+  }
+  try {
+    const blob = await loadEpub();
+    // replace, so that Back in the reader doesn't lead to the empty page.
+    if (!tab.closed) tab.location.replace(readerUrlFor(URL.createObjectURL(blob)));
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
 }
 
 /**
@@ -56,7 +79,7 @@ export function openEpubInReader(blob: Blob): void {
  * only when the remote allows cross-origin reads (CORS).
  */
 export function openEpubUrlInReader(url: string): void {
-  const readerUrl = new URL(`READ.html?book=${queryValue(url)}`, document.baseURI).href;
+  const readerUrl = readerUrlFor(url);
   if (isStandaloneDisplayMode()) {
     readerOverlayUrl.set(readerUrl);
   } else {
