@@ -117,7 +117,7 @@
       {/if}
     </span>
     <div class="extension-actions">
-      {#if import.meta.env.DEV && onUpdate}
+      {#if (import.meta.env.DEV || import.meta.env.STAGING) && onUpdate}
         <!-- Never in a released build, so not translated. -->
         <button
           type="button"
