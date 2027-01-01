@@ -7,7 +7,7 @@
  */
 
 // Main classes
-export { SourceManager } from './source-manager.js';
+export { SourceManager, SourceReadError } from './source-manager.js';
 
 // Utility functions
 export {

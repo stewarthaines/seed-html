@@ -454,7 +454,11 @@
     try {
       await runPackage(options);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : $t('Failed to package EPUB'), 'error');
+      showToast(
+        error instanceof Error ? error.message : $t('Failed to package EPUB'),
+        'error',
+        10000
+      );
     }
   }
 

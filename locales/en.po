@@ -5333,6 +5333,10 @@ msgstr ""
 msgid "The book took too long to lay out."
 msgstr ""
 
+#: src/lib/epub/EPUBPackager.ts
+msgid "The book was not packaged: {file} could not be read."
+msgstr ""
+
 #: plugins/midi-note-entry/src/App.svelte
 msgid "The browser did not allow MIDI."
 msgstr ""
