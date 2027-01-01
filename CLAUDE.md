@@ -2,7 +2,7 @@
 
 SEED.html (Simple EPUB Editor) is a Svelte 5 app that turns plain-text sources into EPUBs in the browser. Call the product **SEED.html** or **Simple EPUB Editor**, never bare "SEED"; the pre-2026 name must not reappear (`npm run validate` enforces this; the one sanctioned exception is `src/lib/storage/legacy-migration.ts`). The public face is https://readitinabook.com; the public source is https://github.com/stewarthaines/seed-html.
 
-The user is the architect and runs the dev server, Storybook and deploys. Read the code before asking about it. For open design questions, discuss in prose and ask one question at a time; save option lists for genuine either/or forks.
+The user is the architect and runs the dev server, Storybook and deploys, and reviews changes on the staging site from real devices. Read the code before asking about it. For open design questions, discuss in prose and ask one question at a time; save option lists for genuine either/or forks.
 
 ## Invariants
 
@@ -18,12 +18,12 @@ The user is the architect and runs the dev server, Storybook and deploys. Read t
 
 - **Plans and design records** go in `process/` as markdown, one line per paragraph (the user reviews in Obsidian). Decisions already taken are in `process/DECISIONS.md`; read it before proposing something that may have been declined.
 - **Branches and commits.** Multi-phase or structural work goes on a feature branch and merges per shippable phase; `main` is what ships. One commit per concern, staging named files only; the working tree carries long-standing untracked noise that stays out of every commit. Commit only when asked.
-- **Cloud sessions** work on GitHub, on `claude/…` branches, and follow `docs/CLOUD_WORKFLOW.md`: bring in the latest `main`, run every check, push the branch, open a pull request. The author's `ready` label on it means it may be merged. `main` is merged and pushed only from the laptop. "Put it on staging" is `npm run staging -- <branch>`.
+- **Cloud sessions** work on GitHub, on `claude/…` branches, and follow `docs/CLOUD_WORKFLOW.md`: bring in the latest `main`, run every check, push the branch, open a pull request. The author's `ready` label on it means it may be merged. `main` is merged and pushed only from the laptop. Staging holds `main` and every open pull request: run `npm run staging` whenever one is opened, pushed to or merged.
 - **Changelog** lines say what the user will notice, one line each; the mechanism belongs in the commit message.
 - **Release metrics.** After the version bump, `npm run metrics` runs validate and the builds and appends a line to `metrics.jsonl`; commit it with the release, and read its printed changes for anything that slipped.
 - **Delegation.** Mechanical, fully specified work (scaffolding, bulk edits, transcription) can go to a cheaper-model agent with the conventions in the prompt; review its output before committing. Judgment stays in the main context.
 - **Book content over the seed-bridge** is edited by the main agent; the bridge's authoring guide is the contract for that work. The `book-editor` agent (no shell, network or browser) is for bulky edits that would flood the main context, for testing whether the guide and recipes suffice on their own, and for a book the author says came from someone else, in which case the main agent stays off the bridge.
-- **Extension changes don't reach a book by themselves.** A book carries its own installed copy of each extension (`SOURCE/extensions/<id>/`), which the bridge cannot write. After changing `extensions/<id>/` here, ask the user to click **Update** beside the extension in Settings, Format (development build only; no refresh needed); until then the preview runs the old code. Say so when reporting the change, and don't measure the preview as if it ran the new version.
+- **Extension changes don't reach a book by themselves.** A book carries its own installed copy of each extension (`SOURCE/extensions/<id>/`), which the bridge cannot write. After changing `extensions/<id>/` here, ask the user to click **Update** beside the extension in Settings, Format (development build and staging only; no refresh needed on a dev server); until then the preview runs the old code. Say so when reporting the change, and don't measure the preview as if it ran the new version.
 - **User manuals** follow `docs/user/CLAUDE.md`.
 
 ## Where things are
