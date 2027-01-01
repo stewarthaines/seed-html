@@ -12,6 +12,7 @@ import packageJson from "./package.json";
 import { isDomTransformStage } from "./src/lib/extensions/stages.js";
 import { readerWorkerVersion, workerSource } from "./src/pwa/worker-build.js";
 import { minifyEmbedded } from "./build-scripts/minify-embedded.js";
+import { pdfMeasure } from "./build-scripts/pdf-measure.js";
 import { stagingLabel } from "./build-scripts/staging-label.js";
 
 const dirname =
@@ -95,6 +96,7 @@ export default defineConfig({
       },
     },
     viteSingleFile(),
+    pdfMeasure(),
     // Dev only: serve both workers from their templates with a `dev-`
     // version, in which they only serve books (/__book/…, /READ.html/__book/…)
     // and never cache — see src/pwa/sw-template.js, read-sw-template.js and

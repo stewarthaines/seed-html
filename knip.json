@@ -1,6 +1,7 @@
 {
   "entry": [
     "index.html",
+    "src/lib/pdf/measure.ts",
     "functions/**/*.ts",
     "scripts/*.{js,mjs,cjs}",
     "build-scripts/*.js",
