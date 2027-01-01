@@ -12,6 +12,7 @@ import { buildBookDocument } from './pdf-export.js';
 import type { Measurements } from './measure.js';
 import { applyRules, newNonce, type ScriptRules } from '../preview/script-policy.js';
 import { translate } from '../i18n/index.js';
+import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
 
 /** Where this build's measuring code is (build-scripts/pdf-measure.js). */
 declare const __PDF_MEASURE__: string;
@@ -86,8 +87,8 @@ export async function describeBook(
     pointerEvents: 'none',
     zIndex: '-1',
   });
-  document.body.appendChild(frame);
   try {
+    await startFrame(frame);
     const finalDoc = await applyRules(await blobManager.processXHTMLForPreview(master), rules, own);
     const frameWindow = frame.contentWindow;
     if (!frameWindow || !frame.contentDocument) {
@@ -144,6 +145,29 @@ export async function describeBook(
     frame.remove();
     blobManager.cleanup();
   }
+}
+
+/**
+ * Put the frame in the page, on the service worker's empty page when there is
+ * a worker: in Chromium a frame that begins at about:blank is outside the
+ * worker, so offline it can load neither Paged.js nor the PDF's fonts. Resolves
+ * once that page has arrived, since a write before then would cancel it.
+ * Exported for tests.
+ */
+export function startFrame(frame: HTMLIFrameElement): Promise<void> {
+  if (!isBookServingAvailable()) {
+    document.body.appendChild(frame);
+    return Promise.resolve();
+  }
+  return new Promise(resolve => {
+    frame.addEventListener('load', function onLoad() {
+      if (frame.contentDocument?.URL === 'about:blank') return;
+      frame.removeEventListener('load', onLoad);
+      resolve();
+    });
+    frame.src = new URL(BOOK_FRAME_PATH, location.origin).href;
+    document.body.appendChild(frame);
+  });
 }
 
 /** Wait for `message` from `source`, running `check` meanwhile; it can fail the wait. */
