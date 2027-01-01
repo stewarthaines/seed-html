@@ -10,6 +10,7 @@ import {
   isVisuallyHidden,
   resolveMarginContent,
   placePicture,
+  wholeBox,
   tableCellAttributes,
 } from './page-description.js';
 
@@ -72,6 +73,22 @@ describe('isVisuallyHidden', () => {
   it('leaves ordinary text visible', () => {
     expect(isVisuallyHidden(style({}))).toBe(false);
     expect(isVisuallyHidden(style({ overflow: 'hidden' }))).toBe(false);
+  });
+});
+
+describe('wholeBox', () => {
+  const picture = (pieces: DOMRect[], bounding: DOMRect) =>
+    ({ getClientRects: () => pieces, getBoundingClientRect: () => bounding }) as unknown as Element;
+
+  it('puts together a cover that WebKit splits between two columns', () => {
+    const pieces = [new DOMRect(8, 8, 794, 1123), new DOMRect(1802, 8, 794, 68)];
+    const box = wholeBox(picture(pieces, new DOMRect(8, 8, 2588, 1123)));
+    expect([box.left, box.top, box.width, box.height]).toEqual([8, 8, 794, 1191]);
+  });
+
+  it('leaves a picture in one piece as it is', () => {
+    const box = new DOMRect(8, 8, 794, 1191);
+    expect(wholeBox(picture([box], box))).toBe(box);
   });
 });
 

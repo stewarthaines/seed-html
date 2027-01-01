@@ -820,7 +820,7 @@ function describeLaidOut(
       }
       // The content box, inside any border and padding.
       const px = (v: string) => (parseFloat(v) || 0) * scale;
-      const r = img.getBoundingClientRect();
+      const r = wholeBox(img);
       const left = px(style.borderLeftWidth) + px(style.paddingLeft);
       const top = px(style.borderTopWidth) + px(style.paddingTop);
       const right = px(style.borderRightWidth) + px(style.paddingRight);
@@ -858,7 +858,7 @@ function describeLaidOut(
     };
 
     const measureSvg = (svg: SVGSVGElement, struct: number, style: CSSStyleDeclaration) => {
-      const r = svg.getBoundingClientRect();
+      const r = wholeBox(svg);
       if (r.width === 0 || r.height === 0) return;
       const px = (v: string) => (parseFloat(v) || 0) * scale;
       const left = r.left + px(style.borderLeftWidth) + px(style.paddingLeft);
@@ -1151,6 +1151,23 @@ export function placePicture(
     content.top + offset(py, content.height - height),
     width,
     height
+  );
+}
+
+/**
+ * The box of a picture as if it were in one piece. A page is a column, and
+ * WebKit splits a picture taller than its page (a cover, often) between that
+ * column and the next, so its bounding box would reach across both.
+ */
+export function wholeBox(picture: Element): DOMRect {
+  const pieces = Array.from(picture.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+  if (pieces.length < 2) return picture.getBoundingClientRect();
+  const [{ left, top, width }] = pieces;
+  return new DOMRect(
+    left,
+    top,
+    width,
+    pieces.reduce((height, piece) => height + piece.height, 0)
   );
 }
 
