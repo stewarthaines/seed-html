@@ -22,3 +22,13 @@ export function parseBookParam(search: string): string | null {
     return null;
   }
 }
+
+/**
+ * The host to name when asking before a linked book is downloaded, or null for
+ * a book on the app's own origin, which is opened without a question. Includes
+ * any port; throws on a malformed URL.
+ */
+export function bookLinkHostToAsk(bookUrl: string, appOrigin: string): string | null {
+  const url = new URL(bookUrl);
+  return url.origin === appOrigin ? null : url.host;
+}

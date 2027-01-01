@@ -125,7 +125,7 @@
     readEpubIdentity,
     findWorkspaceByIdentifier,
   } from './lib/import/boot-payload.js';
-  import { parseBookParam } from './lib/import/book-param.js';
+  import { bookLinkHostToAsk, parseBookParam } from './lib/import/book-param.js';
   import { downloadBlob } from './lib/zip/index.js';
   import { showToast } from './lib/stores/toast.svelte.js';
   import ReaderOverlay from './lib/components/reader/ReaderOverlay.svelte';
@@ -2426,6 +2426,17 @@
     return true;
   };
 
+  // A link must not put a stranger's book here unasked, so this comes before
+  // anything is downloaded. Books from the app's own site need no question.
+  const agreeToBookLink = async (url: string): Promise<boolean> => {
+    const host = bookLinkHostToAsk(url, window.location.origin);
+    if (host === null) return true;
+    return confirmDialog({
+      message: $t('Import this book from {host}?', { host }),
+      confirmLabel: $t('Import'),
+    });
+  };
+
   // ?book= deep link — the reader's "Edit in SEED.html" hand-off (see
   // process/BOOK_PARAM_IMPORT.md). Fetch mirrors the reader's own ?book=
   // handling: no-store, as-is, CORS applies, no proxy. The caller has already
@@ -2526,9 +2537,9 @@
             // Read once and clear BEFORE the fetch: a failed import must not
             // leave a URL that re-fires the download on every reload.
             history.replaceState(null, '', window.location.pathname);
-            await handleBookParamImport(bookUrl);
+            if (await agreeToBookLink(bookUrl)) await handleBookParamImport(bookUrl);
           } else if (window.location.hash) {
-            handleHashChange();
+            await handleHashChange();
           }
         }
       } catch (error) {
@@ -2582,14 +2593,17 @@
     };
 
     // Handle hashchange events for remote EPUB imports
-    function handleHashChange() {
+    async function handleHashChange() {
       const fragment = window.location.hash.slice(1); // Remove #
 
       if (fragment.startsWith('http')) {
         // URL-encoded EPUB URL in hash fragment
         try {
           const decodedUrl = decodeURIComponent(fragment);
-          handleEpubImport(undefined, decodedUrl);
+          // Cleared before asking, so that after a no, a reload doesn't ask
+          // again and the same link can.
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          if (await agreeToBookLink(decodedUrl)) await handleEpubImport(undefined, decodedUrl);
         } catch (error) {
           console.error('Failed to decode URL from hash:', error);
           alert('Invalid URL in hash fragment');
