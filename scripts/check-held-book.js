@@ -204,6 +204,13 @@ if (mode === 'http')
 // Leaving while the app is still fetching is an error of its own in WebKit.
 await page.waitForLoadState('networkidle');
 await page.goto(`${app}?book=${encodeURIComponent(`${origin}/hostile.epub`)}`);
+// From a saved file the book is on another site, so the app asks before importing.
+if (mode === 'file')
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Import', exact: true })
+    .click()
+    .catch(() => giveUp('the app did not ask before importing the book'));
 if (!(await page.waitForSelector('iframe.preview-iframe', { timeout: 15000 }).catch(() => null))) {
   problems.push((await page.evaluate(() => document.body.innerText)).slice(0, 300));
   giveUp('the book did not open');
