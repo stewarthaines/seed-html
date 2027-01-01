@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview keeps showing every image, however many a chapter or a book has. It used to lose them, and then the whole page, after about a hundred.
 - An edit to the contents is saved even if you leave the page straight after typing.
 - The preview follows your typing sooner: about a third of a second after you pause, instead of two thirds.
+- `npx seed-html` keeps running when it is asked for an address it can't read.
 
 ## [0.39.0] - 2026-12-31
 

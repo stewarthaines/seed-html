@@ -73,6 +73,15 @@ export default defineConfig({
           include: ['docs/site/**/*.{test,spec}.js'],
         },
       },
+      {
+        extends: true,
+        test: {
+          // The local server that `npx seed-html` runs.
+          name: 'npm-package',
+          environment: 'node',
+          include: ['npm-package/test/**/*.{test,spec}.js'],
+        },
+      },
     ],
     // Runs in validate via npm run test:coverage; the thresholds below are the
     // coverage ratchet (ARCHITECTURE_HEALTH workstream 3).
