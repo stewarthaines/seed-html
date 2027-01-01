@@ -4,7 +4,6 @@
  * (WebP, GIF, AVIF, SVG) drawn to a canvas and saved as PNG.
  */
 import type { PageDescription } from './page-description.js';
-import { translate } from '../i18n/index.js';
 
 /** Print resolution for images drawn from vectors (SVG). */
 const VECTOR_DPI = 300;
@@ -38,10 +37,12 @@ export function largestBoxes(desc: Pick<PageDescription, 'images' | 'pages'>): {
 
 /**
  * One file per `desc.images` entry, in order. An image that can't be read
- * fails the whole export, as a missing font does: the PDF would be missing it.
+ * fails the whole export with the message `unreadable`, as a missing font does:
+ * the PDF would be missing it.
  */
 export async function loadImageFiles(
   desc: Pick<PageDescription, 'images' | 'pages'>,
+  unreadable: string,
   fetchFile: (url: string) => Promise<ArrayBuffer> = async url => (await fetch(url)).arrayBuffer()
 ): Promise<ArrayBuffer[]> {
   const boxes = largestBoxes(desc);
@@ -50,7 +51,7 @@ export async function loadImageFiles(
       const file = await fetchFile(url);
       const bytes = new Uint8Array(file);
       if (sniffImageFormat(bytes) !== 'other') return file;
-      return toPng(url, bytes, boxes[i]);
+      return toPng(url, bytes, boxes[i], unreadable);
     })
   );
 }
@@ -58,12 +59,13 @@ export async function loadImageFiles(
 async function toPng(
   url: string,
   bytes: Uint8Array,
-  box: { width: number; height: number }
+  box: { width: number; height: number },
+  unreadable: string
 ): Promise<ArrayBuffer> {
   const img = new Image();
   img.src = url;
   await img.decode().catch(() => {
-    throw new Error(translate('An image in the book could not be read.'));
+    throw new Error(unreadable);
   });
   // A vector image has no pixels of its own: draw it at print resolution for
   // the largest box it's drawn at. A bitmap keeps its own pixels.
@@ -75,9 +77,9 @@ async function toPng(
   canvas.width = Math.max(1, width);
   canvas.height = Math.max(1, height);
   const context = canvas.getContext('2d');
-  if (!context) throw new Error(translate('An image in the book could not be read.'));
+  if (!context) throw new Error(unreadable);
   context.drawImage(img, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error(translate('An image in the book could not be read.'));
+  if (!blob) throw new Error(unreadable);
   return blob.arrayBuffer();
 }
