@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Chrome and Edge, making an accessible PDF works offline. It used to stop at “Laying out the book…”.
 - The accessible PDF and the other plugins you have opened online stay available offline after SEED.html updates.
 - `npx seed-html` keeps running when it is asked for an address it can't read.
+- Deleting a large book is quick, and no longer fills the device's memory, in browsers where SEED.html keeps books in IndexedDB.
 
 ## [0.39.0] - 2026-12-31
 

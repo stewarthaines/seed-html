@@ -529,13 +529,9 @@ export class IndexedDBBackend implements StorageBackend {
 
       // Delete all files in the workspace first
       const index = fileStore.index('workspaceId');
-      const files = await this.getAllRecords<{ workspaceId: string; path: string }>(
-        index,
-        IDBKeyRange.only(id)
-      );
-
-      for (const file of files) {
-        await this.deleteRecord(fileStore, [file.workspaceId, file.path]);
+      // Keys only: the records carry every file's contents.
+      for (const path of await this.getAllPaths(index, IDBKeyRange.only(id))) {
+        await this.deleteRecord(fileStore, [id, path]);
       }
 
       // Delete the workspace record
