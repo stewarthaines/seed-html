@@ -9,7 +9,7 @@ The manager owns every save timer so that no component touches `setTimeout` for 
 One factory, one interface:
 
 - `createPendingSaves(config)` — builds a manager around an injected write function.
-- `PendingSaves` — `schedule`, `invalidateWorkspace`, `flush`, `flushAll`, `cancel`, `discardWorkspace`, `unsaved`, `settled`.
+- `PendingSaves` — `schedule`, `invalidateWorkspace`, `flush`, `flushAll`, `saveNow`, `cancel`, `discardWorkspace`, `unsaved`, `settled`.
 
 The app has one manager for the editor, `editorSaves(workspaceService)` in `editor-saves.svelte.ts`, which outlasts the Write view so that text that could not be stored is still tried again after the author leaves it. The view wires three lifecycle points: workspace switch → `invalidateWorkspace()`, chapter switch → `flushAll()`, unmount → `invalidateWorkspace()`. `unsavedFiles`, beside it, is the reactive list behind the app's “Not saved” notice.
 
@@ -110,6 +110,18 @@ async function updateSpineSpecificContent() {
   // ...
 }
 ```
+
+## saveNow()
+
+```typescript
+saveNow(): UnstoredText[]
+```
+
+**Input:** None.
+
+**Output:** The workspace, path and text of every file whose latest text is not stored yet: the saves just started, those already being written, and those waiting to be tried again.
+
+**Side Effects:** Fires every scheduled save without waiting for its pause. `onSaved` runs as usual, since the author may come back. For a page going out of sight, which may be about to end: `editorSaves` keeps what is returned in `localStorage` (`local-copy.ts`) until the file write finishes, because a reload ends the page before it can. `EnhancedAppState.loadWorkspace` puts back any text that never reached its file.
 
 ## cancel()
 
