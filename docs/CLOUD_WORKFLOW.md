@@ -52,7 +52,7 @@ git remote set-url --add --push origin git@github.com:stewarthaines/seed-html.gi
 
 **Codeberg** has no push mirror to GitHub. A mirror makes GitHub an exact copy, which deletes every branch a cloud session has pushed.
 
-**Cloudflare Pages** has a project for staging, apart from `readitinabook`, which takes its builds from the laptop:
+**Cloudflare Pages** has a project for staging, apart from `readitinabook`, which takes its builds from the laptop. It must be a Pages project, not a Workers one, because the site uses `functions/`. The dashboard leads to Workers first; the link to Pages is at the bottom of its Create application page.
 
 | Setting | Value |
 | --- | --- |
