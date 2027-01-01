@@ -153,6 +153,12 @@ vi.mock('../blob-url/blob-url-manager.js', () => ({
   }),
 }));
 
+vi.mock('../book-server/book-server.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../book-server/book-server.js')>()),
+  isBookServingAvailable: vi.fn(() => false),
+}));
+
+import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
 import { chapterToSection, exportPdf } from './pdf-export.js';
 
 const CH_XHTML = (body: string, head = '') =>
@@ -340,5 +346,48 @@ describe('exportPdf', () => {
     (win as any).closed = true;
     await vi.advanceTimersByTimeAsync(1100);
     expect(blobInstances[0].cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with the service worker in control', () => {
+    beforeEach(() => void vi.mocked(isBookServingAvailable).mockReturnValue(true));
+    afterEach(() => void vi.mocked(isBookServingAvailable).mockReturnValue(false));
+
+    function startExport() {
+      const win = Object.assign(makeWin(), { addEventListener: vi.fn() });
+      const go = (URL: string, readyState = 'complete') =>
+        Object.assign(win.document, { URL, readyState });
+      go('about:blank');
+      const open = vi.spyOn(window, 'open').mockReturnValue(win);
+      const done = exportPdf(
+        workspace,
+        {} as any,
+        service([chapter('ch1', CH_XHTML('<p>x</p>'))]),
+        OPEN_RULES
+      );
+      return { win, go, open, done };
+    }
+
+    it("opens on the worker's page and writes nothing until it arrives", async () => {
+      const { win, go, open, done } = startExport();
+      const url = String(open.mock.calls[0][0]);
+      expect(new URL(url).pathname).toBe(BOOK_FRAME_PATH);
+
+      await vi.advanceTimersByTimeAsync(200);
+      go(url, 'loading');
+      await vi.advanceTimersByTimeAsync(200);
+      expect(win.document.write).not.toHaveBeenCalled();
+
+      go(url);
+      await vi.advanceTimersByTimeAsync(50);
+      await done;
+      expect(vi.mocked(win.document.write).mock.calls.at(-1)?.[0]).toContain('pdf-chapter-ch1');
+    });
+
+    it('stops waiting if the window is closed first', async () => {
+      const { win, done } = startExport();
+      (win as any).closed = true;
+      await vi.advanceTimersByTimeAsync(50);
+      await expect(done).resolves.toBeDefined();
+    });
   });
 });
