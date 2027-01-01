@@ -266,6 +266,27 @@ describe('pending-saves', () => {
     expect(onSaved).toHaveBeenCalledExactlyOnceWith('v2');
   });
 
+  it('saveNow writes at once, with onSaved, and returns all that is not stored yet', async () => {
+    const { calls, write, releaseAll } = gatedWriter();
+    manager = createPendingSaves({ write });
+    const onSaved = vi.fn();
+    manager.schedule('ws-a', 'one.txt', () => 'one');
+    await vi.advanceTimersByTimeAsync(300);
+    manager.schedule('ws-a', 'two.txt', () => 'two', { onSaved });
+
+    // One is being written, the other was still waiting for its pause.
+    expect(manager.saveNow()).toEqual([
+      { workspaceId: 'ws-a', path: 'one.txt', text: 'one' },
+      { workspaceId: 'ws-a', path: 'two.txt', text: 'two' },
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(2);
+    releaseAll();
+    await manager.settled();
+    expect(onSaved).toHaveBeenCalledWith('two');
+    expect(manager.saveNow()).toEqual([]);
+  });
+
   describe('text that could not be written', () => {
     /** Writes fail while `full`. */
     function fullDevice() {
