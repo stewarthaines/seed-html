@@ -18,6 +18,7 @@ The user is the architect and runs the dev server, Storybook and deploys. Read t
 
 - **Plans and design records** go in `process/` as markdown, one line per paragraph (the user reviews in Obsidian). Decisions already taken are in `process/DECISIONS.md`; read it before proposing something that may have been declined.
 - **Branches and commits.** Multi-phase or structural work goes on a feature branch and merges per shippable phase; `main` is what ships. One commit per concern, staging named files only; the working tree carries long-standing untracked noise that stays out of every commit. Commit only when asked.
+- **Cloud sessions** work on GitHub, on `claude/…` branches, and follow `docs/CLOUD_WORKFLOW.md`: bring in the latest `main`, run every check, push the branch. `main` is merged and pushed only from the laptop. "Put it on staging" is `npm run staging -- <branch>`.
 - **Changelog** lines say what the user will notice, one line each; the mechanism belongs in the commit message.
 - **Release metrics.** After the version bump, `npm run metrics` runs validate and the builds and appends a line to `metrics.jsonl`; commit it with the release, and read its printed changes for anything that slipped.
 - **Delegation.** Mechanical, fully specified work (scaffolding, bulk edits, transcription) can go to a cheaper-model agent with the conventions in the prompt; review its output before committing. Judgment stays in the main context.
@@ -27,7 +28,7 @@ The user is the architect and runs the dev server, Storybook and deploys. Read t
 
 ## Where things are
 
-- `docs/ARCHITECTURE.md` — how the app fits together; `docs/DEVELOPMENT.md` — feature workflow and API doc standards; `docs/TESTING.md`, `docs/LINTING.md`, `docs/STORYBOOK.md`, `docs/DEPLOYMENT.md`, `docs/EPUB_EMBEDDING.md`.
+- `docs/ARCHITECTURE.md` — how the app fits together; `docs/DEVELOPMENT.md` — feature workflow and API doc standards; `docs/TESTING.md`, `docs/LINTING.md`, `docs/STORYBOOK.md`, `docs/DEPLOYMENT.md`, `docs/CLOUD_WORKFLOW.md`, `docs/EPUB_EMBEDDING.md`.
 - `docs/EXTENSIONS.md` — writing an extension: `extension.json`, where its code runs, and the `data-src` convention for book files a reading-system script loads.
 - `docs/AGENT_AUTHORING.md` and `docs/agent-recipes/` — what the seed-bridge serves agents: the authoring contract, and recipes for kinds of book (`process/AGENT_RECIPES.md`). When a convention in a recipe changes, update its hosted docs page in the same commit.
 - `src/styles/DESIGN_SYSTEM.md` — tokens, utilities, themes. `src/lib/*/API.md` — module contracts. `src/lib/zip/API.md` — the ZIP library that reads and writes EPUBs.
