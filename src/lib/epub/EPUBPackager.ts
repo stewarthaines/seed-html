@@ -14,7 +14,8 @@ import {
   type EPUBMetadata,
 } from './opf-utils.js';
 import { getMimeType } from '../utils/mime-types.js';
-import { SourceManager, SOURCE_README_PATH } from '../source/index.js';
+import { translate } from '../i18n/index.js';
+import { SourceManager, SourceReadError, SOURCE_README_PATH } from '../source/index.js';
 import { sourceReadme } from '../source/source-readme.js';
 import { addSourceLink } from './source-link.js';
 import { SEED_HTML_NAME, localizedSeedHtml } from './seed-html.js';
@@ -68,6 +69,13 @@ export interface PackageResult {
   compressedSize?: number;
   fileCount?: number;
   processingTime?: number;
+}
+
+function unreadable(path: string, cause: unknown): Error {
+  console.error(`Packaging stopped at ${path}:`, cause);
+  return new Error(
+    translate('The book was not packaged: {file} could not be read.', { file: path })
+  );
 }
 
 export class EPUBPackager {
@@ -197,19 +205,13 @@ export class EPUBPackager {
         currentBytes: 0,
         totalBytes: 0,
       });
-      try {
-        const content = await this.fileStorage.readFile(workspaceId, path);
-        files.push({
-          path,
-          content,
-          size: content.byteLength,
-          mimeType: getMimeType(path),
-        });
-      } catch (error) {
-        // Skip files that can't be read but don't fail the entire operation
-
-        console.warn(`Failed to read file ${path}:`, error);
-      }
+      const content = await this.readForPackage(workspaceId, path);
+      files.push({
+        path,
+        content,
+        size: content.byteLength,
+        mimeType: getMimeType(path),
+      });
     }
 
     // The book's source travels as plain files under SOURCE/ in the container,
@@ -217,55 +219,57 @@ export class EPUBPackager {
     // package document links to that README. Skipped for a plain "without
     // SEED" export (includeSource: false).
     if (options.includeSource !== false && sourceFiles.length > 0) {
-      try {
-        const { files: source } = await this.sourceManager.collectSourceFiles(workspaceId);
-        if (source.length > 0) {
-          for (const { path, content } of source) {
-            files.push({ path, content, size: content.byteLength, mimeType: getMimeType(path) });
-          }
-          const readme = new TextEncoder().encode(sourceReadme(source.map(f => f.path)))
-            .buffer as ArrayBuffer;
-          files.push({
-            path: SOURCE_README_PATH,
-            content: readme,
-            size: readme.byteLength,
-            mimeType: 'text/plain',
-          });
-          this.linkSource(files);
+      const { files: source } = await this.sourceManager
+        .collectSourceFiles(workspaceId)
+        .catch((error: unknown) => {
+          throw error instanceof SourceReadError ? unreadable(error.path, error) : error;
+        });
+      if (source.length > 0) {
+        for (const { path, content } of source) {
+          files.push({ path, content, size: content.byteLength, mimeType: getMimeType(path) });
         }
-      } catch (error) {
-        console.warn('Failed to include the book source:', error);
+        const readme = new TextEncoder().encode(sourceReadme(source.map(f => f.path)))
+          .buffer as ArrayBuffer;
+        files.push({
+          path: SOURCE_README_PATH,
+          content: readme,
+          size: readme.byteLength,
+          mimeType: 'text/plain',
+        });
+        this.linkSource(files);
       }
     }
 
     // Embed the editor build (SEED.html) at the EPUB root when enabled and present,
     // making the EPUB self-editing. Not added to the OPF manifest — a data payload
     // alongside the SOURCE/ folder.
-    if (options.includeSeedHtml) {
-      try {
-        if (await this.fileStorage.fileExists(workspaceId, SEED_HTML_NAME)) {
-          // Localize the embedded editor: splice the user's cached locale catalogs
-          // into the build's i18n anchor, so the EPUB's SEED.html speaks their
-          // language on file://. The stored bytes stay pristine — injection is
-          // per-package, so later locale changes are honored on re-export.
-          const seedHtml = await localizedSeedHtml(
-            await this.fileStorage.readFile(workspaceId, SEED_HTML_NAME),
-            this.fileStorage
-          );
-
-          files.push({
-            path: SEED_HTML_NAME,
-            content: seedHtml,
-            size: seedHtml.byteLength,
-            mimeType: 'text/html',
-          });
-        }
-      } catch (error) {
-        console.warn(`Failed to embed ${SEED_HTML_NAME}:`, error);
-      }
+    if (options.includeSeedHtml && allFilePaths.includes(SEED_HTML_NAME)) {
+      // Localize the embedded editor: splice the user's cached locale catalogs
+      // into the build's i18n anchor, so the EPUB's SEED.html speaks their
+      // language on file://. The stored bytes stay pristine — injection is
+      // per-package, so later locale changes are honored on re-export.
+      const seedHtml = await localizedSeedHtml(
+        await this.readForPackage(workspaceId, SEED_HTML_NAME),
+        this.fileStorage
+      );
+      files.push({
+        path: SEED_HTML_NAME,
+        content: seedHtml,
+        size: seedHtml.byteLength,
+        mimeType: 'text/html',
+      });
     }
 
     return files;
+  }
+
+  /** A book missing a file must never look like a finished one, so this stops the package. */
+  private async readForPackage(workspaceId: string, path: string): Promise<ArrayBuffer> {
+    try {
+      return await this.fileStorage.readFile(workspaceId, path);
+    } catch (error) {
+      throw unreadable(path, error);
+    }
   }
 
   /**
