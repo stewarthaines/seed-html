@@ -111,14 +111,14 @@ console.log('Available workspaces:', workspaces);
 #### writeFile()
 
 ```typescript
-writeFile(workspaceId: string, path: string, content: ArrayBuffer): Promise<void>
+writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void>
 ```
 
 **Input:**
 
 - `workspaceId: string` - Target workspace
 - `path: string` - File path within workspace (supports nested directories)
-- `content: ArrayBuffer` - File content as binary data
+- `content: ArrayBuffer | Blob` - File content as binary data. A large file already held as a `Blob` is best passed as one: the async OPFS store then writes it without another copy in memory. `readFile` returns an `ArrayBuffer` either way.
 
 **Output:** `Promise<void>`
 
