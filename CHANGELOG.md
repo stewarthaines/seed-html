@@ -20,12 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - In a book that asks before running its scripts, videos and other pages embedded from the web also wait until you choose Run scripts.
+- In READ.html, a video or other page a book shows from the web waits until you enable the book's interactive features, and the reader now asks about it.
 - SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
 
 ### Fixed
 
 - MIDI note entry keeps its connection to your keyboard when you close the panel or change chapters.
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
+- In READ.html, a book whose interactive features are off can no longer show the reader or the editor inside its own pages.
 - Signing in to a storage provider works only with secure (https) addresses.
 - An extension's website link shows only when it leads to a web page.
 - The preview keeps showing every image, however many a chapter or a book has. It used to lose them, and then the whole page, after about a hundred.
