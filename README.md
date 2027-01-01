@@ -98,6 +98,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 - **[Print Index](extensions/print-index/)**: Page numbers for a PDF's contents or index, taken from the print preview and shown only in the PDF.
 - **[Prism](extensions/prism/)**: Colours the syntax of code blocks, using Prism.
 - **[Responsive layout](extensions/responsive/)**: Fits chapter layout to the reading column: a comfortable line length everywhere, and figure layouts that adapt where the reading system allows.
+- **[Standard Novel](extensions/standard-novel/)**: Sets a novel in classic book style, with indented paragraphs, centred chapter headings, verse and front-matter pages.
 
 #### Accessibility
 
