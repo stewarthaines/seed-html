@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
 - In READ.html, a book whose interactive features are off can no longer show the reader or the editor inside its own pages.
 - Signing in to a storage provider works only with secure (https) addresses.
+- Save as PDF and Chapter PDF work offline. Their window used to open without the pages laid out or the Save as PDF button.
 - An extension's website link shows only when it leads to a web page.
 - The preview keeps showing every image, however many a chapter or a book has. It used to lose them, and then the whole page, after about a hundred.
 - An edit to the contents is saved even if you leave the page straight after typing.
