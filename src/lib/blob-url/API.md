@@ -17,7 +17,7 @@ The Blob URL Manager converts EPUB manifest items into blob URLs and substitutes
 
 - **OPFS Optimization**: Zero-copy blob creation for supported browsers
 - **Dual-path Backend**: Automatic OPFS vs IndexedDB detection for optimal performance
-- **Capacity Management**: Hard limit of 100 blob URLs with user notification
+- **Capacity Management**: Holds the files the current document uses, up to a configured limit (2000 in the preview)
 - **XHTML Processing**: DOM-based asset URL substitution for preview iframes
 - **Workspace Cleanup**: Simple memory management tied to workspace switching
 
@@ -91,7 +91,7 @@ createBlobURL(filePath: string): Promise<string>
 - Resolves relative href to full workspace path using configured base path
 - Creates and registers blob URL for cleanup tracking
 - Uses OPFS zero-copy path if supported, otherwise reads content into memory
-- Increments blob URL count toward capacity limit
+- Increments blob URL count toward capacity limit (a cached file is returned even at the limit)
 
 **Usage:**
 
@@ -126,7 +126,8 @@ processXHTMLForPreview(xhtmlContent: string): Promise<string>
 
 - Parses XHTML with DOMParser
 - Creates blob URLs for referenced assets
-- May reach capacity limit and throw error
+- Releases blob URLs the document does not use, including any made earlier by `createBlobURL()`
+- At the capacity limit, releases unused blob URLs first; assets still over it are marked as missing
 
 **Usage:**
 
@@ -633,7 +634,7 @@ The XHTML processor handles missing assets gracefully:
 3. **DOM parsing** - Use DOMParser only (no regex fallback)
 4. **Sequential processing** - Process one XHTML file at a time
 5. **Backend-aware processing** - Use optimal path based on storage backend
-6. **Capacity limits** - Stop at 100 blob URLs to prevent memory issues
+6. **Capacity limits** - Keep only what the current document uses, and stop at `maxBlobURLs`
 
 ### Memory Management
 

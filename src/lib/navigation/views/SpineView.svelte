@@ -554,7 +554,7 @@
       blobURLManager = new BlobURLManager({
         fileStorage,
         basePath: 'OEBPS', // Standard EPUB content base path
-        maxBlobURLs: 100,
+        maxBlobURLs: 2000,
         onCapacityReached: () => {
           console.warn('Blob URL capacity reached - consider cleanup');
         },
