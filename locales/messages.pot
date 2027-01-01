@@ -2711,6 +2711,7 @@ msgstr ""
 msgid "Images"
 msgstr ""
 
+#: src/App.svelte
 #: src/lib/components/import/ImportReviewDialog.svelte
 msgid "Import"
 msgstr ""
@@ -2741,6 +2742,10 @@ msgstr ""
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Import JavaScript Extension"
+msgstr ""
+
+#: src/App.svelte
+msgid "Import this book from {host}?"
 msgstr ""
 
 #: src/lib/components/import/ImportReviewDialog.svelte
