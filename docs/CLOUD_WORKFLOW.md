@@ -46,7 +46,8 @@ If two branches do not merge cleanly together, one is rebuilt on top of the othe
 3. On a new branch, `batch/<date>`, from the latest `main`, merge each with `--no-ff`. Push it to GitHub alone: `git push github batch/<date>`. Two branches can each pass and still break each other, so it is the combination that is checked.
 4. See that the checks passed for its last commit: `gh run list --repo stewarthaines/seed-html --commit <full sha>`.
 5. Move `main` to it with `git merge --ff-only batch/<date>`, so `main` is exactly what was checked and validation is not run again. If `main` has moved, take it into the batch and check afresh.
-6. Push `main` with `git push origin main`, delete the batch branch, and say what was merged and what was held.
+6. Push `main` with `git push origin main`, and say what was merged and what was held.
+7. Delete the batch branch, and from GitHub each branch that was merged: `git push github --delete <branch>`. First see that `main` has all of it (`git merge-base --is-ancestor github/<branch> main`), since a session may have pushed to it again. Branches with an open pull request stay.
 
 `npm run metrics` stays on the laptop, so its timings compare from one release to the next.
 
