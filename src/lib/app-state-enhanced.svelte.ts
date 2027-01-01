@@ -353,13 +353,14 @@ export class EnhancedAppState {
   }
 
   async loadWorkspace(workspaceId: string): Promise<void> {
-    await this.restoreUnstoredText(workspaceId);
     try {
       this.isLoading = true;
       this.errorMessage = null;
 
       // Before the book is read, so what is read can't change underneath.
       const editable = (await this.bookLocks?.open(workspaceId)) ?? true;
+      // Only with the lock: the text may be the other tab's, and its own to save.
+      if (editable) await this.restoreUnstoredText(workspaceId);
       const previousId = this.workspace?.id;
       let workspace: WorkspaceState;
       try {
