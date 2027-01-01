@@ -124,6 +124,20 @@ function artifactChecks() {
     }
   }
 
+  // The accessible PDF's measuring code works only over http, so it ships beside
+  // the app (build-scripts/pdf-measure.js). The canary is an attribute it alone
+  // writes (generated-content.ts).
+  const measurePath = path.join(distDir, 'pdf', 'measure.js');
+  const measureCanary = 'data-seed-generated';
+  if (!fs.existsSync(measurePath)) {
+    problems.push('[artifact] dist/pdf/measure.js missing');
+  } else if (!fs.readFileSync(measurePath, 'utf8').includes(measureCanary)) {
+    problems.push(`[artifact] dist/pdf/measure.js does not contain "${measureCanary}"`);
+  }
+  if (html.includes(measureCanary)) {
+    problems.push('[artifact] the PDF measuring code leaked into the app');
+  }
+
   // The i18n anchor must survive the single-file inlining: it is the injection
   // target for localized SEED.html embedding (see vite.config.ts i18n-inline-anchor).
   if (

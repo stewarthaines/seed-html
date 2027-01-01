@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30\n"
-"PO-Revision-Date: 2026-12-30\n"
+"POT-Creation-Date: 2027-01-01\n"
+"PO-Revision-Date: 2027-01-01\n"
 "Language: \n"
 "Language-Team: \n"
 "Last-Translator: \n"
@@ -534,7 +534,7 @@ msgstr ""
 msgid "Also in this chapter"
 msgstr ""
 
-#: src/lib/pdf/image-files.ts
+#: src/lib/pdf/accessible-pdf.ts
 msgid "An image in the book could not be read."
 msgstr ""
 
@@ -5381,6 +5381,7 @@ msgid "The PDF needs the font files of these fonts in the book: {fonts}"
 msgstr ""
 
 #: src/lib/navigation/views/PublishView.svelte
+#: src/lib/pdf/accessible-pdf.ts
 msgid "The PDF plugin could not be loaded."
 msgstr ""
 
