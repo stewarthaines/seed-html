@@ -41,6 +41,8 @@
     ready?: any;
     /** Read-only EPUB: preview the existing nav.xhtml; never regenerate or save. */
     readOnly?: boolean;
+    /** Why it is read-only, for the author. */
+    readOnlyReason?: string;
     /** The book's structure is locked (review mode): the reading-start choice can't change. */
     structureLocked?: boolean;
     /** Spine idref of the chapter where reading starts (the `start_reading` setting), or null. */
@@ -62,6 +64,7 @@
     blobURLManager,
     settingsService,
     readOnly = false,
+    readOnlyReason = '',
     structureLocked = false,
     startReading = null,
     onStartReadingChange = null,
@@ -614,7 +617,7 @@
         <div class="readonly-icon" aria-hidden="true"><Lock size={40} aria-hidden="true" /></div>
         <h3>{$t('Read-only contents')}</h3>
         <p>
-          {$t("This EPUB wasn't created in the Simple EPUB Editor, so it can't be edited.")}
+          {readOnlyReason}
         </p>
       </div>
     {:else}

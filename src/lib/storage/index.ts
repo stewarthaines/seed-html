@@ -799,6 +799,11 @@ export class StorageManager {
   }
 }
 
+/** Runs a write to a project, or refuses it (see book-locks.ts). */
+export interface WriteGuard {
+  write<T>(workspaceId: string, write: () => Promise<T>): Promise<T>;
+}
+
 /**
  * Primary FileStorageAPI class as specified in the requirements
  * Provides a clean interface matching the API design specification
@@ -807,9 +812,19 @@ export class FileStorageAPI {
   private static instance: FileStorageAPI | null = null;
   private manager: StorageManager;
   private initPromise: Promise<void> | null = null;
+  /** Keeps a book that another tab is editing from being written here. */
+  private writeGuard: WriteGuard | null = null;
 
   private constructor() {
     this.manager = new StorageManager();
+  }
+
+  setWriteGuard(guard: WriteGuard | null): void {
+    this.writeGuard = guard;
+  }
+
+  private async guarded(workspaceId: string, write: () => Promise<void>): Promise<void> {
+    await (this.writeGuard ? this.writeGuard.write(workspaceId, write) : write());
   }
 
   /**
@@ -877,7 +892,7 @@ export class FileStorageAPI {
   }
 
   async deleteWorkspace(id: string): Promise<void> {
-    await this.manager.deleteWorkspace(id);
+    await this.guarded(id, () => this.manager.deleteWorkspace(id));
   }
 
   async listWorkspaces(): Promise<string[]> {
@@ -886,7 +901,7 @@ export class FileStorageAPI {
 
   // File operations
   async writeFile(workspaceId: string, path: string, content: ArrayBuffer | Blob): Promise<void> {
-    await this.manager.writeFile(workspaceId, path, content);
+    await this.guarded(workspaceId, () => this.manager.writeFile(workspaceId, path, content));
   }
 
   async readFile(workspaceId: string, path: string): Promise<ArrayBuffer> {
@@ -894,7 +909,7 @@ export class FileStorageAPI {
   }
 
   async deleteFile(workspaceId: string, path: string): Promise<void> {
-    await this.manager.deleteFile(workspaceId, path);
+    await this.guarded(workspaceId, () => this.manager.deleteFile(workspaceId, path));
   }
 
   async renameFile(workspaceId: string, oldPath: string, newPath: string): Promise<void> {
@@ -902,12 +917,14 @@ export class FileStorageAPI {
     if (oldPath === newPath) {
       return;
     }
-    // Read the file content
-    const content = await this.manager.readFile(workspaceId, oldPath);
-    // Write to new location
-    await this.manager.writeFile(workspaceId, newPath, content);
-    // Delete old file
-    await this.manager.deleteFile(workspaceId, oldPath);
+    await this.guarded(workspaceId, async () => {
+      // Read the file content
+      const content = await this.manager.readFile(workspaceId, oldPath);
+      // Write to new location
+      await this.manager.writeFile(workspaceId, newPath, content);
+      // Delete old file
+      await this.manager.deleteFile(workspaceId, oldPath);
+    });
   }
 
   async listFiles(workspaceId: string, path?: string): Promise<string[]> {
@@ -956,7 +973,7 @@ export class FileStorageAPI {
    * Utility methods
    */
   async writeTextFile(workspaceId: string, path: string, content: string): Promise<void> {
-    await this.manager.writeTextFile(workspaceId, path, content);
+    await this.guarded(workspaceId, () => this.manager.writeTextFile(workspaceId, path, content));
   }
 
   async readTextFile(workspaceId: string, path: string): Promise<string> {
