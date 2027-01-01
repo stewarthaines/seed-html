@@ -2,10 +2,23 @@
   import { X } from 'phosphor-svelte';
   import { t } from '../i18n';
   import { toasts, dismissToast } from '../stores/toast.svelte.js';
+  import { unsavedFiles } from '../editor/editor-saves.svelte.js';
+
+  const unsavedNames = $derived(unsavedFiles.map(file => file.path.split('/').pop()).join(', '));
 </script>
 
-{#if toasts.length > 0}
+{#if toasts.length > 0 || unsavedFiles.length > 0}
   <div class="toast-host" role="region" aria-label={$t('Notifications')}>
+    {#if unsavedFiles.length > 0}
+      <!-- Stays until the text is stored; there is nothing to dismiss. -->
+      <div class="toast toast-error" role="alert">
+        <span class="toast-text">
+          {$t('Not saved: {files}. This device may be out of space. Trying again…', {
+            files: unsavedNames,
+          })}
+        </span>
+      </div>
+    {/if}
     {#each toasts as toast (toast.id)}
       <div class="toast toast-{toast.type}" role="status" aria-live="polite">
         <span class="toast-text">{toast.text}</span>
@@ -24,7 +37,8 @@
 
 <style>
   /* Fixed, top-centred overlay — never reflows page content. Toasts live at
-     the top and always auto-dismiss; the bottom edge belongs to persistent
+     the top and always auto-dismiss (the not-saved notice, which shares the
+     host so the two never overlap, does not); the bottom edge belongs to persistent
      surfaces (process/AGENT_BRIDGE.md). */
   .toast-host {
     position: fixed;

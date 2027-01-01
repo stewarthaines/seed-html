@@ -116,9 +116,10 @@ export class WorkspaceServiceError extends Error {
   constructor(
     message: string,
     public code: string,
-    public workspaceId?: string
+    public workspaceId?: string,
+    options?: ErrorOptions
   ) {
-    super(message);
+    super(message, options);
     this.name = 'WorkspaceServiceError';
   }
 }
@@ -1244,7 +1245,8 @@ export class WorkspaceService {
       throw new WorkspaceServiceError(
         `Failed to write file ${filePath}: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'WRITE_FILE_ERROR',
-        workspaceId
+        workspaceId,
+        { cause: error }
       );
     }
   }

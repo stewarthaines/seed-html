@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview keeps showing every image, however many a chapter or a book has. It used to lose them, and then the whole page, after about a hundred.
 - Packaging stops and names the file if one can't be read. It used to leave the file out, or the whole of the book's source, and say nothing.
 - An edit to the contents is saved even if you leave the page straight after typing.
+- When what you type can't be saved, for example because the device is full, a notice says so and SEED.html keeps trying. It used to say nothing.
 - The preview follows your typing sooner: about a third of a second after you pause, instead of two thirds.
 - In Chrome and Edge, making an accessible PDF works offline. It used to stop at “Laying out the book…”.
 - The accessible PDF and the other plugins you have opened online stay available offline after SEED.html updates.
