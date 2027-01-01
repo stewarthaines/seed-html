@@ -41,6 +41,10 @@ export interface UnsavedFile {
   path: string;
 }
 
+export interface UnstoredText extends UnsavedFile {
+  text: string;
+}
+
 export interface ScheduleOptions {
   delay?: number;
   /** Post-save side effects. Runs only when the epoch is unchanged after the
@@ -58,6 +62,7 @@ export interface PendingSaves {
   invalidateWorkspace(): void;
   flush(workspaceId: string, path: string): void;
   flushAll(): void;
+  saveNow(): UnstoredText[];
   cancel(workspaceId: string, path: string): void;
   discardWorkspace(workspaceId: string): void;
   unsaved(workspaceId: string, path: string): string | null;
@@ -73,6 +78,8 @@ interface PendingEntry {
   getContent: () => string;
   onSaved?: (content: string) => void;
   epoch: number;
+  /** What was read for the write, once there is one. */
+  text?: string;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -124,6 +131,7 @@ export function createPendingSaves(config: PendingSavesConfig): PendingSaves {
       the epoch is still `entryEpoch` after the write resolves. */
   function enqueueWrite(key: string, entry: PendingEntry, content: string, withOnSaved: boolean) {
     activeWrites++;
+    entry.text = content;
     latest.set(key, entry);
     clearTimeout(failed.get(key)?.retry);
     const write = async () => {
@@ -238,6 +246,18 @@ export function createPendingSaves(config: PendingSavesConfig): PendingSaves {
       for (const [key, entry] of [...pending]) {
         flushEntry(key, entry);
       }
+    },
+
+    saveNow() {
+      for (const [key, entry] of [...pending]) {
+        clearTimeout(entry.timer);
+        fire(key);
+      }
+      return [...latest.values()].map(({ workspaceId, path, text = '' }) => ({
+        workspaceId,
+        path,
+        text,
+      }));
     },
 
     cancel(workspaceId, path) {
