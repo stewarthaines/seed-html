@@ -6,9 +6,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { writePdf, visualOrder } from './write-pdf.js';
 
-const FONT = '/System/Library/Fonts/Supplemental/Times New Roman.ttf';
-const hasFont = fs.existsSync(FONT);
-const ARIAL = '/System/Library/Fonts/Supplemental/Arial.ttf';
+const FONT = new URL('../../../public/pdf-fonts/NotoSerif-Regular.ttf', import.meta.url);
 
 /** A 1×1 red PNG. */
 const RED_DOT = Buffer.from(
@@ -36,7 +34,7 @@ const description = {
   version: 1,
   title: 'Test book',
   lang: 'en',
-  fonts: [{ family: 'Times New Roman', weight: 400, style: 'normal' }],
+  fonts: [{ family: 'Noto Serif', weight: 400, style: 'normal' }],
   structure: [
     { id: 0, type: 'Document', parent: null, children: [1] },
     { id: 1, type: 'Sect', parent: 0, children: [2, 3] },
@@ -100,7 +98,7 @@ function pageContent(pdf) {
   return out.join('\n');
 }
 
-describe.skipIf(!hasFont)('writePdf', () => {
+describe('writePdf', () => {
   it('writes a tagged PDF with the structure, a page-spanning paragraph and whole hyphenated words', async () => {
     const pdf = await writePdf(description, { fonts: [fs.readFileSync(FONT)] });
     const text = new TextDecoder('latin1').decode(pdf);
@@ -339,10 +337,11 @@ describe.skipIf(!hasFont)('writePdf', () => {
   });
 
   it('keeps right-to-left words in reading order and Arabic letters joined', async () => {
+    // The font has no Hebrew or Arabic, which changes nothing measured here.
     const rtl = structuredClone(description);
     rtl.direction = 'rtl';
     rtl.pages[0].items.push(word('שלום ', 200, 3), word('مرحبا', 150, 3));
-    const pdf = await writePdf(rtl, { fonts: [fs.readFileSync(ARIAL)] });
+    const pdf = await writePdf(rtl, { fonts: [fs.readFileSync(FONT)] });
     const content = pageContent(pdf);
     // Each word's text in reading order, as UTF-16 (the byte-order mark).
     expect(content.match(/\/Span <<\n\/ActualText \(\u00fe\u00ff/g)).toHaveLength(2);
@@ -356,7 +355,7 @@ describe.skipIf(!hasFont)('writePdf', () => {
     symbols.pages[0].items.push(word('out\u2197 ', 200, 3));
     const missingGlyphs = new Map();
     await writePdf(symbols, { fonts: [fs.readFileSync(FONT)] }, { missingGlyphs });
-    expect([...missingGlyphs]).toEqual([['Times New Roman', new Set(['\u2197'])]]);
+    expect([...missingGlyphs]).toEqual([['Noto Serif', new Set(['\u2197'])]]);
   });
 
   it('writes the PDF/UA identifier only when asked', async () => {
