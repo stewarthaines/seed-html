@@ -238,23 +238,6 @@ describe('pending-saves', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('destroy flushes and rejects further schedules without throwing', async () => {
-    const { calls, write } = recordingWriter();
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    manager = createPendingSaves({ write });
-
-    manager.schedule('ws-a', 'chapter.txt', () => 'text');
-    manager.destroy();
-    await manager.settled();
-    expect(calls).toEqual([{ workspaceId: 'ws-a', path: 'chapter.txt', content: 'text' }]);
-
-    manager.schedule('ws-a', 'chapter.txt', () => 'late');
-    await vi.advanceTimersByTimeAsync(1000);
-    await manager.settled();
-    expect(calls).toHaveLength(1);
-    expect(error).toHaveBeenCalled();
-  });
-
   it('logs and swallows write failures; the next edit re-schedules cleanly', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const calls: WriteCall[] = [];
@@ -281,6 +264,136 @@ describe('pending-saves', () => {
     await manager.settled();
     expect(calls).toEqual([{ workspaceId: 'ws-a', path: 'chapter.txt', content: 'v2' }]);
     expect(onSaved).toHaveBeenCalledExactlyOnceWith('v2');
+  });
+
+  it('saveNow writes at once, with onSaved, and returns all that is not stored yet', async () => {
+    const { calls, write, releaseAll } = gatedWriter();
+    manager = createPendingSaves({ write });
+    const onSaved = vi.fn();
+    manager.schedule('ws-a', 'one.txt', () => 'one');
+    await vi.advanceTimersByTimeAsync(300);
+    manager.schedule('ws-a', 'two.txt', () => 'two', { onSaved });
+
+    // One is being written, the other was still waiting for its pause.
+    expect(manager.saveNow()).toEqual([
+      { workspaceId: 'ws-a', path: 'one.txt', text: 'one' },
+      { workspaceId: 'ws-a', path: 'two.txt', text: 'two' },
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toHaveLength(2);
+    releaseAll();
+    await manager.settled();
+    expect(onSaved).toHaveBeenCalledWith('two');
+    expect(manager.saveNow()).toEqual([]);
+  });
+
+  describe('text that could not be written', () => {
+    /** Writes fail while `full`. */
+    function fullDevice() {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const device = { full: true, files: new Map<string, string>() };
+      const onUnsavedChange = vi.fn();
+      const write = vi.fn(async (workspaceId: string, path: string, content: string) => {
+        if (device.full) throw new Error('disk full');
+        device.files.set(`${workspaceId}/${path}`, content);
+      });
+      return {
+        device,
+        write,
+        onUnsavedChange,
+        saves: createPendingSaves({ write, onUnsavedChange }),
+      };
+    }
+
+    it('is reported, kept and tried again until it is stored', async () => {
+      const { device, onUnsavedChange, saves } = fullDevice();
+      const onSaved = vi.fn();
+      saves.schedule('ws-a', 'one.txt', () => 'words', { onSaved });
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(onUnsavedChange.mock.calls.at(-1)).toEqual([
+        [{ workspaceId: 'ws-a', path: 'one.txt' }],
+      ]);
+      expect(saves.unsaved('ws-a', 'one.txt')).toBe('words');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(saves.unsaved('ws-a', 'one.txt')).toBe('words');
+
+      device.full = false;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(device.files.get('ws-a/one.txt')).toBe('words');
+      expect(onSaved).toHaveBeenCalledExactlyOnceWith('words');
+      expect(onUnsavedChange.mock.calls.at(-1)).toEqual([[]]);
+      expect(saves.unsaved('ws-a', 'one.txt')).toBeNull();
+    });
+
+    it('is kept after a flush and a switch of book, and goes to its own book', async () => {
+      const { device, saves } = fullDevice();
+      const onSaved = vi.fn();
+      saves.schedule('ws-a', 'one.txt', () => 'words', { onSaved });
+      saves.invalidateWorkspace();
+      await vi.advanceTimersByTimeAsync(0);
+      device.full = false;
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect([...device.files]).toEqual([['ws-a/one.txt', 'words']]);
+      expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('never lands on a newer edit', async () => {
+      const { device, write, saves } = fullDevice();
+      saves.schedule('ws-a', 'one.txt', () => 'old');
+      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(4900);
+      device.full = false;
+      // The old text's retry comes due while this waits for its pause.
+      saves.schedule('ws-a', 'one.txt', () => 'new');
+      await vi.advanceTimersByTimeAsync(20000);
+
+      expect(write.mock.calls.map(call => call[2])).toEqual(['old', 'new']);
+      expect(device.files.get('ws-a/one.txt')).toBe('new');
+      expect(saves.unsaved('ws-a', 'one.txt')).toBeNull();
+    });
+
+    it('is dropped with its file, and with its book', async () => {
+      const { device, onUnsavedChange, saves } = fullDevice();
+      saves.schedule('ws-a', 'one.txt', () => 'one');
+      saves.schedule('ws-a', 'two.txt', () => 'two');
+      saves.schedule('ws-b', 'one.txt', () => 'other');
+      await vi.advanceTimersByTimeAsync(300);
+      saves.cancel('ws-b', 'one.txt');
+      saves.discardWorkspace('ws-a');
+      expect(onUnsavedChange.mock.calls.at(-1)).toEqual([[]]);
+
+      device.full = false;
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(device.files.size).toBe(0);
+    });
+
+    it('is dropped when the write was refused for good', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const write = vi.fn().mockRejectedValueOnce(new Error('disk full'));
+      write.mockRejectedValue(new Error('refused'));
+      const onUnsavedChange = vi.fn();
+      const isRefusal = (error: unknown) => (error as Error).message === 'refused';
+      const saves = createPendingSaves({ write, onUnsavedChange, isRefusal });
+      saves.schedule('ws-a', 'one.txt', () => 'words');
+      await vi.advanceTimersByTimeAsync(300);
+      expect(saves.unsaved('ws-a', 'one.txt')).toBe('words');
+      await vi.advanceTimersByTimeAsync(20000);
+
+      expect(write).toHaveBeenCalledTimes(2);
+      expect(saves.unsaved('ws-a', 'one.txt')).toBeNull();
+      expect(onUnsavedChange.mock.calls.at(-1)).toEqual([[]]);
+    });
+
+    it('is not kept when its book was discarded during the write', async () => {
+      const { saves } = fullDevice();
+      saves.schedule('ws-a', 'one.txt', () => 'one');
+      saves.flushAll();
+      saves.discardWorkspace('ws-a');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(saves.unsaved('ws-a', 'one.txt')).toBeNull();
+    });
   });
 
   it('settled resolves only after timers and writes quiesce', async () => {

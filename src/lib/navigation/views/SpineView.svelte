@@ -60,7 +60,7 @@
     createTextEditorStore,
     clearAllTextEditorStores,
   } from '../../stores/text-editor-store.js';
-  import { createPendingSaves } from '$lib/editor/pending-saves';
+  import { editorSaves, unsavedFiles } from '$lib/editor/editor-saves.svelte.js';
   import { manifestHrefToPath } from '$lib/epub/path-utils.js';
   import type { TextEditorStore } from '../../stores/index.js';
   import { Lock } from 'phosphor-svelte';
@@ -323,18 +323,9 @@
   // All debounced persistence goes through the pending-saves manager
   // ($lib/editor/API.md): save identity is captured at schedule time, pending
   // saves flush to their own workspace on a switch, and writes serialize per
-  // file. This component only wires lifecycle (invalidateWorkspace /
-  // flushAll / destroy) and the post-save preview side effects.
-  const pendingSaves = createPendingSaves({
-    write: async (wsId, path, content) => {
-      await workspaceService.writeFile(wsId, path, content);
-      // Chapter search re-reads saved chapter sources; the bridge's
-      // seed:source-files-changed does not fire for the editor's own saves.
-      window.dispatchEvent(
-        new CustomEvent('seed:source-text-saved', { detail: { workspaceId: wsId, path } })
-      );
-    },
-  });
+  // file. This component only wires lifecycle (invalidateWorkspace / flushAll)
+  // and the post-save preview side effects.
+  const pendingSaves = untrack(() => editorSaves(workspaceService));
 
   // Simple reactive store variables - assigned imperatively in handleFileSelect
   // Raw, because they are compared with the stores in fileContentStores.
@@ -505,6 +496,12 @@
       if (pane2Store === store) pane2Store = null;
       store.destroy();
       previewManager?.forgetChapter(match[1]);
+    }
+    // Nor may text that is still waiting to be saved bring such a chapter back.
+    for (const file of [...unsavedFiles]) {
+      const match = /^SOURCE\/text\/([^/]+)\.txt$/.exec(file.path);
+      if (file.workspaceId === workspaceId && match && !manifestIds.has(match[1]))
+        pendingSaves.cancel(workspaceId, file.path);
     }
   }
 
@@ -762,13 +759,16 @@
 
     // Initial content: the switch's already-read chapter source when supplied
     // (one read per switch — process/CHAPTER_SWITCH_SERVICE.md), else read it.
+    seededContent ??= pendingSaves.unsaved(workspaceId, filePath) ?? undefined;
     let initialContent = seededContent ?? '';
     if (seededContent === undefined) {
       try {
         const buffer = await workspaceService.readFile(workspaceId, filePath);
         initialContent = new TextDecoder().decode(buffer);
-      } catch {
-        // File doesn't exist, start with empty content
+      } catch (error) {
+        // A file that doesn't exist yet starts empty. One that exists but can't
+        // be read must not: the first key typed would replace its contents.
+        if ((await workspaceService.listFiles(workspaceId)).includes(filePath)) throw error;
       }
     }
 
@@ -946,15 +946,43 @@
     }
   }
 
-  /** The chapter source read by this switch, when it seeds this file's store
-   *  (the chapter text file only) — saves the store's own read. */
-  function chapterSeed(
-    file: { path: string; type: string },
+  /** The file's store for a pane, seeded from the chapter source this switch
+   *  already read (the chapter text file only), or null if it can't be read. */
+  async function openFile(
+    file: EditorFileEntry,
     source?: ChapterSource
-  ): string | undefined {
-    if (!source || file.type !== 'text') return undefined;
-    if (file.path !== `SOURCE/text/${selectedItemId}.txt`) return undefined;
-    return source.state === 'loaded' ? source.text : '';
+  ): Promise<TextEditorStore | null> {
+    const isChapter = file.type === 'text' && file.path === `SOURCE/text/${selectedItemId}.txt`;
+    if (!source || !isChapter) return getOrCreateFileStore(file, workspace.id, workspaceService);
+    const open = fileContentStores.get(file.path);
+    if (open) return open;
+    if (source.state === 'error') {
+      console.error(`Failed to read ${file.path}:`, source.error);
+      return null;
+    }
+    const seed = source.state === 'loaded' ? source.text : '';
+    return getOrCreateFileStore(file, workspace.id, workspaceService, seed);
+  }
+
+  /** The message each pane shows in place of a file that couldn't be read. */
+  const unreadable: Record<1 | 2, string | null> = { 1: null, 2: null };
+
+  /** Put a file's store in a pane. Without one the pane is empty and locked, and
+   *  says why: never the file it had before, which would take the typing. */
+  function showInPane(pane: 1 | 2, file: EditorFileEntry, store: TextEditorStore | null): void {
+    const before = unreadable[pane];
+    unreadable[pane] = store
+      ? null
+      : $t('{file} could not be read. It has not been changed. Reload the page to try again.', {
+          file: file.label,
+        });
+    if (pane === 1) {
+      pane1Store = store;
+      if (!store || pane1Error === before) pane1Error = unreadable[1];
+    } else {
+      pane2Store = store;
+      if (!store || pane2Error === before) pane2Error = unreadable[2];
+    }
   }
 
   // Restore saved pane configuration or initialize with defaults
@@ -987,17 +1015,7 @@
         // project's first spine item shows a blank editor and drops keystrokes
         // ("No file store available for input") until a reload runs the
         // saved-config path. Mirrors restorePaneState's store creation.
-        const store = await getOrCreateFileStore(
-          textFile,
-          workspace.id,
-          workspaceService,
-          chapterSeed(textFile, source)
-        );
-        if (store) {
-          pane1Store = store;
-        } else {
-          console.error('❌ Failed to create file store for default text pane:', textFile.path);
-        }
+        showInPane(1, textFile, await openFile(textFile, source));
 
         // Persist the default configuration
         persistPaneConfiguration();
@@ -1068,18 +1086,7 @@
     persistPaneConfiguration();
 
     // Get or create store for this file (stores are cached in fileContentStores map)
-    const store = await getOrCreateFileStore(selectedFile, workspace.id, workspaceService);
-
-    if (store) {
-      // Directly assign store to the appropriate pane (imperative assignment)
-      if (pane === 1) {
-        pane1Store = store;
-      } else {
-        pane2Store = store;
-      }
-    } else {
-      console.error('❌ Failed to create file store for:', filePath);
-    }
+    showInPane(pane, selectedFile, await openFile(selectedFile));
 
     // Update pane-specific available files to reflect new selections
     updatePaneSpecificFiles();
@@ -1192,14 +1199,7 @@
         };
 
         // Create store for the default file
-        try {
-          const store = await getOrCreateFileStore(defaultFile, workspace.id, workspaceService);
-          if (store) {
-            pane2Store = store;
-          }
-        } catch (error) {
-          console.error('Failed to create store for pane 2 default selection:', error);
-        }
+        showInPane(2, defaultFile, await openFile(defaultFile));
       }
     }
 
@@ -1320,23 +1320,7 @@
       };
 
       // Create store and assign to appropriate pane (same logic as handleFileSelect)
-      const store = await getOrCreateFileStore(
-        targetFile,
-        workspace.id,
-        workspaceService,
-        chapterSeed(targetFile, source)
-      );
-
-      if (store) {
-        // Assign store to appropriate pane
-        if (pane === 1) {
-          pane1Store = store;
-        } else {
-          pane2Store = store;
-        }
-      } else {
-        console.error('❌ Pane restoration failed - could not create store for:', targetFile.path);
-      }
+      showInPane(pane, targetFile, await openFile(targetFile, source));
     }
   }
 
@@ -1572,6 +1556,9 @@
           selectedItemId: itemId,
         });
         newSelectedItem = result.selectedItem;
+        // Text that could not be stored is newer than what was just read.
+        const text = pendingSaves.unsaved(workspace.id, `SOURCE/text/${itemId}.txt`);
+        if (text !== null) result.source = { state: 'loaded', text };
       } else {
         newSelectedItem = await spineService.loadSpineItem(workspace, itemId);
       }
@@ -1807,8 +1794,8 @@
     window.removeEventListener('seed:agent-file-state', handleAgentFileStateQuery);
 
     // Flush pending saves while the stores backing their getContent are still
-    // alive, and reject any stray schedule after this point.
-    pendingSaves.destroy();
+    // alive; none of them may call back into this component.
+    pendingSaves.invalidateWorkspace();
 
     // Cancel the preview manager's queued render and invalidate any
     // in-flight render, so nothing persists or calls back into this destroyed

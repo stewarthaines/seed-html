@@ -9,9 +9,9 @@ The manager owns every save timer so that no component touches `setTimeout` for 
 One factory, one interface:
 
 - `createPendingSaves(config)` — builds a manager around an injected write function.
-- `PendingSaves` — `schedule`, `invalidateWorkspace`, `flush`, `flushAll`, `cancel`, `destroy`, `settled`.
+- `PendingSaves` — `schedule`, `invalidateWorkspace`, `flush`, `flushAll`, `saveNow`, `cancel`, `discardWorkspace`, `unsaved`, `settled`.
 
-A view owns one manager instance for its lifetime and wires three lifecycle points: workspace switch → `invalidateWorkspace()`, chapter switch → `flushAll()`, unmount → `destroy()`.
+The app has one manager for the editor, `editorSaves(workspaceService)` in `editor-saves.svelte.ts`, which outlasts the Write view so that text that could not be stored is still tried again after the author leaves it. The view wires three lifecycle points: workspace switch → `invalidateWorkspace()`, chapter switch → `flushAll()`, unmount → `invalidateWorkspace()`. `unsavedFiles`, beside it, is the reactive list behind the app's “Not saved” notice.
 
 ## createPendingSaves()
 
@@ -23,6 +23,8 @@ createPendingSaves(config: PendingSavesConfig): PendingSaves
 
 - `config.write: (workspaceId: string, path: string, content: string) => Promise<void>` — the single write path. All persistence goes through this function; inject a service adapter in production and a recording fake in tests.
 - `config.delay?: number` — default debounce delay in ms (default 300).
+- `config.isRefusal?: (error: unknown) => boolean` — true for a failed write that must not be tried again, such as one to a book another tab now edits; its text is dropped.
+- `config.onUnsavedChange?: (files: UnsavedFile[]) => void` — called with every file whose latest text could not be written, each time that list changes; empty once all are stored.
 
 **Output:** A `PendingSaves` instance.
 
@@ -52,7 +54,7 @@ schedule(workspaceId: string, path: string, getContent: () => string, opts?: Sch
 
 **Output:** `void`. Idempotent per `(workspaceId, path)`: re-scheduling resets the timer — this is the debounce. The latest `getContent`/`opts` win.
 
-**Side Effects:** Starts or resets a timer. When it fires: one call to `config.write` (serialized per key — a slow older write can never land after a newer one), then `onSaved` if the epoch still matches. Write failures are logged (`console.error`) and swallowed; the entry clears and the next edit re-schedules. Calling after `destroy()` logs an error and does nothing.
+**Side Effects:** Starts or resets a timer. When it fires: one call to `config.write` (serialized per key — a slow older write can never land after a newer one), then `onSaved` if the epoch still matches. A failed write is logged (`console.error`), reported through `onUnsavedChange`, and tried again every 5 seconds until it is stored or a newer edit takes its place.
 
 **Usage:**
 
@@ -109,6 +111,18 @@ async function updateSpineSpecificContent() {
 }
 ```
 
+## saveNow()
+
+```typescript
+saveNow(): UnstoredText[]
+```
+
+**Input:** None.
+
+**Output:** The workspace, path and text of every file whose latest text is not stored yet: the saves just started, those already being written, and those waiting to be tried again.
+
+**Side Effects:** Fires every scheduled save without waiting for its pause. `onSaved` runs as usual, since the author may come back. For a page going out of sight, which may be about to end: `editorSaves` keeps what is returned in `localStorage` (`local-copy.ts`) until the file write finishes, because a reload ends the page before it can. `EnhancedAppState.loadWorkspace` puts back any text that never reached its file.
+
 ## cancel()
 
 ```typescript
@@ -119,19 +133,31 @@ cancel(workspaceId: string, path: string): void
 
 **Output:** `void`.
 
-**Side Effects:** Cancels the timer and discards the pending save without writing. Only for content known to be invalid (e.g. the caller refused to autosave syntactically broken JavaScript).
+**Side Effects:** Cancels the timer and discards the pending save, or text waiting to be tried again, without writing. Only for content known to be invalid, or whose file has gone.
 
-## destroy()
+## discardWorkspace()
 
 ```typescript
-destroy(): void
+discardWorkspace(workspaceId: string): void
 ```
 
-**Input:** None.
+**Input:** The workspace being deleted or replaced.
 
 **Output:** `void`.
 
-**Side Effects:** `flushAll()` plus rejection of further `schedule` calls (logged error, no-op). For `onDestroy`; call while the stores backing `getContent` are still alive.
+**Side Effects:** `cancel()` for every file of that workspace. Call it before deleting or replacing a book: a later retry would otherwise bring its files back.
+
+## unsaved()
+
+```typescript
+unsaved(workspaceId: string, path: string): string | null
+```
+
+**Input:** A file.
+
+**Output:** Its text, if the last write of it failed and is waiting to be tried again; otherwise `null`. Whoever opens the file shows this rather than what is stored, which is older.
+
+**Side Effects:** None.
 
 ## settled()
 
@@ -141,7 +167,7 @@ settled(): Promise<void>
 
 **Input:** None.
 
-**Output:** A promise that resolves when no timers are pending and no writes are in flight. Resolves immediately if already quiet.
+**Output:** A promise that resolves when no timers are pending and no writes are in flight. Text waiting to be tried again does not hold it up. Resolves immediately if already quiet.
 
 **Side Effects:** None. Test convenience — await it before asserting on the fake writer's calls.
 
@@ -151,6 +177,13 @@ settled(): Promise<void>
 interface PendingSavesConfig {
   write: (workspaceId: string, path: string, content: string) => Promise<void>;
   delay?: number; // default 300
+  isRefusal?: (error: unknown) => boolean;
+  onUnsavedChange?: (files: UnsavedFile[]) => void;
+}
+
+interface UnsavedFile {
+  workspaceId: string;
+  path: string;
 }
 
 interface ScheduleOptions {
@@ -185,4 +218,4 @@ pendingSaves.schedule(workspace.id, filePath, () => content, {
 
 ## Error Handling
 
-The manager never throws from timer callbacks. Write and `onSaved` failures are logged with `console.error` and swallowed; a failed debounced write clears its entry (the next edit re-schedules). Flush writes are best-effort: a failure leaves the target workspace with its last successfully saved content.
+The manager never throws from timer callbacks. `onSaved` failures are logged with `console.error` and swallowed. A failed write, debounced or flushed, keeps its text and is tried again (see `schedule()`).

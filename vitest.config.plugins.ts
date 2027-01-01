@@ -17,7 +17,7 @@ export default defineConfig({
     name: 'plugins',
     include: [
       'src/lib/plugins/**/*.browser.test.ts',
-      'src/lib/components/**/*.browser.test.ts',
+      'src/lib/{components,navigation}/**/*.browser.test.ts',
       'plugins/*/src/**/*.browser.test.ts',
     ],
     browser: {

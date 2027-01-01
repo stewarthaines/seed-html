@@ -17,6 +17,8 @@ import { AudioClipService } from './audio/audio-clip.service.js';
 import type { WorkspaceState, WorkspaceInfo } from './services/workspace/workspace.service.js';
 import type { BookLocks } from './storage/book-locks.js';
 import type { BookScripts } from './preview/book-scripts.svelte.js';
+import { discardUnsaved } from './editor/editor-saves.svelte.js';
+import { restoreLocalCopies } from './editor/local-copy.js';
 import { workspaceIsReadOnly } from './source/source-utils.js';
 import { setReviewMode } from './track-changes/base-snapshot.js';
 import { recoverPendingSwap, swapMetadataUpdates } from './translations/editions.js';
@@ -331,7 +333,27 @@ export class EnhancedAppState {
     }
   }
 
+  /** Text typed just before the page last ended goes into the book first. */
+  private async restoreUnstoredText(workspaceId: string): Promise<void> {
+    try {
+      await restoreLocalCopies(workspaceId, {
+        listFiles: id => this.fileStorage.listFiles(id),
+        getFileInfo: (id, path) => this.fileStorage.getFileInfo(id, path),
+        writeFile: async (id, path, text) => {
+          // Track changes has to know of the book's setting before the write.
+          const settings = await this.settingsService.loadEPUBSettings(id);
+          setReviewMode(id, settings.track_changes ?? false);
+          await this.workspaceService.writeFile(id, path, text);
+        },
+      });
+    } catch (error) {
+      // The copies stay for the next time; the book still opens.
+      console.error('Failed to put back unsaved text:', error);
+    }
+  }
+
   async loadWorkspace(workspaceId: string): Promise<void> {
+    await this.restoreUnstoredText(workspaceId);
     try {
       this.isLoading = true;
       this.errorMessage = null;
@@ -407,6 +429,8 @@ export class EnhancedAppState {
       this.isLoading = true;
       this.errorMessage = null;
 
+      // A later retry would bring some of the book's files back.
+      discardUnsaved(workspaceId);
       await this.workspaceService.deleteWorkspace(workspaceId);
       this.bookLocks?.leave(workspaceId);
       await this.bookScripts?.forget(workspaceId);

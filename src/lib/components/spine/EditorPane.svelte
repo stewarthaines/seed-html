@@ -284,7 +284,7 @@
    */
   function insertClipDirective(clipText: string): void {
     const textarea = textContentPane === 1 ? pane1Textarea : pane2Textarea;
-    if (!textarea) return;
+    if (!textarea || textarea.readOnly) return;
     // Through the browser's editing, so Cmd-Z can take it out again.
     insertIntoTextarea(textarea, clipText);
   }
@@ -298,7 +298,7 @@
     else showDiff2 = false;
     await tick();
     const textarea = pane === 1 ? pane1Textarea : pane2Textarea;
-    if (!textarea) throw new Error(`${href} is not open`);
+    if (!textarea || textarea.readOnly) throw new Error(`${href} is not open`);
     textarea.setSelectionRange(0, textarea.value.length);
     insertIntoTextarea(textarea, css);
   }
@@ -308,7 +308,7 @@
   async function openExtensionEditor(editor: ExtensionEditor): Promise<void> {
     if (!findBlock(textContent, editor.block)) {
       const textarea = await showText();
-      if (!textarea) return;
+      if (!textarea || textarea.readOnly) return;
       const { at, text } = newBlock(textarea.value, textarea.selectionStart, editor.block);
       textarea.setSelectionRange(at, at);
       insertIntoTextarea(textarea, text);
@@ -538,7 +538,7 @@
     select?: { start: number; end: number }
   ): void {
     const textarea = pane === 1 ? pane1Textarea : pane2Textarea;
-    if (!textarea) return;
+    if (!textarea || textarea.readOnly) return;
     insertIntoTextarea(textarea, text, select);
   }
 
@@ -1475,13 +1475,13 @@
                 class:has-error={pane2Error}
                 class:with-gutter={pane2IsCode}
                 class:drop-target={dropTargetPane === 2}
-                class:readonly={pane2ReadOnly}
-                readonly={pane2ReadOnly}
+                class:readonly={pane2ReadOnly || !pane2FileStore}
+                readonly={pane2ReadOnly || !pane2FileStore}
                 ondragover={e => handleEditorDragOver(2, e)}
                 ondragleave={e => handleEditorDragLeave(2, e)}
                 ondrop={e => handleEditorDrop(2, e)}
                 value={pane2FileStore ? $pane2FileStore?.content || '' : ''}
-                placeholder={getPlaceholder(pane2SelectedFile)}
+                placeholder={pane2FileStore ? getPlaceholder(pane2SelectedFile) : ''}
                 oninput={handlePane2Input}
                 onselect={() => pane2SelectedFile === 'text' && handleTextareaSelection(2)}
                 onmouseup={() => pane2SelectedFile === 'text' && handleTextareaSelection(2)}
@@ -1532,13 +1532,13 @@
               class:has-error={pane1Error}
               class:with-gutter={pane1IsCode}
               class:drop-target={dropTargetPane === 1}
-              class:readonly={pane1ReadOnly}
-              readonly={pane1ReadOnly}
+              class:readonly={pane1ReadOnly || !pane1FileStore}
+              readonly={pane1ReadOnly || !pane1FileStore}
               ondragover={e => handleEditorDragOver(1, e)}
               ondragleave={e => handleEditorDragLeave(1, e)}
               ondrop={e => handleEditorDrop(1, e)}
               value={pane1FileStore ? $pane1FileStore?.content || '' : ''}
-              placeholder={getPlaceholder(pane1SelectedFile)}
+              placeholder={pane1FileStore ? getPlaceholder(pane1SelectedFile) : ''}
               oninput={handlePane1Input}
               onselect={() => pane1SelectedFile === 'text' && handleTextareaSelection(1)}
               onmouseup={() => pane1SelectedFile === 'text' && handleTextareaSelection(1)}

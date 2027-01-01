@@ -98,6 +98,10 @@ msgstr ""
 msgid "{done}/{total} addressed"
 msgstr ""
 
+#: src/lib/navigation/views/SpineView.svelte
+msgid "{file} could not be read. It has not been changed. Reload the page to try again."
+msgstr ""
+
 #: src/lib/components/spine/EditorPane.svelte
 msgid "{href} already exists with different content. Overwrite it?"
 msgstr ""
@@ -3769,6 +3773,10 @@ msgstr ""
 msgid "Not plugged in · plug the reader in to send"
 msgstr ""
 
+#: src/lib/components/Toast.svelte
+msgid "Not saved: {files}. This device may be out of space. Trying again…"
+msgstr ""
+
 #: plugins/publish-to-remote/src/components/SendSurface.svelte
 msgid "Not sent"
 msgstr ""
@@ -5327,6 +5335,10 @@ msgstr ""
 
 #: src/lib/pdf/accessible-pdf.ts
 msgid "The book took too long to lay out."
+msgstr ""
+
+#: src/lib/epub/EPUBPackager.ts
+msgid "The book was not packaged: {file} could not be read."
 msgstr ""
 
 #: plugins/midi-note-entry/src/App.svelte
