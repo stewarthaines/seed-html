@@ -81,7 +81,6 @@ export interface CurrentContent {
  * Preview manager configuration
  */
 export interface PreviewManagerConfig {
-  debounceMs: number;
   transformTimeout: number;
   autoSave: boolean;
   persistToManifest: boolean;

@@ -808,7 +808,7 @@
             // is a false positive, never reaches onSaved — the manager's
             // epoch orphans it); the file write was path-consistent regardless.
             if (manifestItem.path === `SOURCE/text/${selectedItemId}.txt`) {
-              previewManager.updateContent('text', content);
+              previewManager.updateContent('text', content, selectedItemId);
             }
           } else if (manifestItem.type === 'preview-head') {
             // The preview head isn't part of the rendered XHTML — it's injected by
@@ -1152,7 +1152,7 @@
     // Update preview manager if this is text content (only text content flows to preview)
     if (contentType && previewManager) {
       currentContent[contentType] = content;
-      previewManager.updateContent(contentType, content);
+      previewManager.updateContent(contentType, content, selectedItemId);
     }
 
     // Auto-save all content to file system (debounced) - CSS/JS auto-save is the only path for those files
@@ -1751,9 +1751,12 @@
         }
         needsForcedUpdate = true;
       } else if (selectedItemId && path === `SOURCE/text/${selectedItemId}.txt`) {
+        const chapterId = selectedItemId;
         void workspaceService
           .readFile(workspace.id, path)
-          .then(buffer => previewManager?.updateContent('text', new TextDecoder().decode(buffer)))
+          .then(buffer =>
+            previewManager?.updateContent('text', new TextDecoder().decode(buffer), chapterId)
+          )
           .catch(() => {
             // Best-effort; the preview keeps its current render.
           });
@@ -1801,7 +1804,7 @@
     // alive, and reject any stray schedule after this point.
     pendingSaves.destroy();
 
-    // Cancel the preview manager's pending debounce and invalidate any
+    // Cancel the preview manager's queued render and invalidate any
     // in-flight render, so nothing persists or calls back into this destroyed
     // component. Safe now that cleanup() no longer revokes the shared
     // app-level BlobURLManager.

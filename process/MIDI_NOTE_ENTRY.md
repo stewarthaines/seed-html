@@ -74,6 +74,8 @@ Two pure, unit-tested functions on the text before the caret.
 
 The chapter does not re-render per note. Each input updates the store synchronously (`EditorPane.svelte` 507–528) and schedules a save with a 300 ms trailing debounce (`SpineView.svelte` 660–665, `src/lib/editor/pending-saves.ts` 55); the save hands the text to the preview, which debounces again by 300 ms and re-queues if a render is running (`src/lib/transform/spine-preview-manager.ts` 245–251, 343–361). Playing a note every 200 ms, nothing is saved or rendered until the author pauses; then one render follows about 600 ms later. The consequences: the preview stays still during a run, which is probably right, and unsaved text accumulates for the length of the run. The spike measures time from last note to preview and decides whether the save debounce wants a maximum wait.
 
+The preview's own 300 ms wait is gone since 1 January 2027; the save's is the only one. Measured with a simulated keyboard, 8 notes each, in Chromium, Firefox and WebKit: at 200 ms apart the preview still stays still and follows the last note by about 370 ms (about 670 ms before); at 400 and 800 ms apart it redraws after each note, as it did before, 300 ms sooner. The notes, the caret and the spelling are the same.
+
 ## Spike findings (18 December 2026)
 
 Firefox 161 on the dev server (localhost), the author's iRig KEYS MINI, through a throwaway page whose panel was a same-origin iframe with no `allow` attribute, inserting into a textarea in the parent with `execCommand('insertText')`:

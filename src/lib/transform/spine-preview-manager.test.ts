@@ -99,8 +99,7 @@ describe('chapterScripts', () => {
 
 /**
  * Behavioral coverage for the manager's render/persist pipeline. All
- * dependencies are constructor-injected mocks; the debounce runs on fake
- * timers. These pin the fixes from the coverage review: no empty-render
+ * dependencies are constructor-injected mocks, on fake timers. These pin the fixes from the coverage review: no empty-render
  * overwrite when the source is unreadable, no cross-chapter write race on
  * spine switch, persistence failures surfaced through onError, cleanup
  * invalidating in-flight renders without revoking the shared blob manager.
@@ -185,7 +184,7 @@ describe('SpinePreviewManager pipeline', () => {
       workspaceService as any,
       settingsService as any,
       transformEngine as any,
-      { debounceMs: 10, autoSave: overrides.autoSave ?? false },
+      { autoSave: overrides.autoSave ?? false },
       onPreviewUpdate,
       onError
     );
@@ -213,7 +212,7 @@ describe('SpinePreviewManager pipeline', () => {
   it('renders and persists the chapter after a user edit', async () => {
     const h = makeHarness({});
 
-    h.manager.updateContent('text', 'hello world');
+    h.manager.updateContent('text', 'hello world', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);
@@ -225,6 +224,67 @@ describe('SpinePreviewManager pipeline', () => {
     );
     expect(h.onPreviewUpdate).toHaveBeenCalledTimes(1);
     expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it('renders saved content at once, with no wait of its own', async () => {
+    const h = makeHarness({});
+
+    h.manager.updateContent('text', 'hello world', 'ch1');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows a busy render with one more, of the latest content', async () => {
+    const h = makeHarness({ autoSave: true });
+
+    h.manager.updateContent('text', 'one', 'ch1');
+    await vi.advanceTimersByTimeAsync(0); // parked in transform
+    h.manager.updateContent('text', 'two', 'ch1');
+    h.manager.updateContent('text', 'three', 'ch1');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(1);
+
+    h.finishTransform();
+    await vi.advanceTimersByTimeAsync(0);
+    h.finishTransform();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(2);
+    expect(h.fileStorage.writeTextFile.mock.calls.map((c: any[]) => c[2])).toEqual([
+      'one',
+      'three',
+    ]);
+  });
+
+  it('leaves alone content for a chapter it has not switched to yet', async () => {
+    const h = makeHarness({ autoSave: true });
+
+    h.manager.updateContent('text', 'text of chapter two', 'ch2');
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(h.transformEngine.executeTransform).not.toHaveBeenCalled();
+    expect(h.fileStorage.writeTextFile).not.toHaveBeenCalled();
+  });
+
+  it('drops a queued render when the chapter changes or the editor closes', async () => {
+    const h = makeHarness({});
+    h.manager.updateContent('text', 'one', 'ch1');
+    await vi.advanceTimersByTimeAsync(0);
+    h.manager.updateContent('text', 'two', 'ch1');
+    const switched = h.manager.switchToSpineItem('ch2');
+    h.finishTransform();
+    await switched;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(1);
+
+    h.manager.updateContent('text', 'three', 'ch2');
+    await vi.advanceTimersByTimeAsync(0);
+    h.manager.updateContent('text', 'four', 'ch2');
+    h.manager.cleanup();
+    h.finishTransform();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(2);
   });
 
   it('does not persist an empty render when the chapter has no text source yet', async () => {
@@ -268,7 +328,7 @@ describe('SpinePreviewManager pipeline', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(h.workspaceService.writeFile).not.toHaveBeenCalled();
 
-    h.manager.updateContent('text', 'now real content');
+    h.manager.updateContent('text', 'now real content', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);
@@ -283,7 +343,7 @@ describe('SpinePreviewManager pipeline', () => {
   it('switchToSpineItem waits out an in-flight render so it persists to the OLD chapter', async () => {
     const h = makeHarness({});
 
-    h.manager.updateContent('text', 'chapter one text');
+    h.manager.updateContent('text', 'chapter one text', 'ch1');
     await vi.advanceTimersByTimeAsync(20); // render starts, parked in transform
 
     const switchDone = h.manager.switchToSpineItem('ch2');
@@ -326,7 +386,7 @@ describe('SpinePreviewManager pipeline', () => {
     expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(1);
     expect(h.onPreviewUpdate).toHaveBeenCalledTimes(1);
 
-    // No debounced echo fires later.
+    // No echo fires later.
     await vi.advanceTimersByTimeAsync(2000);
     expect(h.transformEngine.executeTransform).toHaveBeenCalledTimes(1);
   });
@@ -338,7 +398,7 @@ describe('SpinePreviewManager pipeline', () => {
       },
     });
 
-    h.manager.updateContent('text', 'content');
+    h.manager.updateContent('text', 'content', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);
@@ -350,7 +410,7 @@ describe('SpinePreviewManager pipeline', () => {
   it('loads the workspace exactly once per render and threads it through', async () => {
     const h = makeHarness({});
 
-    h.manager.updateContent('text', 'content');
+    h.manager.updateContent('text', 'content', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);
@@ -377,7 +437,7 @@ describe('SpinePreviewManager pipeline', () => {
       },
     });
 
-    h.manager.updateContent('text', 'content');
+    h.manager.updateContent('text', 'content', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);
@@ -404,7 +464,7 @@ describe('SpinePreviewManager pipeline', () => {
       },
     });
 
-    h.manager.updateContent('text', 'content');
+    h.manager.updateContent('text', 'content', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);
@@ -415,7 +475,7 @@ describe('SpinePreviewManager pipeline', () => {
   it('cleanup invalidates an in-flight render and never revokes the injected blob manager', async () => {
     const h = makeHarness({});
 
-    h.manager.updateContent('text', 'content');
+    h.manager.updateContent('text', 'content', 'ch1');
     await vi.advanceTimersByTimeAsync(20); // render parked in transform
 
     h.manager.cleanup();
@@ -431,7 +491,7 @@ describe('SpinePreviewManager pipeline', () => {
   it('forcePreviewUpdate waits out an in-flight render, then renders the current content', async () => {
     const h = makeHarness({});
 
-    h.manager.updateContent('text', 'content');
+    h.manager.updateContent('text', 'content', 'ch1');
     await vi.advanceTimersByTimeAsync(20); // first render parked
 
     const forced = h.manager.forcePreviewUpdate();
@@ -463,7 +523,7 @@ describe('SpinePreviewManager pipeline', () => {
 
     // A manager left on a renamed chapter's old id (the chapter01 incident).
     await h.manager.switchToSpineItem('chapter01');
-    h.manager.updateContent('text', 'edit meant for the renamed chapter');
+    h.manager.updateContent('text', 'edit meant for the renamed chapter', 'chapter01');
     await vi.advanceTimersByTimeAsync(20);
     await vi.advanceTimersByTimeAsync(0);
 
@@ -477,7 +537,7 @@ describe('SpinePreviewManager pipeline', () => {
   it('still autosaves the source of a chapter that is in the manifest', async () => {
     const h = makeHarness({ autoSave: true });
 
-    h.manager.updateContent('text', 'kept');
+    h.manager.updateContent('text', 'kept', 'ch1');
     await vi.advanceTimersByTimeAsync(20);
     h.finishTransform();
     await vi.advanceTimersByTimeAsync(0);

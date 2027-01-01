@@ -142,7 +142,6 @@ export function deriveContentProperties(
  */
 export class SpinePreviewManager {
   private transformPipeline: SpineTransformPipeline;
-  private debounceTimer?: any;
   private currentContent: CurrentContent;
   private isTransforming = false;
   private lastTransformTime = 0;
@@ -150,6 +149,9 @@ export class SpinePreviewManager {
   // instead of racing it (an unawaited render persists under this.spineItemId,
   // which a concurrent switch would have swapped to the NEW chapter).
   private renderInFlight: Promise<void> | null = null;
+  // Content changed while a render was running: one more follows it, however
+  // many changes there were.
+  private renderAgain = false;
   // Bumped by cleanup(); a render that outlives its epoch must not persist or
   // fire callbacks into a torn-down owner.
   private renderEpoch = 0;
@@ -240,21 +242,28 @@ export class SpinePreviewManager {
   }
 
   /**
-   * Update content from editor (triggers debounced preview update)
+   * Take saved content and render it. The wait for a pause in typing is the
+   * save's (pending-saves); a second one here only delayed the preview.
+   *
+   * `spineItemId` is the chapter the content belongs to. While a switch is under
+   * way the selected chapter is ahead of this manager's, and a render now would
+   * save the new chapter's text into the old one's file; the switch loads and
+   * renders the new chapter itself.
    */
-  updateContent(type: ContentType, content: string): void {
+  updateContent(type: ContentType, content: string, spineItemId: string): void {
+    if (spineItemId !== this.spineItemId) return;
     this.currentContent[type] = content;
     // A user edit is intentional content — persistence is allowed again even
     // when the initial source read failed.
     this.suppressPersist = false;
-    this.debounceRender();
+    void this.renderPreview();
   }
 
   /**
    * Load initial content from workspace files. Content load only — it does
    * NOT schedule a render. Both callers (initial creation and
    * switchToSpineItem) are steps of a chapter switch whose tail issues one
-   * explicit forcePreviewUpdate; scheduling a debounced render here too made
+   * explicit forcePreviewUpdate; scheduling a render here too made
    * slow switches render twice (process/CHAPTER_SWITCH_SERVICE.md).
    *
    * When the switch already read the source (performSwitch's single read),
@@ -338,25 +347,11 @@ export class SpinePreviewManager {
   }
 
   /**
-   * Debounced rendering (300ms like the spike)
-   */
-  private debounceRender(): void {
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-    }
-
-    this.debounceTimer = setTimeout(() => {
-      this.renderPreview();
-    }, this.config.debounceMs);
-  }
-
-  /**
    * Execute the complete preview rendering workflow
    */
   private async renderPreview(): Promise<void> {
     if (this.isTransforming) {
-      // If already transforming, schedule another render
-      this.debounceRender();
+      this.renderAgain = true;
       return;
     }
 
@@ -365,6 +360,10 @@ export class SpinePreviewManager {
       await this.renderInFlight;
     } finally {
       this.renderInFlight = null;
+    }
+    if (this.renderAgain) {
+      this.renderAgain = false;
+      void this.renderPreview();
     }
   }
 
@@ -727,16 +726,11 @@ export class SpinePreviewManager {
   }
 
   /**
-   * Force immediate preview update (bypasses debounce). Waits out an in-flight
-   * render first, so callers can rely on "resolved means a render with the
-   * current content completed" — previously a busy manager just re-queued a
-   * debounce and this resolved without rendering.
+   * Force a preview update. Waits out an in-flight render first, so callers can
+   * rely on "resolved means a render with the current content completed".
    */
   async forcePreviewUpdate(): Promise<void> {
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-      this.debounceTimer = undefined;
-    }
+    this.renderAgain = false;
 
     while (this.renderInFlight) {
       await this.renderInFlight.catch(() => {});
@@ -754,11 +748,8 @@ export class SpinePreviewManager {
     newSpineItem?: any,
     preloaded?: ChapterSource
   ): Promise<void> {
-    // Clear any pending operations
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-      this.debounceTimer = undefined;
-    }
+    // This render would be of the chapter being left
+    this.renderAgain = false;
 
     // Wait out an in-flight render BEFORE swapping the spine context. The
     // render reads this.spineItemId again when it persists; swapping mid-flight
@@ -786,7 +777,7 @@ export class SpinePreviewManager {
   }
 
   /**
-   * Cleanup when the editor is closed: cancels the pending debounce and
+   * Cleanup when the editor is closed: cancels a queued render and
    * invalidates any in-flight render (it finishes its awaits but no longer
    * persists or calls back). Does NOT revoke the injected BlobURLManager —
    * the manager doesn't own it; the owner revokes it (SpineView shares the
@@ -794,11 +785,7 @@ export class SpinePreviewManager {
    * revokes its own scratch manager).
    */
   cleanup(): void {
-    // Clear debounce timer
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-      this.debounceTimer = undefined;
-    }
+    this.renderAgain = false;
 
     // Invalidate any in-flight render
     this.renderEpoch++;
@@ -831,7 +818,6 @@ export function createSpinePreviewManager(
   onWorkspaceUpdate?: (workspace: WorkspaceState) => void
 ): SpinePreviewManager {
   const defaultConfig: PreviewManagerConfig = {
-    debounceMs: 300,
     transformTimeout: 3000,
     autoSave: true,
     persistToManifest: true,
@@ -860,7 +846,6 @@ export function createSpinePreviewManager(
  * Default preview manager configuration
  */
 export const DEFAULT_PREVIEW_CONFIG: PreviewManagerConfig = {
-  debounceMs: 300,
   transformTimeout: 3000,
   autoSave: true,
   persistToManifest: true,
