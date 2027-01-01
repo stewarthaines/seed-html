@@ -274,6 +274,30 @@ describe('EPUBPackager', () => {
       );
     });
 
+    describe('when a file cannot be read', () => {
+      const all = ['SOURCE/settings.json', 'SOURCE/text/chapter01.txt', 'SEED.html'];
+
+      it.each(['META-INF/container.xml', 'SOURCE/text/chapter01.txt', 'SEED.html'])(
+        'stops, names %s and keeps no package',
+        async bad => {
+          mockStorage.listWorkspaces.mockResolvedValue([mockWorkspaceId]);
+          mockStorage.listFiles.mockResolvedValue([...mockValidFiles.map(f => f.path), ...all]);
+          mockStorage.readFile.mockReset();
+          mockStorage.readFile.mockImplementation(async (_id: string, path: string) => {
+            if (path === bad) throw new Error('timed out');
+            return mockValidFiles.find(f => f.path === path)?.content ?? new ArrayBuffer(2);
+          });
+
+          const result = await packager.packageEPUB(mockWorkspaceId, { includeSeedHtml: true });
+          mockStorage.readFile.mockReset();
+
+          expect(result.success).toBe(false);
+          expect(result.error).toBe(`The book was not packaged: ${bad} could not be read.`);
+          expect(mockStorage.writeFile).not.toHaveBeenCalled();
+        }
+      );
+    });
+
     it('does not persist to the publish dir when persistToPublish is false', async () => {
       const result = await packager.packageEPUB(mockWorkspaceId, { persistToPublish: false });
 

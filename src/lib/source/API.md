@@ -66,7 +66,7 @@ The workspace's SOURCE/ files as they go into a packaged book, each at its works
 
 - Track-changes bases (`SOURCE/main/<path>`) go as `SOURCE/main/<path>.patch` when the diff against the current content is smaller.
 - A workspace `SOURCE/README.txt` (any case) is skipped with reason `reserved name`; names import would refuse are skipped with reason `invalid path`. Both are logged.
-- Throws `Workspace … not found` and `Failed to read file …`.
+- Throws `Workspace … not found`, and `SourceReadError` (`Failed to read file …`, with the file's `path`) for a file it can't read.
 
 #### importSourceEntries()
 
