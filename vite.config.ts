@@ -66,6 +66,8 @@ export default defineConfig({
     __DEV__: process.env.NODE_ENV !== 'production',
     // Inject package.json version at build time
     __VERSION__: JSON.stringify(packageJson.version),
+    // The staging site (docs/CLOUD_WORKFLOW.md) keeps what helps to try a change out.
+    'import.meta.env.STAGING': JSON.stringify(process.env.CF_PAGES_BRANCH === 'staging'),
   },
   plugins: [
     // Cloudflare names the branch it builds.
