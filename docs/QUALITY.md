@@ -15,7 +15,7 @@ ESLint and Prettier keep caches in `node_modules/.cache/`, so repeat runs check 
 | Types | `npm run check` | zero TypeScript and svelte-check errors |
 | Lint | `npm run lint` | zero errors and warnings under the `--max-warnings` cap |
 | Tests | `npm test` | all unit tests pass |
-| Build | `npm run build`, then `npm run smoke` | the single-file build succeeds, boots over HTTP and from `file://`, and stays under the size budget in `scripts/smoke-build.js` |
+| Build | `npm run build`, then `npm run smoke` | the single-file build succeeds, boots over HTTP and from `file://`, and stays under the compressed size limit in `scripts/smoke-build.js` |
 | Docs | `npm run check:docs` | the docs site builds and its internal links, anchors and image alt text check out |
 
 `npm run format` (Prettier) keeps formatting consistent; run it before committing.
@@ -23,6 +23,10 @@ ESLint and Prettier keep caches in `node_modules/.cache/`, so repeat runs check 
 ## The lint warning ratchet
 
 `--max-warnings` in `package.json` only goes down. A change must not add warnings; when a change removes warnings, lower the cap to the new count in the same commit. The remaining warnings are `@typescript-eslint/no-explicit-any`, typed debt paid down opportunistically: when you touch a file, type its `any`s (several carry comments naming the intended type).
+
+## The size limit
+
+`npm run smoke` fails when `dist/index.html` is over 390KB compressed (gzip), and prints its growth since the last release, read from the last line of `metrics.jsonl`. Raw size is printed but not limited. Before raising the limit, look for code that only works over HTTP, which ships beside the file rather than in it. A raise needs a dated reason next to the limit saying what the feature costs (`process/DECISIONS.md`).
 
 ## Rule policies
 
