@@ -9,14 +9,18 @@
     editorStore,
     placeholder = '',
     onContentChanged,
+    onLeave,
   }: {
     editorStore: TextEditorStore;
     placeholder?: string;
     onContentChanged?: (detail: { editorId: string; timestamp: number; isEmpty: boolean }) => void;
+    /** Text typed too late for the store: the editor closed before its debounce fired. */
+    onLeave?: (content: string) => void;
   } = $props();
 
   // Debouncing timer for content updates
   let debounceTimer: ReturnType<typeof setTimeout>;
+  let waiting: string | null = null;
 
   // Subscribe to store for textarea synchronization
   const currentContent = $derived($editorStore.content);
@@ -26,9 +30,11 @@
 
     // Clear existing timer
     clearTimeout(debounceTimer);
+    waiting = target.value;
 
     // Debounce content updates (300ms per API specification)
     debounceTimer = setTimeout(() => {
+      waiting = null;
       editorStore.updateContent(target.value);
 
       // Emit lightweight event without content duplication
@@ -40,9 +46,9 @@
     }, 300);
   }
 
-  // Cleanup timer on component destroy
   onDestroy(() => {
     clearTimeout(debounceTimer);
+    if (waiting !== null) onLeave?.(waiting);
   });
 </script>
 
