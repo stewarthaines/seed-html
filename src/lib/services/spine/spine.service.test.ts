@@ -4,6 +4,7 @@ import type { WorkspaceService, WorkspaceState } from '../workspace/workspace.se
 import type { ManifestItem, SpineItem } from '../../epub/opf-utils.js';
 
 const enc = new TextEncoder();
+const SOURCES = ['SOURCE/text/chap01.txt', 'SOURCE/text/chap02.txt'];
 
 function makeWorkspace(): WorkspaceState {
   return {
@@ -31,7 +32,7 @@ describe('SpineService.loadSpineItems titles (read-only EPUB)', () => {
     const readFile = vi.fn(async () => enc.encode(xhtml).buffer);
     const ws = {
       // No source files exist — every chapter is source-less (a regular EPUB).
-      fileExists: vi.fn(async () => false),
+      listFiles: vi.fn(async () => []),
       readFile,
     } as unknown as WorkspaceService;
 
@@ -48,7 +49,7 @@ describe('SpineService.loadSpineItems titles (read-only EPUB)', () => {
       '<html xmlns="http://www.w3.org/1999/xhtml"><head></head>' +
       '<body><h1>Heading Title</h1></body></html>';
     const ws = {
-      fileExists: vi.fn(async () => false),
+      listFiles: vi.fn(async () => []),
       readFile: vi.fn(async () => enc.encode(xhtml).buffer),
     } as unknown as WorkspaceService;
 
@@ -59,7 +60,7 @@ describe('SpineService.loadSpineItems titles (read-only EPUB)', () => {
   it('does not read XHTML or set a title when a source file exists (editable chapter)', async () => {
     const readFile = vi.fn(async () => new ArrayBuffer(0));
     const ws = {
-      fileExists: vi.fn(async () => true), // every chapter has a SOURCE/text/*.txt
+      listFiles: vi.fn(async () => SOURCES), // every chapter has a SOURCE/text/*.txt
       readFile,
     } as unknown as WorkspaceService;
 
@@ -157,6 +158,7 @@ async function caught(promise: Promise<unknown>): Promise<SpineServiceError> {
 function makeMutatorService(overrides: Record<string, unknown> = {}): WorkspaceService {
   return {
     fileExists: vi.fn(async () => false),
+    listFiles: vi.fn(async () => []),
     readFile: vi.fn(async () => new ArrayBuffer(0)),
     writeFile: vi.fn(async () => {}),
     addManifestItem: vi.fn(async (w: WorkspaceState, item: ManifestItem) => ({
@@ -176,7 +178,7 @@ describe('SpineService.loadSpineItems edge cases', () => {
   it('skips spine entries with no matching manifest item', async () => {
     const workspace = makeWorkspace();
     workspace.opf.spine.push({ idref: 'ghost' });
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
 
     const items = await new SpineService(ws).loadSpineItems(workspace);
 
@@ -186,7 +188,7 @@ describe('SpineService.loadSpineItems edge cases', () => {
   it('preserves an explicit linear="no" flag and defaults missing linear to true', async () => {
     const workspace = makeWorkspace();
     workspace.opf.spine = [{ idref: 'chap01', linear: false }, { idref: 'chap02' }];
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
 
     const items = await new SpineService(ws).loadSpineItems(workspace);
 
@@ -229,7 +231,7 @@ describe('SpineService.loadSpineItems edge cases', () => {
 
   it('wraps storage failures in a LOAD_ERROR SpineServiceError', async () => {
     const ws = makeMutatorService({
-      fileExists: vi.fn(async () => {
+      listFiles: vi.fn(async () => {
         throw new Error('storage offline');
       }),
     });
@@ -241,9 +243,26 @@ describe('SpineService.loadSpineItems edge cases', () => {
   });
 });
 
+describe('SpineService.loadSpineItems source files', () => {
+  it('finds which chapters have a source from one listing', async () => {
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => ['SOURCE/text/chap02.txt']) });
+
+    const items = await new SpineService(ws).loadSpineItems(makeWorkspace());
+
+    expect(items.map(item => item.hasSourceFile)).toEqual([false, true]);
+    expect(items[1].sourcePath).toBe('SOURCE/text/chap02.txt');
+    expect(ws.listFiles).toHaveBeenCalledTimes(1);
+    expect(ws.listFiles).toHaveBeenCalledWith('ws', 'SOURCE/text');
+    expect(ws.fileExists).not.toHaveBeenCalled();
+  });
+});
+
 describe('SpineService.loadSpineItem', () => {
   it('returns the same item as the full list, touching only that chapter', async () => {
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({
+      fileExists: vi.fn(async () => true),
+      listFiles: vi.fn(async () => SOURCES),
+    });
     const service = new SpineService(ws);
 
     const item = await service.loadSpineItem(makeWorkspace(), 'chap02');
@@ -459,7 +478,7 @@ describe('SpineService.overwriteChapter', () => {
 
 describe('SpineService reordering', () => {
   it('moveChapterUp swaps the chapter with its predecessor and persists the order', async () => {
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
 
     const { newOrder } = await new SpineService(ws).moveChapterUp(makeWorkspace(), 1);
 
@@ -474,14 +493,14 @@ describe('SpineService reordering', () => {
   });
 
   it('moveChapterUp rejects an out-of-range index with INVALID_INDEX', async () => {
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
     const error = await caught(new SpineService(ws).moveChapterUp(makeWorkspace(), 2));
     expect(error.code).toBe('INVALID_INDEX');
   });
 
   it('moveChapterUp wraps storage failures in MOVE_ERROR', async () => {
     const ws = makeMutatorService({
-      fileExists: vi.fn(async () => true),
+      listFiles: vi.fn(async () => SOURCES),
       updateSpineOrder: vi.fn(async () => {
         throw new Error('save failed');
       }),
@@ -492,7 +511,7 @@ describe('SpineService reordering', () => {
   });
 
   it('moveChapterDown swaps the chapter with its successor and persists the order', async () => {
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
 
     const { newOrder } = await new SpineService(ws).moveChapterDown(makeWorkspace(), 0);
 
@@ -501,7 +520,7 @@ describe('SpineService reordering', () => {
   });
 
   it('moveChapterDown rejects the last chapter and negative indices with INVALID_MOVE', async () => {
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
     const service = new SpineService(ws);
 
     const last = await caught(service.moveChapterDown(makeWorkspace(), 1));
@@ -513,7 +532,7 @@ describe('SpineService reordering', () => {
 
   it('moveChapterDown wraps storage failures in MOVE_ERROR', async () => {
     const ws = makeMutatorService({
-      fileExists: vi.fn(async () => true),
+      listFiles: vi.fn(async () => SOURCES),
       updateSpineOrder: vi.fn(async () => {
         throw new Error('save failed');
       }),
@@ -530,7 +549,7 @@ describe('SpineService reordering', () => {
       mediaType: 'application/xhtml+xml',
     });
     workspace.opf.spine.push({ idref: 'chap03' });
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
 
     const { newOrder } = await new SpineService(ws).reorderItems(workspace, 0, 2);
 
@@ -543,7 +562,7 @@ describe('SpineService reordering', () => {
   });
 
   it('reorderItems rejects out-of-range indices with INVALID_INDEX', async () => {
-    const ws = makeMutatorService({ fileExists: vi.fn(async () => true) });
+    const ws = makeMutatorService({ listFiles: vi.fn(async () => SOURCES) });
     const service = new SpineService(ws);
 
     expect((await caught(service.reorderItems(makeWorkspace(), -1, 0))).code).toBe('INVALID_INDEX');
@@ -552,7 +571,7 @@ describe('SpineService reordering', () => {
 
   it('reorderItems wraps storage failures in REORDER_ERROR', async () => {
     const ws = makeMutatorService({
-      fileExists: vi.fn(async () => true),
+      listFiles: vi.fn(async () => SOURCES),
       updateSpineOrder: vi.fn(async () => {
         throw new Error('save failed');
       }),

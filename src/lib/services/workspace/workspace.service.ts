@@ -1178,6 +1178,13 @@ export class WorkspaceService {
   }
 
   /**
+   * List the workspace's file paths, or those under one directory
+   */
+  async listFiles(workspaceId: string, directory?: string): Promise<string[]> {
+    return this.fileStorage.listFiles(workspaceId, directory);
+  }
+
+  /**
    * Rename a file in the workspace
    */
   async renameFile(workspaceId: string, oldPath: string, newPath: string): Promise<void> {

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Switching chapters stays quick however many chapters the book has.
+- The chapter list in a long book appears sooner.
 - Books with large pictures respond faster in browsers where SEED.html has to keep them in IndexedDB.
 - MIDI note entry keeps its connection to your keyboard when you close the panel or change chapters.
 - In READ.html, a picklet's own picture to drag can be taken hold of anywhere on it.
