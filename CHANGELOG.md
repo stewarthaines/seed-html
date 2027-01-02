@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New book works in every language. In most it used to stop with an error; now the book starts with the English sample chapter, marked as the language you chose.
 - PDFs and print previews of Arabic, Hebrew and other right-to-left books keep all their text. They used to lose most of it past the first page.
 - PDFs and print previews of books with vertical text, such as Japanese, stay on the page. Columns used to be cut off or lost at its edge.
+- On an iPad, the Fill preview of a book with vertical text shows the chapter. It used to be blank.
+- On an iPad, the Fill preview of an Arabic or Hebrew chapter scrolls properly when a table or picture is wider than the screen.
 - A left-to-right translation made from an Arabic or Hebrew book turns its pages left to right.
 - The Save as PDF window keeps its buttons in a row across the top in books with vertical or right-to-left text.
 - The preview’s page-turn arrows follow the book’s Reading Direction, and say which one is the next page.
