@@ -10,6 +10,9 @@
   padding: 0;
   width: 100vw;
   height: 100vh;
+  /* The visible height. 100vh is taller on iPad Safari, and the page could be
+     left scrolled by the difference, with the top bar under the toolbar. */
+  height: 100dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
