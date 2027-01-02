@@ -94,6 +94,7 @@ Extensions give a book its source format, its richer content and its layout. Eac
 
 - **[Fleuron](extensions/fleuron/)**: Shows thematic breaks as a centred fleuron ornament in the text colour.
 - **[highlight.js](extensions/highlight/)**: Colours the syntax of code blocks, using highlight.js.
+- **[Japanese Manuscript](extensions/japanese-manuscript/)**: Reads a manuscript as Japanese writers type it: a paragraph to a line, 《 》 for the small readings beside words, 《《 》》 for emphasis dots, and wide ＃ headings.
 - **[Prettier](extensions/prettier/)**: Reformats JavaScript code blocks to fit narrow, wide and full-width reading columns, using Prettier.
 - **[Print Index](extensions/print-index/)**: Page numbers for a PDF's contents or index, taken from the print preview and shown only in the PDF.
 - **[Prism](extensions/prism/)**: Colours the syntax of code blocks, using Prism.

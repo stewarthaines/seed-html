@@ -920,6 +920,8 @@ function describeLaidOut(
       // Text is drawn in horizontal runs, so a vertical line comes out wrong.
       const writingMode = style.getPropertyValue('writing-mode');
       if (writingMode.startsWith('vertical')) problems.add(`writing-mode: ${writingMode}`);
+      const emphasis = style.getPropertyValue('text-emphasis-style');
+      if (emphasis && emphasis !== 'none') problems.add('text-emphasis');
       const invisible = hidden ? { invisible: true as const } : {};
       // Paged.js ends a page's part of a paragraph it split mid-word with a
       // non-breaking hyphen in the text itself (on a .pagedjs_hyphen element).
