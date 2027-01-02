@@ -37,6 +37,30 @@
   display: none;
 }
 
+/* The picture to drag, and those on it, appear when picklets.js is ready, so a page without
+   scripts has no thumb that does nothing. The wait keeps it out of Apple Books' thumbnail,
+   a photograph of the page soon after it is drawn. */
+.picklet .picklet-held {
+  visibility: hidden;
+}
+
+.picklet.picklet-ready .picklet-held {
+  visibility: visible;
+  animation: picklet-appear 250ms ease-out 250ms backwards;
+}
+
+@keyframes picklet-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media print {
+  .picklet.picklet-ready .picklet-held {
+    visibility: hidden;
+  }
+}
+
 /* A picture that goes onward, end to end. Made by picklets.js. */
 .picklet .picklet-onward {
   position: absolute;
@@ -82,6 +106,10 @@
   .picklet.letting-go img,
   .picklet.letting-go .picklet-thumb {
     transition: none;
+  }
+
+  .picklet.picklet-ready .picklet-held {
+    animation: none;
   }
 }
 

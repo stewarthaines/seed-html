@@ -1,6 +1,6 @@
 # Picklets: the thumb appears when it can be dragged
 
-Status: plan, revised 2027-01-02, not built. Written against `3b00711`. The first version proposed a new thumb drawn by the extension; the author turned that down the same day, since picklets already have a draggable thumb. This is only about when it appears.
+Status: agreed by the author and built 2027-01-02, for every `drag` picture; not yet tried in Apple Books. Written against `3b00711`. The first version proposed a new thumb drawn by the extension; the author turned that down the same day, since picklets already have a draggable thumb. This is only about when it appears.
 
 ## Summary
 
@@ -23,7 +23,7 @@ The picture marked `drag` stays hidden until `picklets.js` has run, then fades i
 - **Thumb artwork over the corner, not marked `drag`:** no change, because nothing says it is the thumb. Adding `drag` to its line gives it the new behaviour. The first example in `SYNTAX.md` is like this, and should gain `drag`.
 - **Books already made:** no change until the extension is updated in them.
 
-**Recommended: make it the rule for every `drag` picture**, with no word to turn it on or off. `drag` already means "this is the thumb", and a boat that can't be dragged is the same dead handle as an arrow that can't. An author who wants the boat always there can leave it unmarked and mark a separate thumb. If a real page needs both, a word to keep the picture in view can be added then.
+**Decided: it is the rule for every `drag` picture**, with no word to turn it on or off. `drag` already means "this is the thumb", and a boat that can't be dragged is the same dead handle as an arrow that can't. An author who wants the boat always there can leave it unmarked and mark a separate thumb. If a real page needs both, a word to keep the picture in view can be added then.
 
 ## How it is built
 

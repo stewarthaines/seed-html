@@ -342,6 +342,34 @@ describe('the picture to drag', () => {
     expect(notes(picklet)).toEqual([]);
   });
 
+  it('waits for the script, with the pictures on it', () => {
+    const held = (lines: string) =>
+      [...draw(lines).querySelectorAll('img')].map(img => img.className === 'picklet-held');
+    const ctx = {
+      ...CTX,
+      manifest: [...CTX.manifest, image('Images/a.png'), image('Images/b.png')],
+    };
+    const picklet = draw(
+      'background 0,0\nb on a 1,1\na on face-2 2,2\nface-2 100,300 > 0,300 faded 0.5 drag',
+      ctx
+    );
+    expect([...picklet.querySelectorAll('img')].map(img => img.className)).toEqual([
+      '',
+      'picklet-held',
+      'picklet-held',
+      'picklet-held',
+    ]);
+    // Nothing is hidden for a thumb that can't be dragged.
+    expect(held('background 0,0\nface-2 9,9 drag')).toEqual([false, false]);
+    expect(held('background 0,0\nface-2 0,0 > 9,9')).toEqual([false, false]);
+
+    document.body.replaceChildren(document.importNode(picklet, true));
+    const live = document.querySelector('.picklet')!;
+    expect(live.classList.contains('picklet-ready')).toBe(false);
+    new Function(file('picklets.js'))();
+    expect(live.classList.contains('picklet-ready')).toBe(true);
+  });
+
   it('says why a picture can’t be the one', () => {
     expect(notes(draw('background 0,0 drag'))).toEqual([
       'Line 1: the picture to drag needs a different place after ">".',
