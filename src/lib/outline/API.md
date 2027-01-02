@@ -215,7 +215,7 @@ The generated XHTML must follow EPUB 3.x navigation standards with a **flat list
 ### Title Extraction Strategies
 
 1. **Metadata Priority**: Use spine item title metadata if available
-2. **XHTML Analysis**: Extract from first heading (`<h1>`, `<h2>`, etc.) in transformed XHTML files
+2. **XHTML Analysis**: Extract from first heading (`<h1>`, `<h2>`, etc.) in transformed XHTML files, on one line (`headingLabel()`): a number on a line of its own is joined to the title with a colon, and any other `<br>` becomes a space
 3. **Filename Fallback**: Generate from filename if no heading found
 4. **Default Fallback**: Use "Chapter N" pattern for untitled items
 

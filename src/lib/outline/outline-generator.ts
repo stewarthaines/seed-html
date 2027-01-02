@@ -14,6 +14,7 @@ import type { SpineTransformPipeline } from '$lib/transform/spine-transform-pipe
 import type { ManifestItem } from '../epub/opf-utils.js';
 import { manifestHrefToPath } from '../epub/path-utils.js';
 import { isRtlLanguage } from '../epub/language-direction.js';
+import { headingLabel } from './heading-label.js';
 import { collectPageTargets, pageListMarkup } from './page-list.js';
 // import type { TransformEngine } from '$lib/infrastructure/transform-engine';
 
@@ -527,11 +528,8 @@ ${indent}</ol>`;
     // Try to extract title from headings (H1, H2, H3, etc.)
     const headings = doc.querySelectorAll('h1, h2, h3, h4, h5, h6');
     for (const heading of headings) {
-      const titleText = heading.textContent?.trim();
-      if (titleText) {
-        // Strip HTML tags from title and return plain text
-        return titleText;
-      }
+      const titleText = headingLabel(heading);
+      if (titleText) return titleText;
     }
 
     // Fallback to document title if no headings found

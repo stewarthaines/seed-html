@@ -91,6 +91,24 @@ describe('OutlineGenerator.generateFromSpine linear filtering', () => {
   });
 });
 
+describe('OutlineGenerator.generateFromSpine heading line breaks', () => {
+  it('puts a numbered heading on one line in the contents', async () => {
+    const workspace = {
+      readFile: vi.fn(async () =>
+        new TextEncoder().encode(
+          '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>ch1</title></head><body><h1>1<br/>\nThe Storm</h1></body></html>'
+        )
+      ),
+    } as unknown as WorkspaceService;
+    const items = await OutlineGenerator.tocItemsFromSpine(
+      [spineItem('ch1', true)],
+      workspace,
+      'ws-1'
+    );
+    expect(items).toEqual([{ href: 'ch1.xhtml', title: '1: The Storm' }]);
+  });
+});
+
 describe('OutlineGenerator.processUserContent nav blocks', () => {
   const pathInfo = {
     rootfilePath: 'OEBPS/content.opf',
