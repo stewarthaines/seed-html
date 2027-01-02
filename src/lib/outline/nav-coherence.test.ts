@@ -99,8 +99,20 @@ describe('ensureGeneratedNav', () => {
       'ws-1',
       expect.anything(),
       'ar',
-      { startReading: undefined }
+      { startReading: undefined, vertical: false }
     );
+  });
+
+  it('tells the generator that the book is vertical', async () => {
+    const ws = makeWorkspace([]);
+    ws.opf.metadata = {
+      title: 'x',
+      identifier: 'x',
+      language: ['ja'],
+      customMeta: [{ syntax: 'name', key: 'primary-writing-mode', value: 'vertical-rl' }],
+    };
+    await ensureGeneratedNav(ws, makeSpineService(), makeWorkspaceService(null));
+    expect(vi.mocked(OutlineGenerator.generateFromSpine).mock.lastCall?.[5]?.vertical).toBe(true);
   });
 
   it('manual mode (non-empty nav.txt): leaves nav.xhtml untouched and returns the workspace unchanged', async () => {
@@ -122,6 +134,7 @@ describe('ensureGeneratedNav', () => {
     });
     expect(vi.mocked(OutlineGenerator.generateFromSpine).mock.lastCall?.[5]).toEqual({
       startReading: 'ch1',
+      vertical: false,
     });
   });
 

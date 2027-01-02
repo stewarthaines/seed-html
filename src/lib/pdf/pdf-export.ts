@@ -27,6 +27,7 @@ import {
 } from '../preview/script-policy.js';
 import { get } from 'svelte/store';
 import { documentDirection, translate } from '../i18n/index.js';
+import { VERTICAL_STYLE, VERTICAL_STYLE_ATTR } from '../epub/reading-direction.js';
 import printCss from '../../assets/universal/print.css?raw';
 import { pdfFontCss } from './pdf-fonts.js';
 import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
@@ -223,7 +224,7 @@ export function chapterToSection(
   xhtml: string,
   idref?: string,
   links?: InternalLinkMap
-): { section: string; hrefs: string[]; lang: string | null } | null {
+): { section: string; hrefs: string[]; lang: string | null; vertical: boolean } | null {
   const parser = new DOMParser();
   const serializer = new XMLSerializer();
   const doc = parser.parseFromString(xhtml, 'application/xhtml+xml');
@@ -297,6 +298,7 @@ export function chapterToSection(
     section: `<section class="pdf-chapter"${idAttr}${langAttr}${dirAttr}>${titleEl}${inner}</section>`,
     hrefs,
     lang,
+    vertical: !!doc.querySelector(`head > style[${VERTICAL_STYLE_ATTR}]`),
   };
 }
 
@@ -325,6 +327,9 @@ export function buildPagedDocument(
     doneMessage?: string;
     stylesheetHrefs?: string[];
     lang?: string;
+    /** The chapters carry the app's style for vertical text, which the
+     *  sections leave behind in their <head>. */
+    vertical?: boolean;
     print?: PrintSettings;
     /** Add the on-screen page drop-shadow chrome (in-app preview only, not export). */
     previewChrome?: boolean;
@@ -362,6 +367,7 @@ export function buildPagedDocument(
     doneMessage = 'pdf-paged',
     stylesheetHrefs = [],
     lang,
+    vertical = false,
     print,
     previewChrome = false,
     headExtra = '',
@@ -462,6 +468,7 @@ ${printPageCss(print)}
 ${printCss}
 ${previewChrome ? PREVIEW_CHROME_CSS : ''}
 </style>
+${vertical ? VERTICAL_STYLE : ''}
 ${links}
 ${seedBridge}
 ${headExtra}
@@ -634,6 +641,7 @@ export async function buildBookDocument(
   // collect the stylesheet links the chapters reference (deduped) so the book's
   // own styling carries through — works for app-created and imported EPUBs.
   const stylesheetHrefs = new Set<string>();
+  let vertical = false;
   const sections: string[] = [];
   const skippedChapterIds: string[] = [];
   for (const chapter of chapters) {
@@ -644,6 +652,7 @@ export async function buildBookDocument(
       continue;
     }
     wrapped.hrefs.forEach(href => stylesheetHrefs.add(href));
+    vertical ||= wrapped.vertical;
     sections.push(wrapped.section);
   }
   if (sections.length === 0) throw new Error(translate('No readable chapter content.'));
@@ -671,6 +680,7 @@ export async function buildBookDocument(
   const master = buildPagedDocument(sections, {
     title: docTitle,
     stylesheetHrefs: [...stylesheetHrefs],
+    vertical,
     lang: meta.language?.[0],
     print,
     ...after,
@@ -751,6 +761,7 @@ export async function exportChapterPdf(
     const master = buildPagedDocument([wrapped.section], {
       title: docTitle,
       stylesheetHrefs: wrapped.hrefs,
+      vertical: wrapped.vertical,
       lang: wrapped.lang ?? meta.language?.[0],
       print,
       afterMode: 'print-button',

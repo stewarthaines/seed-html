@@ -8,14 +8,7 @@
 
 import type { TranslationCatalog } from '../i18n/types.js';
 import type { DemoChapter, SampleContentKey } from './types.js';
-import {
-  SAMPLE_MSGIDS,
-  TranslationMissingError as TranslationMissingErrorClass,
-  UnsupportedLocaleError as UnsupportedLocaleErrorClass,
-} from './types.js';
-
-/** The source language: msgids ARE the English content, so 'en' is always complete */
-const SOURCE_LOCALE = 'en';
+import { SAMPLE_MSGIDS } from './types.js';
 
 /**
  * Sample Content Generator for creating localized EPUB content
@@ -23,68 +16,29 @@ const SOURCE_LOCALE = 'en';
 export class SampleContentGenerator {
   constructor(private catalogs: Record<string, TranslationCatalog>) {}
 
-  /**
-   * Simple translation method using direct catalog lookup
-   */
-  private translate(locale: string, key: string): string {
-    const catalog = this.catalogs[locale];
-    return catalog?.messages[key] || key;
+  /** The locale's translation of a key, or undefined when it has none. */
+  private translation(locale: string, key: SampleContentKey): string | undefined {
+    const text = this.catalogs[locale]?.messages[key];
+    return text?.trim() ? text : undefined;
   }
 
   /**
-   * Check if a locale has all required translation keys
-   */
-  private isLocaleSupported(locale: string): boolean {
-    return locale in this.catalogs;
-  }
-
-  /**
-   * Check if a translation key exists for a locale. The source locale is complete
-   * by definition — the msgid is the English content.
-   */
-  private hasTranslation(locale: string, key: string): boolean {
-    if (locale === SOURCE_LOCALE) return this.isLocaleSupported(locale);
-
-    const catalog = this.catalogs[locale];
-    if (!catalog) return false;
-
-    const translation = catalog.messages[key];
-    return translation !== undefined && translation.trim() !== '';
-  }
-
-  /**
-   * Generate chapter content for the specified locale
+   * Generate chapter content for the specified locale. Most languages a book can
+   * be written in have no translated sample, so a locale without the whole
+   * chapter gets the English one, which is the msgids themselves.
    */
   async generateLocalizedChapters(locale: string): Promise<DemoChapter[]> {
-    // Validate locale support
-    if (!this.isLocaleSupported(locale)) {
-      throw new UnsupportedLocaleErrorClass(locale);
-    }
-
-    // Check for missing chapter translations
-    const chapterKeys: SampleContentKey[] = [
-      SAMPLE_MSGIDS.chapter1Title,
-      SAMPLE_MSGIDS.chapter1Content,
-    ];
-
-    const missingKeys: string[] = [];
-    for (const key of chapterKeys) {
-      if (!this.hasTranslation(locale, key)) {
-        missingKeys.push(key);
-      }
-    }
-
-    if (missingKeys.length > 0) {
-      throw new TranslationMissingErrorClass(locale, missingKeys);
-    }
+    const title = this.translation(locale, SAMPLE_MSGIDS.chapter1Title);
+    const content = this.translation(locale, SAMPLE_MSGIDS.chapter1Content);
+    const translated = title !== undefined && content !== undefined;
 
     return [
       {
         // Zero-padded two digits to match auto-numbered chapters added later
         // (generateUniqueChapterId → chapterNN), so the first chapter is chapter01.
         id: 'chapter01',
-        title: this.translate(locale, SAMPLE_MSGIDS.chapter1Title),
-        content: this.translate(locale, SAMPLE_MSGIDS.chapter1Content),
+        title: translated ? title : SAMPLE_MSGIDS.chapter1Title,
+        content: translated ? content : SAMPLE_MSGIDS.chapter1Content,
         linear: true,
         mediaType: 'application/xhtml+xml',
       },

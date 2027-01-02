@@ -12,7 +12,7 @@
   import type { SpineService } from '../../services/spine/spine.service.js';
   import type { SpineItemWithSource } from '../../spine/types';
   import { OutlineGenerator, type NavSpineContext } from '../../outline/outline-generator.js';
-  import { primaryLanguage } from '../../epub/opf-utils.js';
+  import { isVerticalBook, primaryLanguage } from '../../epub/opf-utils.js';
   import { manifestHrefToPath } from '../../epub/path-utils.js';
   import { chapterListWriter } from '../../outline/chapter-list.js';
   import { ensureGeneratedNav } from '../../outline/nav-coherence.js';
@@ -91,6 +91,7 @@
   // The book's primary language — stamped onto the generated nav.xhtml (an XHTML
   // content document) as xml:lang/lang, plus dir="rtl" for RTL languages.
   const bookLanguage = $derived(primaryLanguage(workspace?.opf?.metadata));
+  const vertical = $derived(isVerticalBook(workspace?.opf?.metadata));
 
   // Component initialization state
   let isComponentReady = false;
@@ -261,6 +262,7 @@
         {
           brokerContext,
           language: bookLanguage,
+          vertical,
           spine: await navSpineContext(),
           startReading: startReading ?? undefined,
         }
@@ -343,7 +345,7 @@
           workspace.id,
           workspace.pathInfo,
           bookLanguage,
-          { startReading: startReading ?? undefined }
+          { startReading: startReading ?? undefined, vertical }
         );
       } else if (transformPipeline) {
         // User content mode (only if transformPipeline is available)
@@ -353,6 +355,7 @@
           workspace.id,
           {
             language: bookLanguage,
+            vertical,
             spine: await navSpineContext(),
             startReading: startReading ?? undefined,
           }
@@ -369,7 +372,7 @@
           workspace.id,
           workspace.pathInfo,
           bookLanguage,
-          { startReading: startReading ?? undefined }
+          { startReading: startReading ?? undefined, vertical }
         );
       }
 

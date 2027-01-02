@@ -1189,6 +1189,20 @@ describe('OPFUtils', () => {
       expect(xml).toContain('<spine page-progression-direction="rtl">');
     });
 
+    it('turns the pages of a vertical book right to left', () => {
+      const testDoc = createTestOPFDocument();
+      testDoc.metadata.customMeta = [
+        { syntax: 'name', key: 'primary-writing-mode', value: 'vertical-rl' },
+      ];
+      const xml = OPFUtils.generateOPFXML(testDoc);
+      expect(xml).toContain('<spine page-progression-direction="rtl">');
+      expect(xml.match(/primary-writing-mode/g)).toHaveLength(1);
+
+      // A fixed-layout book's pages are placed by hand.
+      testDoc.metadata.renditionLayout = 'pre-paginated';
+      expect(OPFUtils.generateOPFXML(testDoc)).toContain('<spine>');
+    });
+
     it('should omit rendition properties when they are default values', () => {
       const testDoc = createTestOPFDocument();
       testDoc.metadata.renditionLayout = 'reflowable';

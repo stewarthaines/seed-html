@@ -107,3 +107,16 @@ describe('serializeElementAttributes', () => {
     expect(out).toBe(' class="chapter01"');
   });
 });
+
+describe('vertical text', () => {
+  it('is set ahead of the book’s stylesheets, and only in a vertical book', () => {
+    const book = { ...metadata, stylesheets: ['Styles/book.css'] };
+    const html = generateXHTMLDocument('<p>x</p>', { ...book, vertical: true });
+    const style = html.indexOf('writing-mode: vertical-rl');
+    expect(style).toBeGreaterThan(-1);
+    expect(style).toBeLessThan(html.indexOf('book.css'));
+    const doc = new DOMParser().parseFromString(html, 'application/xhtml+xml');
+    expect(doc.querySelector('head > style')).not.toBeNull();
+    expect(generateXHTMLDocument('<p>x</p>', book)).not.toContain('writing-mode');
+  });
+});
