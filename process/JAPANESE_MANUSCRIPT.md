@@ -78,7 +78,7 @@ In Djot, a heading made this way has no `<section>` and no id. The contents don'
 - **A rough version of the transform**, on real output from the three formats: a pasted page with a heading, speech and narration, each example on Kakuyomu's help page, and the corner cases above. All came out as described, after changes from Fable's second look.
 - **Readings and dots in a PDF.** The vertical sample book with both in every paragraph and a reading in the heading, as a Chapter PDF in Chromium, Firefox and Safari's engine, vertical and horizontal: every paragraph once, in order, nothing off the page.
 
-One fault: in vertical text, Safari's engine here leaves the dot off the last character of a word. It is to be looked at on the iPad first. If it happens there, the transform can mark each character apart.
+In vertical text, Safari's engine here misplaces some of the dots. A test page on the iPad (2027-01-02) showed them correctly, so the transform marks the whole word at once.
 
 ## Why not a text format of its own
 
@@ -102,7 +102,7 @@ It ships as extensions do: a `SYNTAX.md` and an opening comment in the script, w
 
 ## Checks on staging
 
-- A new Djot book in Japanese with the extension added and a page pasted in: Fill, Tablet and print previews on the iPad, vertical and horizontal, looking at the last dot of each word.
+- A new Djot book in Japanese with the extension added and a page pasted in: Fill, Tablet and print previews on the iPad, vertical and horizontal.
 - The packaged book in Apple Books and Kindle Previewer.
 - How the screen reader preview reads a word with a reading.
 
