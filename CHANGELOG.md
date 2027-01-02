@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- In Picklets, the picture the reader drags fades in once it can be dragged, and isn't shown where scripts don't run.
 - In a book that asks before running its scripts, videos and other pages embedded from the web also wait until you choose Run scripts.
 - In READ.html, a video or other page a book shows from the web waits until you enable the book's interactive features, and the reader now asks about it.
 - A link that opens a book from another website asks before importing it.
