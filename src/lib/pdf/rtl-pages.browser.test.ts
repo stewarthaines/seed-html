@@ -70,6 +70,18 @@ function section(body: string, attributes = ''): string {
   return `<section class="pdf-chapter"${attributes}>${body}</section>`;
 }
 
+/**
+ * As the app does on the way to the print window: the document is parsed as
+ * XHTML, written out again and read as HTML. A `>` in its <style> comes out as
+ * `&gt;`, and the browser drops that rule.
+ */
+function throughXhtml(source: string): string {
+  const parsed = new DOMParser().parseFromString(source, 'application/xhtml+xml');
+  const error = parsed.querySelector('parsererror');
+  if (error) throw new Error(error.textContent ?? 'not well-formed');
+  return new XMLSerializer().serializeToString(parsed);
+}
+
 /** Paginate as the app does: written into a frame as HTML, then a message. */
 async function layOut(
   sections: string[],
@@ -90,11 +102,13 @@ async function layOut(
   });
   doc.open();
   doc.write(
-    buildPagedDocument(sections, {
-      lang,
-      doneMessage: DONE,
-      headExtra: bookCss ? `<style>${bookCss}</style>` : '',
-    })
+    throughXhtml(
+      buildPagedDocument(sections, {
+        lang,
+        doneMessage: DONE,
+        headExtra: bookCss ? `<style>${bookCss}</style>` : '',
+      })
+    )
   );
   doc.close();
   await done;
@@ -143,16 +157,6 @@ function directions(frame: HTMLIFrameElement, selector: string): string[] {
   return [...new Set(found.map(el => frame.contentWindow!.getComputedStyle(el).direction))];
 }
 
-describe('the paginated document', () => {
-  // The app parses it as XHTML before writing it out, so a tag's name in a
-  // comment of print.css, or a bare `<` in a script, leaves every PDF empty.
-  it.each(['message', 'print-button'] as const)('is well-formed XHTML (%s)', afterMode => {
-    const source = buildPagedDocument([section('<p>x</p>')], { lang: 'ja', afterMode });
-    const parsed = new DOMParser().parseFromString(source, 'application/xhtml+xml');
-    expect(parsed.querySelector('parsererror')?.textContent ?? '').toBe('');
-  });
-});
-
 describe('the print window’s toolbar', () => {
   it.each([
     ['vertical', 'ja', 'html { writing-mode: vertical-rl; }'],
@@ -164,11 +168,13 @@ describe('the print window’s toolbar', () => {
     const doc = frame.contentDocument!;
     doc.open();
     doc.write(
-      buildPagedDocument([section('<main><p>x</p></main>')], {
-        lang,
-        afterMode: 'print-button',
-        headExtra: `<style>${bookCss}</style>`,
-      })
+      throughXhtml(
+        buildPagedDocument([section('<main><p>x</p></main>')], {
+          lang,
+          afterMode: 'print-button',
+          headExtra: `<style>${bookCss}</style>`,
+        })
+      )
     );
     doc.close();
     const bar = await vi.waitFor(

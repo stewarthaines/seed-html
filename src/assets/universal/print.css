@@ -5,6 +5,10 @@
   print settings in pdf-export.ts (printPageCss). Paged.js derives the printed
   paper size from the first author `@page` with a `size`, so declaring one here
   too would override the settings and make Chrome print the wrong paper size.
+
+  No angle brackets or ampersands in this file, in rules or comments. It goes
+  into an XHTML document that is then read as HTML: a tag's name leaves the PDF
+  empty, and a rule with a child combinator is dropped.
 */
 
 /*
@@ -117,8 +121,8 @@ blockquote {
 .pagedjs_footnote_inner_content {
   direction: ltr !important;
 }
-html[dir='rtl'] .pagedjs_page_content > div,
-html[dir='rtl'] .pagedjs_footnote_inner_content > * {
+html[dir='rtl'] section.pdf-chapter:not([dir]),
+html[dir='rtl'] .pagedjs_footnote_inner_content [data-note]:not([dir]) {
   direction: rtl;
 }
 
@@ -132,9 +136,7 @@ html[dir='rtl'] .pagedjs_footnote_inner_content > * {
 html[data-seed-vertical],
 html[data-seed-vertical] body,
 html[data-seed-vertical] :is(.pagedjs_pages, .pagedjs_page, .pagedjs_sheet, .pagedjs_pagebox),
-html[data-seed-vertical] .pagedjs_pagebox > *,
-html[data-seed-vertical] [class*='pagedjs_margin'],
-html[data-seed-vertical] :is(.pagedjs_footnote_content, .pagedjs_footnote_inner_content) {
+html[data-seed-vertical] :is(.pagedjs_area, [class*='pagedjs_margin'], [class*='pagedjs_footnote_']) {
   writing-mode: horizontal-tb !important;
 }
 html[data-seed-vertical] .pagedjs_page_content {
