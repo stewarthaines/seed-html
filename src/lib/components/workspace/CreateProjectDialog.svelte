@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { t, currentLocale } from '../../i18n';
-  import { COMMON_LANGUAGES, languageDisplayName } from '../../epub/bcp47';
+  import { COMMON_LANGUAGES, isWellFormedLanguageTag, languageDisplayName } from '../../epub/bcp47';
   import { titleHue } from '../../epub/cover-generator';
   import HueSelector from '../HueSelector.svelte';
   import type { ExtensionCatalogEntry } from '../../extensions/extension-catalog';
@@ -46,6 +46,7 @@
   // initial values once; untrack makes that intent explicit (no reactive capture).
   let title = $state(DEFAULT_TITLE);
   let language = $state(untrack(() => defaultLanguage));
+  const languageValid = $derived(isWellFormedLanguageTag(language));
   // Djot is the default — it's the right choice unless the author specifically
   // wants another format. The picker shows Djot as the recommended pick with
   // the rest in a disclosure. Fall back to the first available format, then plain text.
@@ -82,7 +83,7 @@
   });
 
   async function create() {
-    if (creating) return;
+    if (creating || !languageValid) return;
     creating = true;
     error = null;
     try {
@@ -92,7 +93,7 @@
       await onCreate({
         title: title.trim() || DEFAULT_TITLE,
         author: author.current,
-        language,
+        language: language.trim(),
         extension: textFormats.find(e => e.id === selectedId) ?? null,
         generateCover: generateCover.current,
         hue: coverHue ?? undefined,
@@ -182,6 +183,7 @@
           class="create-input"
           list={LANGUAGE_DATALIST_ID}
           placeholder={$t('e.g. en, en-US, zh-Hant, gsw')}
+          aria-invalid={!languageValid}
           disabled={creating}
         />
         {#if language.trim()}
@@ -268,7 +270,12 @@
       <button type="button" class="btn btn-secondary" onclick={onClose} disabled={creating}>
         {$t('Cancel')}
       </button>
-      <button type="button" class="btn btn-primary" onclick={create} disabled={creating}>
+      <button
+        type="button"
+        class="btn btn-primary"
+        onclick={create}
+        disabled={creating || !languageValid}
+      >
         {creating ? $t('Creating…') : $t('Create')}
       </button>
     </footer>

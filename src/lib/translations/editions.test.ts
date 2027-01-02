@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import type { FileStorageAPI } from '../storage/index.js';
 import type { EPUBMetadata } from '../epub/opf-utils.js';
+import { readingDirection } from '../epub/reading-direction.js';
 import {
   LOCALE_PREFIX,
   SWAP_JOURNAL_PATH,
@@ -19,6 +20,7 @@ import {
   parseLocaleTextPath,
   recoverPendingSwap,
   removeTranslation,
+  newEditionUpdates,
   swapMetadataUpdates,
   switchTranslation,
   translationMetaFrom,
@@ -112,11 +114,50 @@ describe('swapMetadataUpdates', () => {
   });
 });
 
+describe('the reading direction of an edition', () => {
+  const japanese = {
+    language: ['ja', 'en'],
+    customMeta: [
+      { syntax: 'name', key: 'other', value: 'kept' },
+      { syntax: 'name', key: 'primary-writing-mode', value: 'vertical-rl' },
+    ],
+    // What the package says once saved: the setting itself is Automatic.
+    pageProgressionDirection: 'rtl',
+  } as Partial<EPUBMetadata>;
+
+  it('goes with its language, there and back', () => {
+    const stored = translationMetaFrom(japanese);
+    expect(stored.readingDirection).toBe('vertical');
+
+    const english = { ...japanese, ...swapMetadataUpdates(japanese, 'en', 'ja', { title: 'E' }) };
+    expect(readingDirection(english)).toBe('default');
+    expect(english.customMeta).toEqual([{ syntax: 'name', key: 'other', value: 'kept' }]);
+
+    const back = { ...english, ...swapMetadataUpdates(english, 'ja', 'en', stored) };
+    expect(readingDirection(back)).toBe('vertical');
+    expect(back.pageProgressionDirection).toBe('default');
+  });
+
+  it('starts a new edition as the book is, where its language allows', () => {
+    const made = (tag: string) => newEditionUpdates(japanese, tag);
+    expect(readingDirection({ ...japanese, ...made('zh-Hant') })).toBe('vertical');
+    expect(readingDirection({ ...japanese, ...made('de') })).toBe('default');
+    expect(made('de').language).toEqual(['de', 'ja', 'en']);
+  });
+
+  it('leaves behind a right-to-left progression that only says what the language does', () => {
+    const arabic = { language: ['ar'], pageProgressionDirection: 'rtl' };
+    expect(newEditionUpdates(arabic, 'en').pageProgressionDirection).toBe('default');
+    const manga = { language: ['ja'], pageProgressionDirection: 'rtl' };
+    expect(newEditionUpdates(manga, 'en').pageProgressionDirection).toBe('rtl');
+  });
+});
+
 describe('translationMetaFrom', () => {
   it('captures only non-empty swap-relevant fields', () => {
     expect(
       translationMetaFrom({ title: 'T', titleFileAs: '  ', description: 'D' } as EPUBMetadata)
-    ).toEqual({ title: 'T', description: 'D' });
+    ).toEqual({ title: 'T', description: 'D', readingDirection: 'default' });
   });
 });
 

@@ -8,6 +8,7 @@
     catalogEntryLabel,
   } from '../../metadata/custom-meta-catalog.svelte.js';
   import { getCustomMetaValue, setCustomMetaValue } from '../../epub/opf-utils';
+  import { VERTICAL_WRITING_MODE, WRITING_MODE_META } from '../../epub/language-direction';
   import type { EPUBMetadata, CustomMetaEntry, CustomMetaSyntax } from '../../epub/opf-utils';
   import type { CatalogEntry } from '../../metadata/custom-meta-catalog.svelte.js';
 
@@ -32,9 +33,20 @@
     onfieldFocus,
   }: Props = $props();
 
+  // Reading Direction sets this one, except in a fixed-layout book (Kindle comics
+  // use it) or one with a value that setting has no name for.
+  const setByReadingDirection = (entry: CatalogEntry): boolean => {
+    if (entry.key !== WRITING_MODE_META || entry.syntax !== 'name') return false;
+    if (metadata.renditionLayout === 'pre-paginated') return false;
+    const value = getCustomMetaValue(metadata.customMeta, entry.key, entry.syntax);
+    return !value || value === VERTICAL_WRITING_MODE;
+  };
+
   // Enabled catalog entries render as editable rows whether or not the book
   // has a value yet — that is the "offered fields" behavior.
-  let recognized = $derived(customMetaCatalog.entries.filter(e => e.enabled));
+  let recognized = $derived(
+    customMetaCatalog.entries.filter(e => e.enabled && !setByReadingDirection(e))
+  );
 
   // Book metas with no catalog entry, plus duplicates beyond the first of a
   // recognized key (the row edits only the first; the rest surface read-only).

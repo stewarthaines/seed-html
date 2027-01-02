@@ -107,4 +107,4 @@ None yet. Candidates, each a story in `src/stories/manual-shots/` with an entry 
 - Once a cover is your own image, the Cover view offers no way back to a generated cover.
 - The chapter ID error ("Invalid ID format…") is an untranslated English string from the spine service.
 - The folder sync window says "{n} file(s) unchanged": the count is not pluralised.
-- Details shows Rendition Properties (layout, page progression, orientation, spread, flow), which a new author is unlikely to need.
+- Details shows Rendition Properties (layout, reading direction, orientation, spread, flow), which a new author is unlikely to need.

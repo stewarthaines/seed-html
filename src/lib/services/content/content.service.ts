@@ -10,6 +10,8 @@ import type { TransformExecutor, TransformContext } from '../../transform/transf
 import type { TranslationFunction } from '../../i18n/types.js';
 import type { EPUBMetadata } from '../../epub/opf-utils.js';
 import { generateEPUBTimestamp } from '../../epub/opf-utils.js';
+import { isWellFormedLanguageTag } from '../../epub/bcp47.js';
+import { isRtlLanguage } from '../../epub/language-direction.js';
 import { JavaScriptValidator } from '../../validation/javascript-validator.js';
 import { SampleContentGenerator } from '../../content/sample-content-generator.js';
 import pageCSS from '../../../assets/universal/page.css?raw';
@@ -50,10 +52,10 @@ export class ContentServiceError extends Error {
   }
 }
 
-export class UnsupportedLocaleError extends ContentServiceError {
-  constructor(locale: string) {
-    super(`Unsupported locale: ${locale}`, 'UNSUPPORTED_LOCALE');
-    this.name = 'UnsupportedLocaleError';
+export class InvalidLanguageTagError extends ContentServiceError {
+  constructor(tag: string) {
+    super(`Invalid language tag: "${tag}"`, 'INVALID_LANGUAGE_TAG');
+    this.name = 'InvalidLanguageTagError';
   }
 }
 
@@ -61,65 +63,6 @@ export class UnsupportedLocaleError extends ContentServiceError {
  * ContentService - Single responsibility for content transformation and generation
  */
 export class ContentService {
-  // Supported locales for sample content
-  private static readonly SUPPORTED_LOCALES = new Set([
-    'en',
-    'es',
-    'fr',
-    'de',
-    'it',
-    'pt',
-    'nl',
-    'sv',
-    'da',
-    'no',
-    'fi',
-    'ru',
-    'pl',
-    'cs',
-    'hu',
-    'ro',
-    'bg',
-    'hr',
-    'sk',
-    'sl',
-    'et',
-    'lv',
-    'lt',
-    'el',
-    'tr',
-    'ar',
-    'he',
-    'fa',
-    'ur',
-    'hi',
-    'bn',
-    'ta',
-    'te',
-    'ml',
-    'kn',
-    'gu',
-    'pa',
-    'or',
-    'as',
-    'ne',
-    'si',
-    'my',
-    'km',
-    'lo',
-    'vi',
-    'th',
-    'id',
-    'ms',
-    'tl',
-    'zh',
-    'ja',
-    'ko',
-  ]);
-
-  // RTL languages
-  private static readonly RTL_LOCALES = new Set(['ar', 'he', 'fa', 'ur']);
-
   constructor(
     private transformExecutor: TransformExecutor,
     private i18nSystem: {
@@ -330,11 +273,12 @@ ${chapterLinks}
    * Generate complete localized sample content
    */
   async generateLocalizedContent(locale: string): Promise<LocalizedSampleContent> {
-    if (!ContentService.SUPPORTED_LOCALES.has(locale)) {
-      throw new UnsupportedLocaleError(locale);
+    // The tag is written into the chapter's markup as it stands.
+    if (!isWellFormedLanguageTag(locale)) {
+      throw new InvalidLanguageTagError(locale);
     }
 
-    const isRTL = ContentService.RTL_LOCALES.has(locale);
+    const isRTL = isRtlLanguage(locale);
 
     // Generate localized metadata
     const metadata = await this.generateLocalizedMetadata(locale);

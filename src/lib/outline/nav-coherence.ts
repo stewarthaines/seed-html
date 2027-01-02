@@ -14,7 +14,7 @@ import type { WorkspaceService, WorkspaceState } from '../services/workspace/wor
 import type { SpineService } from '../services/spine/spine.service.js';
 import { OutlineGenerator } from './outline-generator.js';
 import type { SpineTransformPipeline } from '../transform/spine-transform-pipeline.js';
-import { primaryLanguage } from '../epub/opf-utils.js';
+import { isVerticalBook, primaryLanguage } from '../epub/opf-utils.js';
 import { manifestHrefToPath } from '../epub/path-utils.js';
 import { collectPageTargets, withPageList } from './page-list.js';
 
@@ -94,7 +94,10 @@ export async function ensureGeneratedNav(
     workspace.id,
     workspace.pathInfo,
     primaryLanguage(workspace.opf?.metadata),
-    { startReading: options.startReading }
+    {
+      startReading: options.startReading,
+      vertical: isVerticalBook(workspace.opf?.metadata),
+    }
   );
 
   // Write nav.xhtml to wherever the manifest already declares it, defaulting to
@@ -163,6 +166,7 @@ async function rerenderManualNav(
     workspace.id,
     {
       language,
+      vertical: isVerticalBook(plain.opf?.metadata),
       brokerContext: { basePath: plain.pathInfo.basePath, manifest: plain.opf.manifest, language },
       spine: {
         items: await spineService.loadSpineItems(workspace),

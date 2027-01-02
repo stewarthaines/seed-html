@@ -14,6 +14,7 @@ import type { SpineTransformPipeline } from '$lib/transform/spine-transform-pipe
 import type { ManifestItem } from '../epub/opf-utils.js';
 import { manifestHrefToPath } from '../epub/path-utils.js';
 import { isRtlLanguage } from '../epub/language-direction.js';
+import { VERTICAL_STYLE } from '../epub/reading-direction.js';
 import { headingLabel } from './heading-label.js';
 import { collectPageTargets, pageListMarkup } from './page-list.js';
 // import type { TransformEngine } from '$lib/infrastructure/transform-engine';
@@ -70,6 +71,9 @@ export interface ProcessingOptions {
    */
   language?: string;
 
+  /** The book's text is vertical. The nav needs the style as the chapters do. */
+  vertical?: boolean;
+
   /**
    * Brokered file-access context for the transform scripts (the project's base path +
    * manifest), so nav transforms get the same `ctx` access as chapter transforms.
@@ -125,7 +129,7 @@ export class OutlineGenerator {
     workspaceId: string,
     pathInfo?: WorkspacePathInfo,
     language?: string,
-    options: { startReading?: string } = {}
+    options: { startReading?: string; vertical?: boolean } = {}
   ): Promise<NavigationDocument> {
     // Default pathInfo if not provided
     // if (!pathInfo) {
@@ -154,7 +158,8 @@ export class OutlineGenerator {
       'Table of Contents',
       {},
       language,
-      [landmarks, pageList].filter(Boolean).join('\n')
+      [landmarks, pageList].filter(Boolean).join('\n'),
+      options.vertical
     );
 
     // Create navigation metadata
@@ -319,7 +324,7 @@ export class OutlineGenerator {
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"${this.htmlLangDirAttrs(opts.language)}>
 <head>
   <title>${this.escapeXML(documentTitle)}</title>
-  <meta charset="UTF-8"/>
+  <meta charset="UTF-8"/>${opts.vertical ? `\n  ${VERTICAL_STYLE}` : ''}
 </head>
 <body>
 ${navs.join('\n')}
@@ -586,7 +591,8 @@ ${indent}</ol>`;
     documentTitle: string = 'Table of Contents',
     cssClasses: Record<string, string> = {},
     language?: string,
-    extraNavs = ''
+    extraNavs = '',
+    vertical = false
   ): string {
     // Apply CSS classes if specified
     const navClass = cssClasses.nav ? ` class="${cssClasses.nav}"` : '';
@@ -597,7 +603,7 @@ ${indent}</ol>`;
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"${this.htmlLangDirAttrs(language)}>
 <head>
   <title>${this.escapeXML(documentTitle)}</title>
-  <meta charset="UTF-8"/>
+  <meta charset="UTF-8"/>${vertical ? `\n  ${VERTICAL_STYLE}` : ''}
 </head>
 <body>
   <nav epub:type="toc" role="doc-toc" id="toc"${navClass}>

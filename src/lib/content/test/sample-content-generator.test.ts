@@ -10,12 +10,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { SampleContentGenerator } from '../sample-content-generator.js';
 import type { TranslationCatalog } from '../../i18n/types.js';
-import {
-  SAMPLE_MSGIDS,
-  TranslationMissingError,
-  UnsupportedLocaleError,
-  type DemoChapter,
-} from '../types.js';
+import { SAMPLE_MSGIDS, type DemoChapter } from '../types.js';
 import { expectDemoChapters } from './test-utils.js';
 
 describe('SampleContentGenerator', () => {
@@ -144,93 +139,31 @@ describe('SampleContentGenerator', () => {
       });
     });
 
-    describe('error handling', () => {
-      it('should throw UnsupportedLocaleError for invalid locale', async () => {
-        await expect(generator.generateLocalizedChapters('invalid-xx')).rejects.toThrow(
-          UnsupportedLocaleError
-        );
-      });
-
-      it('should throw TranslationMissingError for missing chapter keys', async () => {
-        // Create catalog missing chapter keys
-        const incompleteCatalogs = {
-          incomplete: {
-            locale: 'incomplete',
-            messages: {
-              [SAMPLE_MSGIDS.bookTitle]: 'Test Title',
-              [SAMPLE_MSGIDS.bookDescription]: 'Test Description',
-              [SAMPLE_MSGIDS.authorName]: 'Test Author',
-              [SAMPLE_MSGIDS.publisherName]: 'Test Publisher',
-              // Missing chapter keys
-            },
-            headers: {},
-          },
-        };
-        const incompleteGenerator = new SampleContentGenerator(incompleteCatalogs);
-
-        await expect(incompleteGenerator.generateLocalizedChapters('incomplete')).rejects.toThrow(
-          TranslationMissingError
-        );
-      });
-
-      it('should name an empty translation as missing', async () => {
-        const emptyGenerator = new SampleContentGenerator({
-          empty: {
-            locale: 'empty',
-            messages: {
-              [SAMPLE_MSGIDS.chapter1Title]: '  ',
-              [SAMPLE_MSGIDS.chapter1Content]: 'Valid content',
-            },
-            headers: {},
-          },
-        });
-
-        await expect(emptyGenerator.generateLocalizedChapters('empty')).rejects.toMatchObject({
-          name: 'TranslationMissingError',
-          missingKeys: [SAMPLE_MSGIDS.chapter1Title],
-        });
-      });
-    });
-  });
-
-  describe('error type verification', () => {
-    it('should create TranslationMissingError with correct properties', async () => {
-      // Create catalog missing keys
-      const incompleteCatalogs = {
-        incomplete: {
-          locale: 'incomplete',
-          messages: {
-            [SAMPLE_MSGIDS.bookTitle]: 'Test Title',
-            // Missing other required keys
-          },
-          headers: {},
-        },
+    describe('languages without a translated sample', () => {
+      const english = {
+        title: SAMPLE_MSGIDS.chapter1Title,
+        content: SAMPLE_MSGIDS.chapter1Content,
       };
-      const incompleteGenerator = new SampleContentGenerator(incompleteCatalogs);
 
-      try {
-        await incompleteGenerator.generateLocalizedChapters('incomplete');
-        expect.fail('Expected TranslationMissingError to be thrown');
-      } catch (error) {
-        expect(error).toBeInstanceOf(TranslationMissingError);
-        const typedError = error as TranslationMissingError;
-        expect(typedError.name).toBe('TranslationMissingError');
-        expect(typedError.locale).toBe('incomplete');
-        expect(Array.isArray(typedError.missingKeys)).toBe(true);
-        expect(typedError.missingKeys.length).toBeGreaterThan(0);
-      }
-    });
+      it('should give the English chapter when no catalog is loaded', async () => {
+        const [chapter] = await generator.generateLocalizedChapters('ja');
+        expect(chapter).toMatchObject(english);
+      });
 
-    it('should create UnsupportedLocaleError with correct properties', async () => {
-      try {
-        await generator.generateLocalizedChapters('invalid-xx');
-        expect.fail('Expected UnsupportedLocaleError to be thrown');
-      } catch (error) {
-        expect(error).toBeInstanceOf(UnsupportedLocaleError);
-        const typedError = error as UnsupportedLocaleError;
-        expect(typedError.name).toBe('UnsupportedLocaleError');
-        expect(typedError.locale).toBe('invalid-xx');
-      }
+      it('should give the whole English chapter when only part is translated', async () => {
+        const partial = new SampleContentGenerator({
+          fr: {
+            locale: 'fr',
+            messages: {
+              [SAMPLE_MSGIDS.chapter1Title]: 'Premiers pas',
+              [SAMPLE_MSGIDS.chapter1Content]: '  ',
+            },
+            headers: {},
+          },
+        });
+        const [chapter] = await partial.generateLocalizedChapters('fr');
+        expect(chapter).toMatchObject(english);
+      });
     });
   });
 });

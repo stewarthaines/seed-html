@@ -109,31 +109,9 @@ chapters.forEach(chapter => {
 });
 ```
 
-## Error Handling
+## Languages without a translated sample
 
-`generateLocalizedChapters()` may throw specific error types:
-
-- `TranslationMissingError` - Required translation keys are missing or empty
-- `UnsupportedLocaleError` - Locale not configured in system
-
-```typescript
-try {
-  const chapters = await contentGenerator.generateLocalizedChapters('fr');
-} catch (error) {
-  if (error instanceof TranslationMissingError) {
-    console.error('Missing French translations:', error.missingKeys);
-    // Fall back to English
-    const fallback = await contentGenerator.generateLocalizedChapters('en');
-    return fallback;
-  } else if (error instanceof UnsupportedLocaleError) {
-    console.error('Unsupported locale:', error.locale);
-    // Use default locale
-    return await contentGenerator.generateLocalizedChapters('en');
-  } else {
-    throw error;
-  }
-}
-```
+When the locale has no catalog, or its catalog lacks the chapter's title or text, `generateLocalizedChapters()` returns the English chapter. `ContentService` still marks the book, its chapter and its contents page with the language the author chose.
 
 ## Translation Key Schema
 

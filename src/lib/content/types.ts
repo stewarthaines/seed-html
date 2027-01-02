@@ -37,24 +37,3 @@ export const SAMPLE_MSGIDS = {
  * A sample content translation lookup key (one of the SAMPLE_MSGIDS values)
  */
 export type SampleContentKey = (typeof SAMPLE_MSGIDS)[keyof typeof SAMPLE_MSGIDS];
-
-/**
- * Error Classes
- */
-
-export class TranslationMissingError extends Error {
-  constructor(
-    public readonly locale: string,
-    public readonly missingKeys: string[]
-  ) {
-    super(`Missing translation keys for locale ${locale}: ${missingKeys.join(', ')}`);
-    this.name = 'TranslationMissingError';
-  }
-}
-
-export class UnsupportedLocaleError extends Error {
-  constructor(public readonly locale: string) {
-    super(`Unsupported locale: ${locale}`);
-    this.name = 'UnsupportedLocaleError';
-  }
-}

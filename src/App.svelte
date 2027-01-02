@@ -4,7 +4,7 @@
   import { diffLines } from 'diff';
   import { randomUUID } from './lib/utils/uuid.js';
   import { workspaceOpfsPath } from './lib/plugins/contract.js';
-  import { primaryLanguage } from './lib/epub/opf-utils.js';
+  import { isVerticalBook, primaryLanguage } from './lib/epub/opf-utils.js';
   import { pageProgression } from './lib/epub/language-direction.js';
   import { readValidationReport } from './lib/plugins/validation-report.js';
   import { addAgentMedia, checkAgentMedia } from './lib/import/agent-media.js';
@@ -16,6 +16,7 @@
     switchTranslation,
     removeTranslation,
     swapMetadataUpdates,
+    newEditionUpdates,
     translationMetaFrom,
   } from './lib/translations/editions.js';
   import type { AgentBridge, NewChapterRequest } from './lib/agent-bridge/loader.svelte.js';
@@ -771,8 +772,18 @@
   };
 
   // Handle metadata changes - refresh workspace list when author/title changes
-  const handleMetadataChanged = async (detail: { field: string; value: any }) => {
+  const handleMetadataChanged = async (detail: {
+    field: string;
+    value: any;
+    verticalChanged?: boolean;
+  }) => {
     const { field } = detail;
+
+    // Each chapter carries the style for vertical text.
+    if (detail.verticalChanged && appState?.workspace) {
+      await regenerateAllChapters(appState.workspace.id);
+      manifestRefreshToken += 1;
+    }
 
     // Switching to fixed layout retargets the default spine naming: generated
     // items in a fixed-layout book are pages, not chapters (and back again).
@@ -1558,9 +1569,10 @@
         targetTag: tag,
         meta: translationMetaFrom(metadata),
       });
-      appState.workspace = await workspaceService.updateMetadata(appState.workspace, {
-        language: [tag, ...languages.filter(t => t !== tag)],
-      });
+      appState.workspace = await workspaceService.updateMetadata(
+        appState.workspace,
+        newEditionUpdates(metadata, tag)
+      );
       await regenerateAllChapters(workspaceId);
     } else if (action === 'switch') {
       const { changedPaths } = await switchTranslation(fileStorage, workspaceId, {
@@ -2111,7 +2123,11 @@
   /** The direction the book's pages turn, as the packaged spine will declare it. */
   const bookPageDirection = $derived.by((): 'ltr' | 'rtl' => {
     const metadata = currentWorkspaceState?.opf?.metadata;
-    const declared = pageProgression(metadata?.pageProgressionDirection, primaryLanguage(metadata));
+    const declared = pageProgression(
+      metadata?.pageProgressionDirection,
+      primaryLanguage(metadata),
+      isVerticalBook(metadata)
+    );
     return declared === 'rtl' ? 'rtl' : 'ltr';
   });
   // Same gate for "Package as READ.html": the vendored reader shell is fetched
