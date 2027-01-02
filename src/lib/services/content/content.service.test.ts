@@ -145,13 +145,30 @@ describe('ContentService Contract Tests', () => {
       expect(result.pageProgressionDirection).toBe('rtl');
     });
 
-    test('generateLocalizedContent validates locale support', async () => {
-      // CONTRACT: MUST reject unsupported locales
-      await expect(service.generateLocalizedContent('invalid-locale')).rejects.toThrowError(
-        expect.objectContaining({
-          name: 'UnsupportedLocaleError',
-        })
-      );
+    test.each([
+      ['ja', false],
+      ['zh-Hant', false],
+      ['en-US', false],
+      ['ckb', true],
+      ['az-Arab', true],
+    ])('a book can start in %s, marked with that language', async (tag, rtl) => {
+      const { chapters, assets } = await service.generateSampleContentData(tag);
+      const nav = assets.find(a => a.path === 'OEBPS/nav.xhtml')!.content as string;
+
+      for (const markup of [chapters[0].xhtmlContent, nav]) {
+        const html = new DOMParser().parseFromString(
+          markup,
+          'application/xhtml+xml'
+        ).documentElement;
+        expect(html.getAttribute('lang')).toBe(tag);
+        expect(html.getAttribute('dir')).toBe(rtl ? 'rtl' : null);
+      }
+    });
+
+    test.each(['', 'not a language', 'en"'])('refuses the language tag "%s"', async tag => {
+      await expect(service.generateSampleContentData(tag)).rejects.toMatchObject({
+        name: 'InvalidLanguageTagError',
+      });
     });
   });
 

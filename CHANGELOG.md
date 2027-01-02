@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `npx seed-html` keeps running when it is asked for an address it can't read.
 - Deleting a large book is quick, and no longer fills the device's memory, in browsers where SEED.html keeps books in IndexedDB.
 - A chapter or other file that can't be read says so and can't be typed over. It used to open empty, and typing replaced it.
+- New book works in every language. In most it used to stop with an error; now the book starts with the English sample chapter, marked as the language you chose.
 - PDFs and print previews of Arabic, Hebrew and other right-to-left books keep all their text. They used to lose most of it past the first page.
 - PDFs and print previews of books with vertical text, such as Japanese, stay on the page. Columns used to be cut off or lost at its edge.
 - A left-to-right translation made from an Arabic or Hebrew book turns its pages left to right.
