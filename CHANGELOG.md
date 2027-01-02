@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A chapter heading with a line break is one line in the contents. A number above a title is joined to it with a colon, as in “1: The Storm”.
 - A book open in two tabs no longer overwrites itself. The second tab shows it read-only, and **Edit here** moves the editing there.
 - Reloading a tab comes back to the book it had open, not the one opened last in another tab.
 - On an iPad, Read in Share opens the book. It used to do nothing.
