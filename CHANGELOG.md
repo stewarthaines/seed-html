@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Standard Novel, a new extension, sets a book like a classic novel: indented paragraphs, centred chapter headings, verse, and title, dedication, epigraph and copyright pages.
 - In Picklets, a background can keep going: a road or a pond moves on with every drag, and stays where the reader left it.
+- Books in Japanese, Chinese and Korean can have vertical text. Choose Vertical under Reading Direction in the book's details, and the chapters, contents page and page turns follow.
 
 ### Changed
 
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
 - SEED.html is a smaller download, by about 27KB, and adds less to a book that includes it.
 - Packaging a book with many pictures or recordings is quicker, uses less memory, and holds up the page for less time.
+- Reading Direction replaces Page Progression in the book's details. A book already marked as vertical for Kindle now turns its pages right to left.
 
 ### Fixed
 
@@ -56,8 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A chapter or other file that can't be read says so and can't be typed over. It used to open empty, and typing replaced it.
 - PDFs and print previews of Arabic, Hebrew and other right-to-left books keep all their text. They used to lose most of it past the first page.
 - PDFs and print previews of books with vertical text, such as Japanese, stay on the page. Columns used to be cut off or lost at its edge.
+- A left-to-right translation made from an Arabic or Hebrew book turns its pages left to right.
 - The Save as PDF window keeps its buttons in a row across the top in books with vertical or right-to-left text.
-- The preview’s page-turn arrows follow the book’s Page Progression setting, and say which one is the next page.
+- The preview’s page-turn arrows follow the book’s Reading Direction, and say which one is the next page.
 
 ## [0.39.0] - 2026-12-31
 

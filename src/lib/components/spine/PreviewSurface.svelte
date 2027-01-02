@@ -1275,6 +1275,7 @@
       title: 'Print preview',
       doneMessage: PAGED_DONE,
       stylesheetHrefs: wrapped.hrefs,
+      vertical: wrapped.vertical,
       lang: wrapped.lang ?? undefined,
       print: printSettings,
       previewChrome: true,

@@ -1,6 +1,7 @@
 import { OPEN_RULES } from '../preview/script-policy.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { coverImageHref, buildPagedDocument } from './pdf-export.js';
+import { generateXHTMLDocument } from '../transform/xhtml-template.js';
 import type { ManifestItem } from '../epub/opf-utils.js';
 import type { PrintSettings } from '../services/settings/settings.service.js';
 
@@ -87,6 +88,32 @@ describe('buildPagedDocument text direction', () => {
   it('omits dir for a left-to-right book language', () => {
     const html = buildPagedDocument(['<section class="pdf-chapter">x</section>'], { lang: 'en' });
     expect(html).not.toContain('dir="rtl"');
+  });
+});
+
+describe('vertical text on its way to a PDF', () => {
+  const chapter = (vertical: boolean) =>
+    generateXHTMLDocument('<p>x</p>', {
+      title: 'x',
+      language: 'ja',
+      stylesheets: ['Styles/book.css'],
+      scripts: [],
+      vertical,
+    });
+
+  it('is taken from the chapter’s head, and goes ahead of the book’s stylesheets', () => {
+    const { section, hrefs, vertical } = chapterToSection(chapter(true))!;
+    expect(vertical).toBe(true);
+    const html = buildPagedDocument([section], { stylesheetHrefs: hrefs, vertical });
+    const style = html.indexOf('<style data-seed-writing-mode');
+    expect(style).toBeGreaterThan(-1);
+    expect(style).toBeLessThan(html.indexOf('book.css'));
+  });
+
+  it('is absent from other books', () => {
+    const { section, vertical } = chapterToSection(chapter(false))!;
+    expect(vertical).toBe(false);
+    expect(buildPagedDocument([section], { vertical })).not.toContain('data-seed-writing-mode');
   });
 });
 

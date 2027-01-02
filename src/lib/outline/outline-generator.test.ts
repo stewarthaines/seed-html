@@ -64,6 +64,16 @@ describe('OutlineGenerator nav language/direction', () => {
     );
     expect(doc.xhtmlContent).not.toContain('lang=');
   });
+
+  it('sets a vertical book’s contents vertically', async () => {
+    const make = (vertical: boolean) =>
+      OutlineGenerator.processUserContent('* Chapter One', mockPipeline(navBody), 'ws-1', {
+        language: 'ja',
+        vertical,
+      });
+    expect((await make(true)).xhtmlContent).toMatch(/<style[^>]*>html \{[^}]*vertical-rl/);
+    expect((await make(false)).xhtmlContent).not.toContain('<style');
+  });
 });
 
 describe('OutlineGenerator.generateFromSpine linear filtering', () => {
@@ -225,6 +235,18 @@ describe('OutlineGenerator.generateFromSpine page-list', () => {
     basePath: 'OEBPS',
     opfFileName: 'content.opf',
   };
+
+  it('sets a vertical book’s contents vertically', async () => {
+    const doc = await OutlineGenerator.generateFromSpine(
+      [spineItem('ch1', true)],
+      mockWorkspace(),
+      'ws-1',
+      pathInfo,
+      'ja',
+      { vertical: true }
+    );
+    expect(doc.xhtmlContent).toMatch(/<style[^>]*>html \{[^}]*vertical-rl/);
+  });
 
   it('writes no page-list for a book without page markers', async () => {
     const doc = await OutlineGenerator.generateFromSpine(

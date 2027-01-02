@@ -41,4 +41,9 @@ describe('pageProgression', () => {
     }
     expect(pageProgression(undefined, undefined)).toBe('');
   });
+
+  it('is right to left for vertical text, unless the setting says otherwise', () => {
+    expect(pageProgression('default', 'ja', true)).toBe('rtl');
+    expect(pageProgression('ltr', 'ja', true)).toBe('ltr');
+  });
 });

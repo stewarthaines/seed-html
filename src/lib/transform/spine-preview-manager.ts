@@ -18,7 +18,7 @@ import {
   serializeInnerXHTML,
   serializeElementAttributes,
 } from './xhtml-template.js';
-import { primaryLanguage } from '../epub/opf-utils.js';
+import { isVerticalBook, primaryLanguage } from '../epub/opf-utils.js';
 import { manifestHrefToPath } from '../epub/path-utils.js';
 import { DEFAULT_FXL_VIEWPORT, bookViewport, type FxlViewport } from '../epub/fixed-layout.js';
 import { readChapterMeta } from '../spine/chapter-metadata.js';
@@ -687,6 +687,7 @@ export class SpinePreviewManager {
       stylesheets,
       scripts,
       viewport,
+      vertical: isVerticalBook(workspace?.opf.metadata),
     };
   }
 

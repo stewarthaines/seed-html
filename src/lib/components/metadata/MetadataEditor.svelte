@@ -7,7 +7,8 @@
   import AdvancedFields from './AdvancedFields.svelte';
   import AccessibilityFields from './AccessibilityFields.svelte';
   import { customMetaCatalog } from '../../metadata/custom-meta-catalog.svelte.js';
-  import { RESERVED_PREFIXES } from '../../epub/opf-utils.js';
+  import { isVerticalBook, RESERVED_PREFIXES } from '../../epub/opf-utils.js';
+  import { readingDirection, readingDirectionUpdates } from '../../epub/reading-direction.js';
   import type { EPUBMetadata } from '../../epub';
   import type { CustomMetaEntry } from '../../epub/opf-utils.js';
 
@@ -20,7 +21,12 @@
     metadataService: MetadataService;
     /** Read-only EPUB: fields are shown but disabled (tabs still switch). */
     readOnly?: boolean;
-    onMetadataChanged?: (detail: { field: string; value: any }) => void;
+    onMetadataChanged?: (detail: {
+      field: string;
+      value: any;
+      /** The book went to or from vertical text, which every chapter carries. */
+      verticalChanged?: boolean;
+    }) => void;
     onFieldFocus?: (detail: { field: keyof EPUBMetadata | null }) => void;
     onTabFieldsChange?: (detail: { fields: string[] }) => void;
   }
@@ -65,6 +71,11 @@
 
     if (!workspace) return;
 
+    // Leaving the field reports its value too. Saving that would clear a page
+    // progression an imported vertical book set for itself.
+    if (field === 'readingDirection' && value === readingDirection(workspace.opf.metadata)) return;
+    const wasVertical = isVerticalBook(workspace.opf.metadata);
+
     // Validate field update before saving to workspace
     const updates = { [field]: value };
     const validationResults = metadataService.validateMetadataUpdates(updates);
@@ -77,7 +88,12 @@
     }
 
     try {
-      if (field === 'customMeta') {
+      if (field === 'readingDirection') {
+        workspace = await metadataService.updateMetadata(
+          workspace,
+          readingDirectionUpdates(workspace.opf.metadata, value)
+        );
+      } else if (field === 'customMeta') {
         // Writing a catalog field into a book that never declared its prefix:
         // carry the declaration the catalog captured at adoption time.
         const currentPrefixes = workspace.opf.metadata.customMetaPrefixes;
@@ -102,7 +118,11 @@
       }
 
       // Notify that metadata has changed
-      onMetadataChanged?.({ field, value });
+      onMetadataChanged?.({
+        field,
+        value,
+        verticalChanged: isVerticalBook(workspace.opf.metadata) !== wasVertical,
+      });
 
       error = null;
     } catch (err: any) {

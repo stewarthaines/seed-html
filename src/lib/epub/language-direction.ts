@@ -39,6 +39,10 @@ const RTL_LANGUAGE_SUBTAGS = new Set([
   'ckb', // Central Kurdish (Sorani)
 ]);
 
+/** Kindle's tag for how a book's lines run, and its value for vertical text. */
+export const WRITING_MODE_META = 'primary-writing-mode';
+export const VERTICAL_WRITING_MODE = 'vertical-rl';
+
 /**
  * Whether a BCP-47 language tag denotes a right-to-left script.
  */
@@ -57,13 +61,14 @@ export function isRtlLanguage(lang: string | null | undefined): boolean {
 /**
  * The direction a book's pages turn, as its spine declares it: the Page
  * Progression setting when one is chosen, otherwise `rtl` for a right-to-left
- * primary language. Empty when there is nothing to declare, which reading
+ * primary language or vertical text. Empty when there is nothing to declare, which reading
  * systems take as left to right.
  */
 export function pageProgression(
   setting: string | null | undefined,
-  language: string | null | undefined
+  language: string | null | undefined,
+  vertical = false
 ): string {
   if (setting && setting !== 'default') return setting;
-  return isRtlLanguage(language) ? 'rtl' : '';
+  return vertical || isRtlLanguage(language) ? 'rtl' : '';
 }

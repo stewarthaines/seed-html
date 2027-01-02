@@ -1,6 +1,6 @@
 # Vertical text: one setting, and PDFs that keep their text
 
-Status: PLAN (2027-01-02), reviewed by Fable and revised. Change 1 is built; change 2 is not started. Step 3 of support for other writing systems, after `process/RTL_PDF_AND_PREVIEW_ARROWS.md` (pull request 21), which it builds on.
+Status: PLAN (2027-01-02), reviewed by Fable and revised. Both changes are built. Step 3 of support for other writing systems, after `process/RTL_PDF_AND_PREVIEW_ARROWS.md` (pull request 21), which it builds on.
 
 ## What an author sees today
 
