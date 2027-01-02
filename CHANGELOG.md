@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A chapter heading with a line break is one line in the contents. A number above a title is joined to it with a colon, as in “1: The Storm”.
+- The contents and the PDF's page headers leave out the small readings beside a heading's words. They used to run on from the words.
+- A chapter heading with a line break shows in the PDF's page headers as it does in the contents.
+- The accessible PDF says when it leaves out emphasis dots.
 - A book open in two tabs no longer overwrites itself. The second tab shows it read-only, and **Edit here** moves the editing there.
 - Reloading a tab comes back to the book it had open, not the one opened last in another tab.
 - On an iPad, Read in Share opens the book. It used to do nothing.

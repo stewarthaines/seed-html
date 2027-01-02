@@ -7,14 +7,18 @@
 const NUMBER_LINE =
   /^(?:\S+ )?(?:\p{Nd}+|(?=[MDCLXVI])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))$/u;
 
+/** The readings beside words, and the brackets round them for where they can't be shown. */
+const READINGS = new Set(['rt', 'rp']);
+
 /** The heading's text, cut at each `<br>`; other white space is as a browser shows it. */
 function headingLines(heading: Element): string[] {
   const lines = [''];
   const walk = (node: Node) => {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.ELEMENT_NODE) {
-        if ((child as Element).localName === 'br') lines.push('');
-        else walk(child);
+        const { localName } = child as Element;
+        if (localName === 'br') lines.push('');
+        else if (!READINGS.has(localName)) walk(child);
       } else if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
         lines[lines.length - 1] += child.nodeValue ?? '';
       }
@@ -28,6 +32,7 @@ function headingLines(heading: Element): string[] {
 /**
  * The heading's text on one line. A number on a line of its own is joined to the
  * title with a colon ("1: The Storm"); any other line break becomes a space.
+ * Readings (`<rt>`) are left out, which would otherwise follow their words.
  */
 export function headingLabel(heading: Element): string {
   const [first = '', ...rest] = headingLines(heading);

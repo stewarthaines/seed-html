@@ -19,6 +19,7 @@ import type { WorkspaceService, WorkspaceState } from '../services/workspace/wor
 import type { PrintSettings } from '../services/settings/settings.service.js';
 import type { ManifestItem } from '../epub/opf-utils.js';
 import { isRtlLanguage } from '../epub/language-direction.js';
+import { headingLabel } from '../outline/heading-label.js';
 import {
   applyRules,
   newNonce,
@@ -278,7 +279,8 @@ export function chapterToSection(
   const titleText = doc.querySelector('head > title')?.textContent?.trim() || '';
   const heading =
     ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']
-      .map(tag => doc.querySelector(tag)?.textContent?.trim())
+      .map(tag => doc.querySelector(tag))
+      .map(found => (found ? headingLabel(found) : ''))
       .find(Boolean) || '';
   const explicitTitle = !!titleText && titleText !== idref;
   const title = explicitTitle ? titleText : heading || titleText;
