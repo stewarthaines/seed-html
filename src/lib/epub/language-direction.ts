@@ -53,3 +53,17 @@ export function isRtlLanguage(lang: string | null | undefined): boolean {
   }
   return RTL_LANGUAGE_SUBTAGS.has(subtags[0]);
 }
+
+/**
+ * The direction a book's pages turn, as its spine declares it: the Page
+ * Progression setting when one is chosen, otherwise `rtl` for a right-to-left
+ * primary language. Empty when there is nothing to declare, which reading
+ * systems take as left to right.
+ */
+export function pageProgression(
+  setting: string | null | undefined,
+  language: string | null | undefined
+): string {
+  if (setting && setting !== 'default') return setting;
+  return isRtlLanguage(language) ? 'rtl' : '';
+}

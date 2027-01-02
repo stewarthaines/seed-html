@@ -1,7 +1,7 @@
 # Local patch: `public/paged.polyfill.js` (Paged.js v0.4.3)
 
-The vendored Paged.js polyfill has **five local modifications**. If you ever
-re-download / upgrade `public/paged.polyfill.js`, re-apply all five (there is
+The vendored Paged.js polyfill has **six local modifications**. If you ever
+re-download / upgrade `public/paged.polyfill.js`, re-apply all six (there is
 also a banner comment at the top of that file pointing here).
 
 ## Patch 1: the print paper size
@@ -196,3 +196,33 @@ One mistyped rule in a book's stylesheet (`@media: screen { … }`, found 2026-1
 
 - The unreadable rule is dropped, not guessed at: its contents never apply in print, as they never apply on screen either.
 - Verify after re-applying: a page with `@media: screen { p { color: red } }` and an `@media print` rule paginates in Chrome and Firefox, with no error, and the print rule applies.
+
+## Patch 6: no `::first-letter` reset in a right-to-left book
+
+### The change
+
+Paged.js's base stylesheet unsets `::first-letter` styles in what continues from the page before, so that a drop cap isn't repeated there. Both selectors of that rule now start with `html:not([dir=rtl])`.
+
+Re-apply with:
+
+```bash
+python3 - <<'PY'
+p = "public/paged.polyfill.js"
+s = open(p, encoding="utf-8").read()
+a = ".pagedjs_pages > .pagedjs_page > .pagedjs_sheet > .pagedjs_pagebox > .pagedjs_area > div [data-split-from]"
+for old in (a + " > *::first-letter,", a + "::first-letter {"):
+    assert s.count(old) == 1
+    s = s.replace(old, "html:not([dir=rtl]) " + old)
+open(p, "w", encoding="utf-8").write(s)
+PY
+```
+
+### Why
+
+In Firefox (seen in 137), a paragraph with any `::first-letter` style, even one that changes nothing, doesn't wrap if its text mixes directions near its start: an Arabic sentence with a year, a bracketed number or a Latin word in it. Its text runs off the page in one line. On every page after the first, this rule gave that style to each paragraph that continued, so right-to-left books lost text there.
+
+### Scope / caveats
+
+- In a right-to-left book that styles `::first-letter` itself, a paragraph that runs over the page repeats its drop cap on the next one.
+- A paragraph of mixed Hebrew or Arabic in a left-to-right book still meets the Firefox fault where it continues over a page.
+- Verify after re-applying: `npm run test:storage` (`src/lib/pdf/rtl-pages.browser.test.ts`) passes in Firefox.

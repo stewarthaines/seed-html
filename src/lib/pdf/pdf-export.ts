@@ -25,7 +25,8 @@ import {
   OWN_SCRIPT_ATTR,
   type ScriptRules,
 } from '../preview/script-policy.js';
-import { translate } from '../i18n/index.js';
+import { get } from 'svelte/store';
+import { documentDirection, translate } from '../i18n/index.js';
 import printCss from '../../assets/universal/print.css?raw';
 import { pdfFontCss } from './pdf-fonts.js';
 import { BOOK_FRAME_PATH, isBookServingAvailable } from '../book-server/book-server.js';
@@ -152,6 +153,7 @@ const PRINT_TOOLBAR_CSS = `
   body { padding-top: 56px; }
   .pdf-export-bar {
     position: fixed; inset: 0 0 auto 0; z-index: 2147483647;
+    writing-mode: horizontal-tb !important; /* whatever the book's lines do */
     display: flex; align-items: center; gap: 12px;
     padding: 8px 16px; box-sizing: border-box;
     background: #1a1a1a; color: #fff;
@@ -165,7 +167,7 @@ const PRINT_TOOLBAR_CSS = `
   }
   .pdf-export-btn:active { background: #1d4ed8; }
   .pdf-export-hint { opacity: 0.85; }
-  .pdf-export-close { margin-left: auto; background: #3f3f3f; }
+  .pdf-export-close { margin-inline-start: auto; background: #3f3f3f; }
   .pdf-export-close:active { background: #2f2f2f; }
 }
 @media print {
@@ -397,6 +399,8 @@ export function buildPagedDocument(
         // rules, so anything added before pagination loses its styling.
         `try{var s=document.createElement('style');s.textContent=${jsonForXhtml(PRINT_TOOLBAR_CSS)};document.head.appendChild(s);` +
         `var b=document.createElement('div');b.className='pdf-export-bar';` +
+        // The bar is the app's, so it reads the app's way and not the book's.
+        `b.dir='${get(documentDirection)}';` +
         `var k=document.createElement('button');k.type='button';k.className='pdf-export-btn';` +
         `k.textContent=${jsonForXhtml(translate('Save as PDF'))};` +
         `k.addEventListener('click',function(){window.print();});b.appendChild(k);` +

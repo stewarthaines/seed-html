@@ -5,6 +5,7 @@
   import { randomUUID } from './lib/utils/uuid.js';
   import { workspaceOpfsPath } from './lib/plugins/contract.js';
   import { primaryLanguage } from './lib/epub/opf-utils.js';
+  import { pageProgression } from './lib/epub/language-direction.js';
   import { readValidationReport } from './lib/plugins/validation-report.js';
   import { addAgentMedia, checkAgentMedia } from './lib/import/agent-media.js';
   import { waitForPackageValidator } from './lib/plugins/package-validator.js';
@@ -2106,6 +2107,13 @@
   // PDF export is an HTTP-only feature (the vendored Paged.js polyfill is fetched
   // from the app origin; file:// can't load it), mirroring the axe-core a11y check.
   const canGeneratePdf = isHttpContext();
+
+  /** The direction the book's pages turn, as the packaged spine will declare it. */
+  const bookPageDirection = $derived.by((): 'ltr' | 'rtl' => {
+    const metadata = currentWorkspaceState?.opf?.metadata;
+    const declared = pageProgression(metadata?.pageProgressionDirection, primaryLanguage(metadata));
+    return declared === 'rtl' ? 'rtl' : 'ltr';
+  });
   // Same gate for "Package as READ.html": the vendored reader shell is fetched
   // from the app origin, unreachable from the file:// single-file build.
   const canPackageReadHtml = isHttpContext();
@@ -3176,6 +3184,7 @@
             isFixedLayout={currentWorkspaceState?.opf?.metadata?.renditionLayout ===
               'pre-paginated'}
             renditionViewport={currentWorkspaceState?.opf?.metadata?.renditionViewport}
+            pageDirection={bookPageDirection}
           />
         {:else if selectedSpineItemId}
           <!-- A chapter is open but its render hasn't arrived (a project just
