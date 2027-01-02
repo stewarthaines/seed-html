@@ -1,6 +1,6 @@
 # Right-to-left PDF, and page-turn arrows that follow the book
 
-Status: PLAN (2027-01-02), reviewed by Fable and revised, not started. Step 1 of support for other writing systems. Vertical text, sample books, and trying them on devices are later steps.
+Status: PLAN (2027-01-02), reviewed by Fable, revised, and built the same day. Step 1 of support for other writing systems. Vertical text, sample books, and trying them on devices are later steps.
 
 ## What an author sees today
 
@@ -32,7 +32,9 @@ html[dir='rtl'] .pagedjs_footnote_inner_content > * {
 
 The first rule fixes the pagination. It is `!important` because a book rule such as `[dir="rtl"] div { direction: rtl }` would otherwise bring the fault back. The second keeps the text as it is today: without it, footnotes, and imported chapters that don't name their language, would turn left to right.
 
-The print preview, Save as PDF and the accessible PDF all use `buildPagedDocument`, so all three are fixed together. The vendored Paged.js is not patched.
+The print preview, Save as PDF and the accessible PDF all use `buildPagedDocument`, so all three are fixed together.
+
+**Found while building: Firefox needed a change to Paged.js too.** Firefox (seen in 137) doesn't wrap a right-to-left line with a number or a Latin word in it when the paragraph has any `::first-letter` style, and Paged.js gives one to every paragraph carried over a page, to stop drop caps repeating. Text still ran off the page there. Patch 6 in `patches/paged.polyfill.md` leaves right-to-left books out of that rule. The cost is a repeated drop cap in a right-to-left book that uses them, where the paragraph runs over the page.
 
 **Tried already**, in Chromium, with the app's own `buildPagedDocument`:
 
@@ -57,11 +59,11 @@ This also changes a chapter whose language differs from its book's: an English c
 ## Tests
 
 - **Pagination, in a real browser.** The fault is in layout, so the unit suite cannot show it. A test in `src/lib/pdf/` builds an Arabic, a Hebrew and an English chapter of numbered words with `buildPagedDocument`, lets Paged.js run, and checks that there is more than one page, that every word appears once and in order, and that no text lies outside its page. It also covers footnotes, a chapter that doesn't name its language, and the book rule above. It must fail without the CSS.
-  - It joins `npm run test:storage`, by adding `pdf` to the `include` list in `vitest.config.storage.ts`, and runs in Chromium and Firefox.
+  - It joins `npm run test:storage`, by adding `pdf` to the `include` list in `vitest.config.storage.ts`, and runs in Chromium, Firefox and WebKit.
   - The test page needs a `<base href>` at the server's root, or Paged.js isn't found and the test hangs.
   - It writes the document as HTML with `document.write`, as the app does. Served as XHTML, Paged.js behaves differently.
 - **Page direction:** unit tests for the shared function (each setting, with a right-to-left and a left-to-right language) and for `buildReadDocument`. The existing spine tests must pass unchanged.
-- **Arrow labels:** a component test that the left button is "Next page" in a right-to-left book.
+- **Arrow buttons:** a browser test in `npm run test:plugins` that the left button is "Next page" in a right-to-left book and turns to it.
 
 ## Checks before the pull request
 
@@ -88,4 +90,4 @@ One branch and one pull request, with two commits that can be taken separately: 
 
 Verdict: approve with changes. It confirmed both causes and the approach. All of its required changes are in the plan above: the second CSS rule, the arrow labels, the details of the browser test, and the off-page warning, which the first draft widened and this one leaves out. `!important`, the three outcomes of the shared function, the re-rendering note and the wider account of mirrored margins also came from it.
 
-Not checked by either of us: Firefox and Safari, the accessible PDF from start to finish, and a footnote that splits across pages in a right-to-left book.
+Not checked in the review: Firefox and Safari (the browser test has since covered both engines), the accessible PDF from start to finish, and a footnote that splits across pages in a right-to-left book.
