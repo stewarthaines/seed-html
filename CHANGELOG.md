@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2027-01-02
+
 ### Added
 
 - Standard Novel, a new extension, sets a book like a classic novel: indented paragraphs, centred chapter headings, verse, and title, dedication, epigraph and copyright pages.
@@ -27,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In READ.html, a video or other page a book shows from the web waits until you enable the book's interactive features, and the reader now asks about it.
 - A link that opens a book from another website asks before importing it.
 - SEED.html opens only in a tab or window of its own. Inside another page's frame it shows a link instead.
-- SEED.html is a smaller download, by about 27KB, and adds less to a book that includes it.
+- SEED.html is a smaller download, by about 21KB, and adds less to a book that includes it.
 - Packaging a book with many pictures or recordings is quicker, uses less memory, and holds up the page for less time.
 - Reading Direction replaces Page Progression in the book's details. A book already marked as vertical for Kindle now turns its pages right to left.
 
