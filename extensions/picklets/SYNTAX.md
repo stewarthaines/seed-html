@@ -8,7 +8,7 @@ background 0,-28
 torso-2 0,118 > 0,132
 face-2 90,-11 turn 7.91 > 86,9 turn 0 pivot 72,131
 shadow 161,306 faded 0.58
-thumb 221,398 > 21,398
+thumb 221,398 > 21,398 drag
 text-2 -1,319 "This is a picklet."
 ```
 ````
@@ -62,6 +62,7 @@ thumb 500,690 > 0,690 drag "Drag to the left"
 - **Any straight way will do**: left, right, up, down or slanting. The end place decides.
 - **The reader takes hold of the picture itself**, or 44 by 44 pixels if it is smaller.
 - With `frames`, the picture being dragged still moves smoothly.
+- **It appears when it can be dragged**: it fades in just after the page opens, with anything pinned to it. Without scripts, and in print, it isn't there, so don't mark a picture the scene can't do without.
 - There is one on a page. It can't be `on` another picture.
 
 Without `drag`, the reader drags the 100 by 100 pixel square in the page's **bottom right corner**, 200 pixels to the left, and nothing is drawn there.
