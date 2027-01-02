@@ -272,6 +272,8 @@
 
     show(0);
     picklet.appendChild(thumb);
+    // The picture to drag appears now that it can be: picklets.css.
+    picklet.classList.add('picklet-ready');
   }
 
   function setUpAll() {

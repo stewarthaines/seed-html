@@ -19,6 +19,8 @@
  *
  * The picture marked `drag` has data-way, how far across and down the reader drags
  * it, then where it starts: "-455,0,475,671". Without one, picklets.js makes a place to drag in the corner.
+ * It and the pictures on it have the class picklet-held, which picklets.css hides
+ * until picklets.js is ready for a drag.
  *
  * A picture marked `onward` has data-onward, how far across or down it goes with each
  * drag, then where it starts: "0,100,10,-90". picklets.js repeats it end to end, so it never runs out.
@@ -53,6 +55,8 @@ function transformDOM(document, idref, ctx) {
     if (frames.length > 1) notes.push(`Line ${frames[1].line}: "frames" is here twice.`);
 
     let dragged = false;
+    const held = new Set(); // the names of the picture to drag and those on it
+    const drawn = [];
     for (const read of lines) {
       const { line, layer, error } = read;
       if (error) notes.push(`Line ${line}: ${error}.`);
@@ -85,7 +89,11 @@ function transformDOM(document, idref, ctx) {
         const way = pickletNotation.wayOf(layer);
         if (dragged) notes.push(`Line ${line}: another picture is already the one to drag.`);
         else if (way.error) notes.push(`Line ${line}: ${way.error}.`);
-        else img.setAttribute('data-way', `${way.x},${way.y},${layer.start.x},${layer.start.y}`);
+        else {
+          img.setAttribute('data-way', `${way.x},${way.y},${layer.start.x},${layer.start.y}`);
+          img.className = 'picklet-held';
+          held.add(layer.image);
+        }
         dragged = true;
       }
       if (layer.onward) {
@@ -94,6 +102,16 @@ function transformDOM(document, idref, ctx) {
         else img.setAttribute('data-onward', `${way.x},${way.y},${layer.start.x},${layer.start.y}`);
       }
       picklet.append(img);
+      drawn.push({ img, layer });
+    }
+    // A picture can be on one that is itself on the thumb, whatever the order of the lines.
+    for (let before = -1; before !== held.size; ) {
+      before = held.size;
+      for (const { img, layer } of drawn) {
+        if (!held.has(layer.on)) continue;
+        img.className = 'picklet-held';
+        held.add(layer.image);
+      }
     }
 
     if (next) {
