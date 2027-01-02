@@ -301,6 +301,15 @@ export function chapterToSection(
 }
 
 /**
+ * Marks a book with vertical text, for the rules in print.css that keep its
+ * pages upright. Reads what the stylesheets came to, so it works for a book's
+ * own CSS and for an imported book. Paged.js runs it before it cuts any page.
+ */
+const MARK_VERTICAL =
+  `var m=getComputedStyle(document.body).writingMode;` +
+  `if(m.indexOf('vertical')===0)document.documentElement.setAttribute('data-seed-vertical',m);`;
+
+/**
  * Build the full Paged.js master document from already-serialized `pdf-chapter`
  * sections: the print.css baseline first (overridable page geometry, page
  * numbers, chapter breaks), then the book's own stylesheets, then the Paged.js
@@ -424,7 +433,7 @@ export function buildPagedDocument(
       `_h.paginated({idref:${jsonForXhtml(previewBridge.idref)},document:document});}catch(e){}`
     : '';
   const inject =
-    `<script${ownAttr}>window.PagedConfig={auto:true,after:function(){` +
+    `<script${ownAttr}>window.PagedConfig={auto:true,before:function(){${MARK_VERTICAL}},after:function(){` +
     `try{document.querySelectorAll('.pagedjs_margin').forEach(function(el){el.setAttribute('aria-hidden','true');});}catch(e){}` +
     `${paginatedCall}${afterTail}}};</script>` +
     `<script${ownAttr} src="${pagedSrc}"></script>`;

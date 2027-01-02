@@ -121,3 +121,52 @@ html[dir='rtl'] .pagedjs_page_content > div,
 html[dir='rtl'] .pagedjs_footnote_inner_content > * {
   direction: rtl;
 }
+
+/*
+  Vertical text. Set on the root or the body, it would also turn Paged.js's page
+  boxes on their side, and the text would run off the paper. buildPagedDocument
+  marks such a book before paging starts: the boxes stay horizontal and only the
+  text area is vertical, so what doesn't fit goes on below it, where Paged.js
+  looks. `!important`, for the same reason as above.
+*/
+html[data-seed-vertical],
+html[data-seed-vertical] body,
+html[data-seed-vertical] :is(.pagedjs_pages, .pagedjs_page, .pagedjs_sheet, .pagedjs_pagebox),
+html[data-seed-vertical] .pagedjs_pagebox > *,
+html[data-seed-vertical] [class*='pagedjs_margin'],
+html[data-seed-vertical] :is(.pagedjs_footnote_content, .pagedjs_footnote_inner_content) {
+  writing-mode: horizontal-tb !important;
+}
+html[data-seed-vertical] .pagedjs_page_content {
+  --seed-text-width: calc(
+    var(--pagedjs-pagebox-width) - var(--pagedjs-margin-left) - var(--pagedjs-margin-right)
+  );
+  --seed-text-height: calc(
+    var(--pagedjs-pagebox-height) - var(--pagedjs-margin-top) - var(--pagedjs-margin-bottom)
+  );
+  writing-mode: vertical-rl !important;
+  column-width: var(--seed-text-height) !important;
+  /* Given outright: WebKit would take the window's height. */
+  height: calc(var(--seed-text-height) - var(--pagedjs-footnotes-height)) !important;
+}
+html[data-seed-vertical='vertical-lr'] .pagedjs_page_content {
+  writing-mode: vertical-lr !important;
+}
+
+/*
+  A picture as wide as the page is, with the space round its paragraph, wider
+  than the page: it never fits, and Chrome then prints the text after it twice.
+*/
+html[data-seed-vertical] .pdf-chapter :is(img, svg) {
+  max-width: calc(var(--seed-text-width) - 4em) !important;
+  max-height: var(--seed-text-height) !important;
+}
+:where(html[data-seed-vertical]) img {
+  object-fit: contain;
+}
+
+html[data-seed-vertical] section.pdf-cover {
+  writing-mode: horizontal-tb;
+  inline-size: var(--seed-text-width);
+  block-size: var(--seed-text-height);
+}
