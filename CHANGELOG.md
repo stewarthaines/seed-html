@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A book open in two tabs no longer overwrites itself. The second tab shows it read-only, and **Edit here** moves the editing there.
 - Reloading a tab comes back to the book it had open, not the one opened last in another tab.
 - On an iPad, Read in Share opens the book. It used to do nothing.
+- On an iPad, the top bar no longer ends up under Safari's toolbar.
 - In a long book, switching chapters is much quicker and the chapter list appears sooner.
 - On an iPad, the accessible PDF of a book with a cover no longer stops with “An image in the book could not be read.”
 - MIDI note entry keeps its connection to your keyboard when you close the panel or change chapters.
