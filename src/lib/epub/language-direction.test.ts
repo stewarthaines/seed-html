@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isRtlLanguage } from './language-direction.js';
+import { isRtlLanguage, pageProgression } from './language-direction.js';
 
 describe('isRtlLanguage', () => {
   it('detects common RTL languages by primary subtag', () => {
@@ -25,5 +25,20 @@ describe('isRtlLanguage', () => {
     for (const tag of ['en', 'de', 'en-US', 'zh-Hant', 'ja', '', undefined, null]) {
       expect(isRtlLanguage(tag), String(tag)).toBe(false);
     }
+  });
+});
+
+describe('pageProgression', () => {
+  it('follows the setting when one is chosen', () => {
+    expect(pageProgression('rtl', 'ja')).toBe('rtl');
+    expect(pageProgression('ltr', 'ar')).toBe('ltr');
+  });
+
+  it('follows the language when the setting is Default or absent', () => {
+    for (const setting of ['default', '', undefined, null]) {
+      expect(pageProgression(setting, 'he'), String(setting)).toBe('rtl');
+      expect(pageProgression(setting, 'en'), String(setting)).toBe('');
+    }
+    expect(pageProgression(undefined, undefined)).toBe('');
   });
 });

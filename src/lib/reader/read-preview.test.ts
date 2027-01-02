@@ -11,6 +11,7 @@ const base = {
   sectionSize: 4321,
   flow: 'paginated' as const,
   maxColumnCount: '2' as const,
+  pageDirection: 'ltr' as const,
   doneMessage: 'preview-read',
   relocateMessage: 'preview-read-relocate',
 };
@@ -57,10 +58,11 @@ describe('buildReadDocument', () => {
     expect(doc).toContain('view.close()');
   });
 
-  it('derives page direction from the language', () => {
-    expect(buildReadDocument({ ...base, lang: 'he' })).toContain('dir: "rtl"');
-    expect(buildReadDocument({ ...base, lang: 'de' })).toContain('dir: "ltr"');
-    expect(buildReadDocument(base)).toContain('dir: "ltr"');
+  it('turns pages as the book does, whatever the chapter’s language', () => {
+    const vertical = buildReadDocument({ ...base, lang: 'ja', pageDirection: 'rtl' });
+    expect(vertical).toContain('dir: "rtl"');
+    expect(vertical).toContain('language: "ja"');
+    expect(buildReadDocument({ ...base, lang: 'he' })).toContain('dir: "ltr"');
   });
 
   it('always posts the done message, success or failure', () => {
