@@ -1,11 +1,13 @@
 /**
- * Right-to-left books in the paginated document. Paged.js finds a page's end by
+ * Right-to-left and vertical books in the paginated document. Paged.js finds a page's end by
  * text landing to the right of it, so a right-to-left page box never ended and
  * the rest of the chapter was laid out past its left edge. Only real layout
- * shows it. The print window's own toolbar keeps clear of the book's direction
+ * shows it. Vertical text turned the page boxes themselves on their side, so its
+ * tests measure against the sheet of paper. The print window's own toolbar keeps clear of the book's direction
  * too. Run with `npm run test:storage`.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describePages } from './page-description.js';
 import { buildPagedDocument } from './pdf-export.js';
 
 const DONE = 'rtl-pages-done';
@@ -68,8 +70,24 @@ function section(body: string, attributes = ''): string {
   return `<section class="pdf-chapter"${attributes}>${body}</section>`;
 }
 
+/**
+ * As the app does on the way to the print window: the document is parsed as
+ * XHTML, written out again and read as HTML. A `>` in its <style> comes out as
+ * `&gt;`, and the browser drops that rule.
+ */
+function throughXhtml(source: string): string {
+  const parsed = new DOMParser().parseFromString(source, 'application/xhtml+xml');
+  const error = parsed.querySelector('parsererror');
+  if (error) throw new Error(error.textContent ?? 'not well-formed');
+  return new XMLSerializer().serializeToString(parsed);
+}
+
 /** Paginate as the app does: written into a frame as HTML, then a message. */
-async function paginate(sections: string[], lang: string, bookCss = ''): Promise<Paged> {
+async function layOut(
+  sections: string[],
+  lang: string,
+  bookCss: string
+): Promise<HTMLIFrameElement> {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'width: 900px; height: 1200px';
   document.body.append(frame);
@@ -84,15 +102,22 @@ async function paginate(sections: string[], lang: string, bookCss = ''): Promise
   });
   doc.open();
   doc.write(
-    buildPagedDocument(sections, {
-      lang,
-      doneMessage: DONE,
-      headExtra: bookCss ? `<style>${bookCss}</style>` : '',
-    })
+    throughXhtml(
+      buildPagedDocument(sections, {
+        lang,
+        doneMessage: DONE,
+        headExtra: bookCss ? `<style>${bookCss}</style>` : '',
+      })
+    )
   );
   doc.close();
   await done;
+  return frame;
+}
 
+async function paginate(sections: string[], lang: string, bookCss = ''): Promise<Paged> {
+  const frame = await layOut(sections, lang, bookCss);
+  const doc = frame.contentDocument!;
   const contents = Array.from(doc.querySelectorAll('.pagedjs_page_content'));
   const words: number[] = [];
   const outside: string[] = [];
@@ -143,11 +168,13 @@ describe('the print window’s toolbar', () => {
     const doc = frame.contentDocument!;
     doc.open();
     doc.write(
-      buildPagedDocument([section('<main><p>x</p></main>')], {
-        lang,
-        afterMode: 'print-button',
-        headExtra: `<style>${bookCss}</style>`,
-      })
+      throughXhtml(
+        buildPagedDocument([section('<main><p>x</p></main>')], {
+          lang,
+          afterMode: 'print-button',
+          headExtra: `<style>${bookCss}</style>`,
+        })
+      )
     );
     doc.close();
     const bar = await vi.waitFor(
@@ -207,5 +234,176 @@ describe('pages of a right-to-left book', () => {
       '[dir="rtl"] div { direction: rtl; }'
     );
     expectWhole(result);
+  });
+});
+
+/** What is wrong with the pages of a vertical book, measured against the paper. */
+interface Sheets {
+  pages: number;
+  numbers: number[];
+  /** Pages whose text area isn't upright and on the paper. */
+  sideways: number[];
+  /** Pages with text drawn off the paper. */
+  offPaper: number[];
+  images: { left: number; top: number; width: number; height: number }[];
+  frame: HTMLIFrameElement;
+}
+
+function within(rect: DOMRect, box: DOMRect): boolean {
+  return (
+    rect.left >= box.left - 1 &&
+    rect.right <= box.right + 1 &&
+    rect.top >= box.top - 1 &&
+    rect.bottom <= box.bottom + 1
+  );
+}
+
+async function verticalSheets(body: string, bookCss: string, cover = ''): Promise<Sheets> {
+  const frame = await layOut(
+    [...(cover ? [cover] : []), section(body, ' lang="ja"')],
+    'ja',
+    bookCss
+  );
+  const doc = frame.contentDocument!;
+  const result: Omit<Sheets, 'numbers'> = {
+    pages: 0,
+    sideways: [],
+    offPaper: [],
+    images: [],
+    frame,
+  };
+  let text = '';
+  doc.querySelectorAll('.pagedjs_page').forEach((page, index) => {
+    result.pages++;
+    const paper = page.getBoundingClientRect();
+    const content = page.querySelector('.pagedjs_page_content')!;
+    const box = content.getBoundingClientRect();
+    if (box.width >= box.height || !within(box, paper)) result.sideways.push(index + 1);
+    const walker = doc.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    const range = doc.createRange();
+    let off = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      text += node.textContent;
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.width > 0 && rect.height > 0 && !within(rect, paper)) off = true;
+      }
+    }
+    if (off) result.offPaper.push(index + 1);
+    content.querySelectorAll('img').forEach(img => {
+      const { left, top, width, height } = img.getBoundingClientRect();
+      result.images.push({ left: left - paper.left, top: top - paper.top, width, height });
+      if (!within(img.getBoundingClientRect(), paper)) result.offPaper.push(index + 1);
+    });
+  });
+  // A number may run on to the next page, with the hyphen Paged.js puts there.
+  const numbers = Array.from(text.replace(/\u2011/g, '').matchAll(/1\d{4}/g), m => Number(m[0]));
+  return { ...result, numbers };
+}
+
+function expectUpright(result: Sheets, count: number): void {
+  expect(result.pages).toBeGreaterThan(1);
+  expect(result.sideways).toEqual([]);
+  expect(result.offPaper).toEqual([]);
+  expect(result.numbers).toEqual(Array.from({ length: count }, (_, i) => 10000 + i));
+}
+
+/** Sentences, each ending in the next number from 10000. */
+function sentences(): { take: (count: number) => string; total: () => number } {
+  let next = 10000;
+  return {
+    take: count =>
+      Array.from(
+        { length: count },
+        () => `これは縦書きの見本で、行は右から左へ進みます。${next++}`
+      ).join(''),
+    total: () => next - 10000,
+  };
+}
+
+const many = (count: number, item: () => string): string =>
+  Array.from({ length: count }, item).join('');
+
+const picture = (width: number, height: number): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%"/></svg>`
+  )}`;
+
+describe('pages of a vertical book', () => {
+  it.each([
+    ['html', 'vertical-rl'],
+    ['body', 'vertical-rl'],
+    ['html', 'vertical-lr'],
+  ])('set on %s as %s, keep their text on the paper, in order', async (element, mode) => {
+    const { take, total } = sentences();
+    const body =
+      `<main><h1>見本</h1>${many(6, () => `<p>${take(3)}</p>`)}<p>${take(90)}</p>` +
+      `<ol>${many(20, () => `<li>${take(1)}</li>`)}</ol></main>`;
+    const result = await verticalSheets(body, `${element} { writing-mode: ${mode}; }`);
+    expectUpright(result, total());
+    const paragraph = result.frame.contentDocument!.querySelector('.pagedjs_page_content p')!;
+    expect(result.frame.contentWindow!.getComputedStyle(paragraph).writingMode).toBe(mode);
+  });
+
+  it('holds when a book sets the writing mode of every box', async () => {
+    const { take, total } = sentences();
+    const result = await verticalSheets(
+      `<main>${many(30, () => `<p>${take(3)}</p>`)}</main>`,
+      'html, body, div, section, main { writing-mode: vertical-rl; }'
+    );
+    expectUpright(result, total());
+  });
+
+  it('fit their pictures, and keep a small one its own size', async () => {
+    const { take, total } = sentences();
+    const body =
+      `<main><p>${take(3)}<img class="glyph" src="${picture(400, 400)}" alt="" /></p>` +
+      `<p><img src="${picture(1600, 400)}" alt="" /></p><p>${take(20)}</p>` +
+      `<p><img src="${picture(400, 1600)}" alt="" /></p><p>${take(20)}</p></main>`;
+    const result = await verticalSheets(
+      body,
+      'html { writing-mode: vertical-rl; } .glyph { width: 16px; }'
+    );
+    expectUpright(result, total());
+    const [glyph, wide, tall] = result.images;
+    expect([glyph.width, glyph.height]).toEqual([16, 16]);
+    expect(wide.width / wide.height).toBeCloseTo(4, 0);
+    expect(tall.height / tall.width).toBeCloseTo(4, 0);
+  });
+
+  it('fill the cover page with the cover', async () => {
+    const { take, total } = sentences();
+    const result = await verticalSheets(
+      `<main>${many(20, () => `<p>${take(3)}</p>`)}</main>`,
+      'html { writing-mode: vertical-rl; }',
+      `<section class="pdf-cover"><img src="${picture(1600, 2400)}" alt="" /></section>`
+    );
+    expectUpright(result, total());
+    const paper = result.frame.contentDocument!.querySelector('.pagedjs_page')!;
+    const { width, height } = paper.getBoundingClientRect();
+    const [cover] = result.images;
+    expect(Math.abs(cover.left) + Math.abs(cover.top)).toBeLessThan(2);
+    expect(Math.abs(cover.width - width) + Math.abs(cover.height - height)).toBeLessThan(3);
+  });
+
+  it('are named as left out of the accessible PDF', async () => {
+    const frame = await layOut(
+      [section('<main><p>これは見本です。</p></main>', ' lang="ja"')],
+      'ja',
+      'html { writing-mode: vertical-rl; }'
+    );
+    const { problems } = describePages(frame.contentDocument!, { title: '見本' });
+    expect(problems).toContain('writing-mode: vertical-rl');
+  });
+
+  // Firefox doesn't divide a vertical table between pages.
+  it.skipIf(navigator.userAgent.includes('Firefox'))('divide a long table', async () => {
+    const { take, total } = sentences();
+    const rows = many(30, () => `<tr><td>${take(1)}</td><td>${take(1)}</td></tr>`);
+    const result = await verticalSheets(
+      `<main><table>${rows}</table><p>${take(3)}</p></main>`,
+      'html { writing-mode: vertical-rl; }'
+    );
+    expectUpright(result, total());
   });
 });
