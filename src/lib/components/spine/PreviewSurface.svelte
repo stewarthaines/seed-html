@@ -107,6 +107,7 @@
     previewIncludeHead = DEFAULT_PREVIEW.includeHead,
     isFixedLayout = false,
     renditionViewport = undefined,
+    pageDirection = 'ltr',
     onSavePreviewData = undefined,
     getPagedStartPage = undefined,
   }: {
@@ -189,6 +190,8 @@
     /** rendition:viewport string ("width=W, height=H") — drives the fixed-layout
      *  page box in the device presets. Defaults apply when absent or invalid. */
     renditionViewport?: string;
+    /** The direction the book's pages turn, for the reader engine. */
+    pageDirection?: 'ltr' | 'rtl';
     /** Persist per-chapter data a preview head.xml script saved via `window.seed`
      *  (process/PREVIEW_BRIDGE.md). The app owns the path (built from `idref`);
      *  the iframe supplies only the slot + text. */
@@ -294,6 +297,7 @@
   // include/editing head.xml marks the preview stale when auto-update is off.
   let renderedHead = '';
   let renderedScriptsKey = '';
+  let renderedPageDirection: 'ltr' | 'rtl' = 'ltr';
   let printSafetyTimer: ReturnType<typeof setTimeout> | undefined;
   // Page index to restore after Paged.js finishes repaginating (same-chapter
   // re-render only); consumed by the PAGED_DONE handler.
@@ -547,6 +551,7 @@
     void device;
     const content = xhtmlContent;
     const chapter = chapterId;
+    const turns = pageDirection;
     const type = typeOfDeviceId(device);
     const auto = previewAutoUpdate[type];
     // Track the head config so toggling include / editing head.xml re-runs this.
@@ -580,7 +585,8 @@
       device !== renderedDevice ||
       scriptsKey !== renderedScriptsKey ||
       type !== renderedType ||
-      engine !== renderedEngine;
+      engine !== renderedEngine ||
+      (engine === 'foliate' && turns !== renderedPageDirection);
     if (firstOrSwitch || auto) {
       // untrack: renderNow reads state this effect must NOT depend on — the
       // read preview's page indicator ($state updated by every relocate
@@ -1214,6 +1220,7 @@
     renderedDevice = device;
     renderedHead = currentWantHead();
     renderedScriptsKey = scriptsKey;
+    renderedPageDirection = pageDirection;
     previewStale = false;
   }
 
@@ -1461,7 +1468,7 @@
     // (when the READ.html includeHead toggle is on) rides inside it.
     const section = heldSection(withPreviewHead(content), iframeDoc, served !== null);
     const sectionContent = section.html;
-    // Language for foliate's metadata + page-progression direction.
+    // The chapter's own language, for foliate's metadata.
     const lang = chapterToSection(content, chapterId ?? undefined)?.lang ?? undefined;
 
     closeFoliateView();
@@ -1496,6 +1503,7 @@
       // The Single override only exists on the fill-size READ.html entry.
       maxColumnCount: device === 'read' ? readColumns : '2',
       lang,
+      pageDirection,
       doneMessage: READ_DONE,
       relocateMessage: READ_RELOCATE,
       // Reader simulation from the first paint (theme, device base font).
