@@ -4,7 +4,7 @@
  * The ACTIVE language always lives in `SOURCE/text/`; every inactive language
  * lives under `SOURCE/locale/<tag>/text/` (a mirror of the active tree) plus a
  * `meta.json` carrying the language-bearing OPF fields that travel with a
- * switch (title, title file-as, description). Switching language is a
+ * switch (title, title file-as, description, reading direction). Switching language is a
  * journaled, move-based swap of the two trees: each file exists in exactly one
  * of the two locations at any moment, so an interrupted swap is resumed
  * deterministically from the journal plus a directory listing on next load.
@@ -21,7 +21,13 @@
  */
 
 import type { FileStorageAPI } from '../storage/index.js';
-import type { EPUBMetadata } from '../epub/opf-utils.js';
+import { primaryLanguage, type EPUBMetadata } from '../epub/opf-utils.js';
+import {
+  directionInLanguage,
+  editionDirection,
+  readingDirectionUpdates,
+  type ReadingDirection,
+} from '../epub/reading-direction.js';
 
 /** Directory (workspace-relative) that holds inactive-language editions. */
 export const LOCALE_PREFIX = 'SOURCE/locale/';
@@ -36,6 +42,8 @@ export interface TranslationMeta {
   title?: string;
   titleFileAs?: string;
   description?: string;
+  /** Absent from editions stored before it was kept. */
+  readingDirection?: ReadingDirection;
 }
 
 /**
@@ -85,12 +93,13 @@ function assertSafeTag(tag: string): void {
   }
 }
 
-/** The swap-relevant fields of the current OPF metadata (non-empty values only). */
+/** The swap-relevant fields of the current OPF metadata (non-empty text only). */
 export function translationMetaFrom(metadata: Partial<EPUBMetadata>): TranslationMeta {
   const meta: TranslationMeta = {};
   if (metadata.title?.trim()) meta.title = metadata.title;
   if (metadata.titleFileAs?.trim()) meta.titleFileAs = metadata.titleFileAs;
   if (metadata.description?.trim()) meta.description = metadata.description;
+  meta.readingDirection = editionDirection(metadata);
   return meta;
 }
 
@@ -112,11 +121,24 @@ export function swapMetadataUpdates(
       : [];
   const rest = existing.filter(tag => tag !== toTag);
   if (fromTag && !rest.includes(fromTag)) rest.push(fromTag);
-  const updates: Partial<EPUBMetadata> = { language: [toTag, ...rest] };
+  const direction =
+    incoming?.readingDirection ?? directionInLanguage(editionDirection(metadata), toTag);
+  const updates: Partial<EPUBMetadata> = {
+    language: [toTag, ...rest],
+    ...readingDirectionUpdates(metadata, direction),
+  };
   if (incoming?.title !== undefined) updates.title = incoming.title;
   if (incoming?.titleFileAs !== undefined) updates.titleFileAs = incoming.titleFileAs;
   if (incoming?.description !== undefined) updates.description = incoming.description;
   return updates;
+}
+
+/** The OPF updates for a new edition in `tag`, made from the active one. */
+export function newEditionUpdates(
+  metadata: Partial<EPUBMetadata>,
+  tag: string
+): Partial<EPUBMetadata> {
+  return swapMetadataUpdates(metadata, tag, primaryLanguage(metadata), null);
 }
 
 /** Language tags with a stored edition under SOURCE/locale/, sorted. */

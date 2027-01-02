@@ -274,7 +274,11 @@ export class EnhancedAppState {
       this.isLoading = true;
       this.errorMessage = null;
 
-      // Step 1: Create empty workspace
+      // Step 1: Generate sample content data (no file I/O). First, so that a
+      // language it refuses doesn't leave an empty book behind.
+      const sampleContentData = await this.contentService.generateSampleContentData(language);
+
+      // Step 2: Create empty workspace
       const workspace = await this.workspaceService.createWorkspace({
         title,
         language: [language],
@@ -285,9 +289,6 @@ export class EnhancedAppState {
         // to imported books.
         contributor: [{ name: `SEED.html v${__VERSION__}`, roles: ['bkp'] }],
       });
-
-      // Step 2: Generate sample content data (pure function - no file I/O)
-      const sampleContentData = await this.contentService.generateSampleContentData(language);
 
       // Step 3: Populate workspace with sample content (file I/O operation)
       const populatedWorkspace = await this.workspaceService.populateWithContent(

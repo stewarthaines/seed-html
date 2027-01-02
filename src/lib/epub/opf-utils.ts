@@ -7,7 +7,12 @@
 
 /// <reference lib="dom" />
 
-import { isRtlLanguage, pageProgression } from './language-direction.js';
+import {
+  isRtlLanguage,
+  pageProgression,
+  VERTICAL_WRITING_MODE,
+  WRITING_MODE_META,
+} from './language-direction.js';
 
 // Injected at build time from package.json (vite define); see vite.config.ts.
 declare const __VERSION__: string;
@@ -413,6 +418,19 @@ export function getCustomMetaValue(
   syntax: CustomMetaSyntax
 ): string | undefined {
   return list?.find(e => e.syntax === syntax && e.key === key)?.value;
+}
+
+/**
+ * Whether the book's text is vertical. Never in a fixed-layout book, whose
+ * pages are placed by hand.
+ */
+export function isVerticalBook(
+  metadata: Partial<Pick<EPUBMetadata, 'customMeta' | 'renditionLayout'>> | undefined
+): boolean {
+  return (
+    metadata?.renditionLayout !== 'pre-paginated' &&
+    getCustomMetaValue(metadata?.customMeta, WRITING_MODE_META, 'name') === VERTICAL_WRITING_MODE
+  );
 }
 
 /**
@@ -1213,9 +1231,13 @@ export class OPFUtils {
     xml += `\n  </manifest>`;
 
     // Spine page-progression-direction: honour an explicit choice from Metadata;
-    // otherwise default to rtl for right-to-left-language books (and omit it
+    // otherwise default to rtl for right-to-left and vertical books (and omit it
     // entirely for ltr/unset, letting the reading system decide).
-    const progression = pageProgression(metadata.pageProgressionDirection, languageTags[0]);
+    const progression = pageProgression(
+      metadata.pageProgressionDirection,
+      languageTags[0],
+      isVerticalBook(metadata)
+    );
     if (progression) {
       xml += `\n  <spine page-progression-direction="${escapeXML(progression)}">`;
     } else {

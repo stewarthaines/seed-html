@@ -59,6 +59,7 @@
   import { measurePreviewWrite } from '$lib/preview/patch-measure';
   import { planPatch } from '$lib/preview/patch-plan';
   import { swapStylesheets } from '$lib/preview/stylesheet-swap';
+  import { scrollBodyFromRight } from '$lib/preview/body-scroll';
   import { applyPatch, mapWrittenDocument, type NodeMap } from '$lib/preview/patch-apply';
   import {
     isFillDevice,
@@ -440,6 +441,8 @@
   let pendingScrollRestore: {
     anchor: { element: Element | null; id: string | null; offset: number } | null;
     fallbackScrollTop: number;
+    /** Pages that start at their right edge scroll their body sideways. */
+    bodyScrollLeft: number;
   } | null = $state(null);
 
   // Written documents handled by handleIframeLoad, keyed by their <body> (the
@@ -1050,7 +1053,11 @@
       const scrollAnchor = scrollTop > 0 ? findScrollAnchor(iframeDoc) : null;
 
       // Store scroll restoration data for when the content loads
-      pendingScrollRestore = { anchor: scrollAnchor, fallbackScrollTop: scrollTop };
+      pendingScrollRestore = {
+        anchor: scrollAnchor,
+        fallbackScrollTop: scrollTop,
+        bodyScrollLeft: chapterId === renderedChapterId ? (iframeDoc.body?.scrollLeft ?? 0) : 0,
+      };
 
       // Update content (preserves XHTML and blob URLs)
       closeFoliateView(); // leaving the READ.html device: mandatory teardown
@@ -1275,6 +1282,7 @@
       title: 'Print preview',
       doneMessage: PAGED_DONE,
       stylesheetHrefs: wrapped.hrefs,
+      vertical: wrapped.vertical,
       lang: wrapped.lang ?? undefined,
       print: printSettings,
       previewChrome: true,
@@ -2076,6 +2084,9 @@
       // iframe holds the wrapper (the chapter lives in foliate's nested
       // section iframe — phase B of FOLIATE_UNIFIED_PREVIEW.md migrates them).
       if (!usesFoliate(device)) setupIframeInteractivity(iframeDoc);
+      if (iframeDoc.body && engineOfDevice(device) === 'raw' && !fxlActive) {
+        scrollBodyFromRight(iframeDoc);
+      }
 
       // Device re-key rebuilt the iframe (fresh Window): the parent re-loads +
       // re-instruments the screen reader preview when its panel is open.
@@ -2120,6 +2131,7 @@
         pendingScrollRestore = null;
         requestAnimationFrame(() => {
           restoreScrollPosition(iframeDoc, restore.anchor, restore.fallbackScrollTop);
+          if (iframeDoc.body) iframeDoc.body.scrollLeft = restore.bodyScrollLeft;
         });
       }
 

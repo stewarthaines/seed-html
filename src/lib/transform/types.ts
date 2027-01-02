@@ -20,4 +20,6 @@ export interface ChapterMetadata {
    * rendition:viewport; omitted for reflowable content.
    */
   viewport?: string;
+  /** The book's text is vertical (its Reading Direction). */
+  vertical?: boolean;
 }

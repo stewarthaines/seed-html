@@ -5,8 +5,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Project-Id-Version: SEED.html\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01\n"
-"PO-Revision-Date: 2027-01-01\n"
+"POT-Creation-Date: 2027-01-02\n"
+"PO-Revision-Date: 2027-01-02\n"
 "Language: de\n"
 "Language-Team: \n"
 "Last-Translator: Claude (machine first pass)\n"
@@ -725,6 +725,10 @@ msgstr "Automatisch aus dem Ordnernamen ausgefüllt"
 #: plugins/publish-to-remote/src/components/ConfigureForm.svelte
 msgid "Auto-filled from URL"
 msgstr "Automatisch aus der URL ausgefüllt"
+
+#: src/lib/components/metadata/BasicInfoFields.svelte
+msgid "Automatic"
+msgstr "Automatisch"
 
 #: src/lib/components/metadata/CustomMetaSection.svelte
 msgid "Automatic: {id}"
@@ -1516,7 +1520,6 @@ msgstr "Schrift verkleinern"
 msgid "dedication"
 msgstr "Widmung"
 
-#: src/lib/components/metadata/BasicInfoFields.svelte
 #: src/lib/components/settings/GeneratorSettings.svelte
 msgid "Default"
 msgstr "Standard"
@@ -4060,10 +4063,6 @@ msgstr "Seitenumbruch"
 msgid "page list"
 msgstr "Seitenliste"
 
-#: src/lib/components/metadata/BasicInfoFields.svelte
-msgid "Page Progression"
-msgstr "Seitenfortschritt"
-
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Page size"
 msgstr "Seitengröße"
@@ -4473,6 +4472,10 @@ msgstr "Leselink (optional)"
 #: src/lib/components/outline/OutlineView.svelte
 msgid "Reading apps open your book here the first time."
 msgstr ""
+
+#: src/lib/components/metadata/BasicInfoFields.svelte
+msgid "Reading Direction"
+msgstr "Leserichtung"
 
 #: src/lib/components/spine/PreviewPane.svelte
 msgid "Reading flow"
@@ -5823,6 +5826,10 @@ msgstr "Wert:Beschriftung, Wert:Beschriftung"
 #: src/lib/components/shell/AboutDialog.svelte
 msgid "Version"
 msgstr "Version"
+
+#: src/lib/components/metadata/BasicInfoFields.svelte
+msgid "Vertical"
+msgstr "Vertikal"
 
 #: src/lib/navigation/views/SettingsView.svelte
 msgid "Video Insertion"

@@ -7,6 +7,7 @@
 
 import { convertManifestPathToXHTMLPath } from '../epub/path-utils.js';
 import { isRtlLanguage } from '../epub/language-direction.js';
+import { VERTICAL_STYLE } from '../epub/reading-direction.js';
 
 // ChapterMetadata is defined once in ./types.js (the package's canonical types
 // module, re-exported by the barrel). Re-export it here so existing importers of
@@ -42,6 +43,8 @@ export function generateXHTMLDocument(
     ? `    <meta name="viewport" content="${escapeHtml(metadata.viewport)}" />`
     : '';
 
+  const verticalStyle = metadata.vertical ? `    ${VERTICAL_STYLE}\n` : '';
+
   const customHeadContent = metadata.customHead ? `    ${metadata.customHead}` : '';
 
   // Right-to-left languages need an explicit base direction in markup — a `lang`
@@ -57,7 +60,7 @@ export function generateXHTMLDocument(
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeHtml(metadata.language)}" lang="${escapeHtml(metadata.language)}"${dirAttr}>
   <head>
     <title>${escapedTitle}</title>
-${viewportTag}${viewportTag ? '\n' : ''}${stylesheetLinks}${stylesheetLinks ? '\n' : ''}${scriptTags}${scriptTags ? '\n' : ''}${customHeadContent}${customHeadContent ? '\n' : ''}  </head>
+${viewportTag}${viewportTag ? '\n' : ''}${verticalStyle}${stylesheetLinks}${stylesheetLinks ? '\n' : ''}${scriptTags}${scriptTags ? '\n' : ''}${customHeadContent}${customHeadContent ? '\n' : ''}  </head>
   <body${bodyAttributes}>
     ${ensureMainLandmark(content)}
   </body>

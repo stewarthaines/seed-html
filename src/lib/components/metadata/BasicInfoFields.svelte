@@ -10,7 +10,8 @@
   import IdentifierEditor from './IdentifierEditor.svelte';
   import type { EPUBMetadata } from '../../epub';
   import type { ValidationResult } from '../../metadata/MetadataValidator';
-  import { type EditableArrayField } from '../../epub/opf-utils';
+  import { primaryLanguage, type EditableArrayField } from '../../epub/opf-utils';
+  import { isVerticalLanguage, readingDirection } from '../../epub/reading-direction';
 
   interface Props {
     metadata?: EPUBMetadata;
@@ -47,11 +48,18 @@
     { value: 'pre-paginated', label: $t('Pre-paginated') },
   ];
 
-  const progressionOptions = [
-    { value: 'default', label: $t('Default') },
+  const direction = $derived(readingDirection(metadata));
+  // Vertical is for books in the languages that are set that way, and for a
+  // book that already is.
+  const directionOptions = $derived([
+    { value: 'default', label: $t('Automatic') },
     { value: 'ltr', label: $t('Left to Right') },
     { value: 'rtl', label: $t('Right to Left') },
-  ];
+    ...(direction === 'vertical' ||
+    (metadata.renditionLayout !== 'pre-paginated' && isVerticalLanguage(primaryLanguage(metadata)))
+      ? [{ value: 'vertical', label: $t('Vertical') }]
+      : []),
+  ]);
 
   const orientationOptions = [
     { value: 'auto', label: $t('Auto') },
@@ -174,12 +182,12 @@
         />
 
         <SelectMetadataField
-          id="pageProgressionDirection"
-          label={$t('Page Progression')}
-          value={metadata.pageProgressionDirection || 'default'}
-          options={progressionOptions}
+          id="readingDirection"
+          label={$t('Reading Direction')}
+          value={direction}
+          options={directionOptions}
           error={getFieldError('pageProgressionDirection')}
-          onblur={e => handleFieldSave('pageProgressionDirection', e.value)}
+          onblur={e => handleFieldSave('readingDirection', e.value)}
           onfocus={() => handleFieldFocus('pageProgressionDirection')}
         />
 
