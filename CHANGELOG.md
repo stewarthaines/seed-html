@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting a large book is quick, and no longer fills the device's memory, in browsers where SEED.html keeps books in IndexedDB.
 - A chapter or other file that can't be read says so and can't be typed over. It used to open empty, and typing replaced it.
 - PDFs and print previews of Arabic, Hebrew and other right-to-left books keep all their text. They used to lose most of it past the first page.
+- The preview’s page-turn arrows follow the book’s Page Progression setting, and say which one is the next page.
 
 ## [0.39.0] - 2026-12-31
 
