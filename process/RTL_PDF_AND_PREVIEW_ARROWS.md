@@ -80,7 +80,7 @@ One branch and one pull request, with two commits that can be taken separately: 
 
 ## Not in this step
 
-- PDF pages of vertical text, which are also misplaced.
+- PDF pages of vertical text. They lose text, and did before this work: seen on an iPad (2027-01-02) as a column cut through the middle. Paged.js's page is a CSS grid, and a vertical `writing-mode` on `<html>` turns it on its side, so the text area is as wide as the page is tall, its lines are only as long as the page is wide, and the last columns hang off the left edge. A trial put the page boxes back to horizontal and kept only `.pagedjs_page_content` vertical, with `column-width` set to the page's height. In Chromium every paragraph was then on its page; WebKit kept them all but cut the lines short, so it needs more work.
 - A setting for vertical text, and markup for Japanese conventions.
 - Default styles for Arabic and Hebrew, such as quotations not set in italics.
 - The accessible PDF's warning about text off the page (`overflowPages` in `src/lib/pdf/page-description.ts`) looks only right and down. Looking left and up as well would also flag text that books hide off-screen on purpose, so it needs its own design. The browser test guards this fault meanwhile.
