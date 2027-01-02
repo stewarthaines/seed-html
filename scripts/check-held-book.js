@@ -142,17 +142,21 @@ await context.addInitScript(() => {
   localStorage.setItem('planted', 'KEY');
 });
 const problems = [];
-const page = await context.newPage();
-page.setDefaultTimeout(8000);
-page.on('dialog', dialog => {
-  problems.push(`the app said: ${dialog.message()}`);
-  void dialog.dismiss();
-});
-page.on('pageerror', error =>
-  problems.push(`page error at ${step}: ${error.stack?.slice(0, 600) ?? error.message}`)
-);
-
 let step = 'starting';
+async function openTab() {
+  const tab = await context.newPage();
+  tab.setDefaultTimeout(8000);
+  tab.on('dialog', dialog => {
+    problems.push(`the app said: ${dialog.message()}`);
+    void dialog.dismiss();
+  });
+  tab.on('pageerror', error =>
+    problems.push(`page error at ${step}: ${error.stack?.slice(0, 600) ?? error.message}`)
+  );
+  return tab;
+}
+const page = await openTab();
+
 function giveUp(why) {
   console.log([`✗ ${browserName} ${mode}: ${why}`, ...problems].join('\n   '));
   process.exit(1);
@@ -304,8 +308,11 @@ if (mode === 'http') {
     problems.push(`framed once allowed: ${ownPages().join(', ') || 'none'}`);
   // The app starts only as a page of its own; this address comes with no header.
   step = 'framed app';
-  await page.goto(`${origin}/framing.html`);
-  const framed = page.frameLocator('iframe').locator('#app');
+  // In a tab of its own, not from the page of frames, which Firefox has timed out
+  // leaving (see uncaughtException above). What is in the frame is waited for next.
+  const framing = await openTab();
+  await framing.goto(`${origin}/framing.html`, { waitUntil: 'commit' });
+  const framed = framing.frameLocator('iframe').locator('#app');
   await framed
     .getByRole('link', { name: 'SEED.html' })
     .waitFor()
@@ -313,14 +320,15 @@ if (mode === 'http') {
   if (await framed.getByRole('button').count()) problems.push('the app started in a frame');
   // A different host, so a different site to the browser.
   step = 'embedded on another site';
-  await page.goto(`${origin.replace('localhost', '127.0.0.1')}/other-site.html`);
-  await page
+  const otherSite = await openTab();
+  await otherSite.goto(`${origin.replace('localhost', '127.0.0.1')}/other-site.html`);
+  await otherSite
     .frameLocator('iframe >> nth=0')
     .getByRole('button')
     .first()
     .waitFor()
     .catch(() => problems.push('another site could not show the reader'));
-  if (await page.frameLocator('iframe >> nth=1').locator('#app').count())
+  if (await otherSite.frameLocator('iframe >> nth=1').locator('#app').count())
     problems.push('another site could show the editor');
 }
 
