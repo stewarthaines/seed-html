@@ -1,0 +1,46 @@
+{
+  "id": "standard-novel",
+  "name": "Standard Novel",
+  "description": "Sets a novel in classic book style, with indented paragraphs, centred chapter headings, verse and front-matter pages.",
+  "category": "typesetting",
+  "url": "https://standardebooks.org/manual",
+  "licenseName": "MIT",
+  "scripts": [],
+  "domTransforms": [
+    "transformStandardNovel.js"
+  ],
+  "stage": "structure",
+  "textTransforms": [],
+  "assets": [
+    {
+      "file": "standard-novel.css",
+      "target": "Styles/standard-novel.css",
+      "media": "text/css"
+    }
+  ],
+  "generators": [
+    {
+      "id": "novel-page",
+      "name": "Novel page",
+      "description": "Insert the Djot source for a title page, a dedication, a chapter opening and more, to fill in.",
+      "script": "generateNovelPage.js",
+      "options": [
+        {
+          "type": "select",
+          "name": "page",
+          "label": "Page",
+          "default": "chapter",
+          "options": [
+            { "value": "chapter", "label": "Chapter opening" },
+            { "value": "titlepage", "label": "Title page" },
+            { "value": "halftitlepage", "label": "Half title" },
+            { "value": "dedication", "label": "Dedication" },
+            { "value": "epigraph", "label": "Epigraph" },
+            { "value": "copyright-page", "label": "Copyright page" },
+            { "value": "verse", "label": "Verse" }
+          ]
+        }
+      ]
+    }
+  ]
+}
