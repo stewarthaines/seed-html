@@ -1,0 +1,21 @@
+{
+  "id": "japanese-manuscript",
+  "name": "Japanese Manuscript",
+  "description": "Reads a manuscript as Japanese writers type it: a paragraph to a line, 《 》 for the small readings beside words, 《《 》》 for emphasis dots, and wide ＃ headings.",
+  "category": "typesetting",
+  "url": "https://kakuyomu.jp/help/entry/notation",
+  "licenseName": "MIT",
+  "scripts": [],
+  "domTransforms": [
+    "transformJapanese.js"
+  ],
+  "stage": "parse",
+  "textTransforms": [],
+  "assets": [
+    {
+      "file": "japanese-manuscript.css",
+      "target": "Styles/japanese-manuscript.css",
+      "media": "text/css"
+    }
+  ]
+}

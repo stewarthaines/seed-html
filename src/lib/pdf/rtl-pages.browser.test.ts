@@ -9,6 +9,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { describePages } from './page-description.js';
 import { buildPagedDocument } from './pdf-export.js';
+import sesameCss from '../../../extensions/japanese-manuscript/japanese-manuscript.css?raw';
 
 const DONE = 'rtl-pages-done';
 
@@ -394,6 +395,16 @@ describe('pages of a vertical book', () => {
     );
     const { problems } = describePages(frame.contentDocument!, { title: '見本' });
     expect(problems).toContain('writing-mode: vertical-rl');
+  });
+
+  it('have their emphasis dots named as left out too', async () => {
+    const frame = await layOut(
+      [section('<p>山へ<em class="sesame">柴刈り</em>に</p>', ' lang="ja"')],
+      'ja',
+      sesameCss
+    );
+    const { problems } = describePages(frame.contentDocument!, { title: '見本' });
+    expect(problems).toContain('text-emphasis');
   });
 
   // Firefox doesn't divide a vertical table between pages.

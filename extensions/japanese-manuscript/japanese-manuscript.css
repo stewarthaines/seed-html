@@ -1,0 +1,20 @@
+/* Japanese Manuscript: emphasis dots, and lines that follow each other closely.
+   This copy is the book's own: edit it freely. */
+
+/* Dots beside the characters, in place of italics. In vertical lines they are
+   drawn as small strokes, as Japanese books have them. */
+em.sesame {
+  font-style: normal;
+  -epub-text-emphasis-style: filled;
+  -webkit-text-emphasis-style: filled;
+  text-emphasis-style: filled;
+}
+
+/* A line of the manuscript with another straight after it. */
+p.line {
+  margin-block-end: 0;
+}
+
+p.line + p {
+  margin-block-start: 0;
+}

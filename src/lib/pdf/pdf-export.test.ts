@@ -234,6 +234,12 @@ describe('chapterToSection running-header title', () => {
 
     expect(result?.section).toContain('>Real Heading</span>');
   });
+
+  it('shows the heading as the contents do, without the readings beside words', () => {
+    const xhtml = CH_XHTML('<h1>1<br/><ruby>紅蓮<rt>ヘルフレイム</rt></ruby></h1>');
+
+    expect(chapterToSection(xhtml, 'ch1')?.section).toContain('>1: 紅蓮</span>');
+  });
 });
 
 describe('exportPdf', () => {
