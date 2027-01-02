@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Standard Novel, a new extension, sets a book like a classic novel: indented paragraphs, centred chapter headings, verse, and title, dedication, epigraph and copyright pages.
 - In Picklets, a background can keep going: a road or a pond moves on with every drag, and stays where the reader left it.
 - Books in Japanese, Chinese and Korean can have vertical text. Choose Vertical under Reading Direction in the book's details, and the chapters, contents page and page turns follow.
+- Japanese Manuscript, a new extension, reads a manuscript as Japanese writers type it: a paragraph to a line, `《 》` for the small readings beside words, `《《 》》` for emphasis dots, and wide `＃` headings.
 
 ### Changed
 

@@ -1,6 +1,6 @@
 # Japanese manuscripts: readings, emphasis dots and wide marks
 
-Status: PLAN (2027-01-02), reviewed by Fable and revised. Nothing is built. It takes up part of "step 4" in `process/VERTICAL_TEXT.md`, now that we know Japanese fiction writers already type these marks.
+Status: BUILT (2027-01-02) as `extensions/japanese-manuscript/`, as planned here, and waiting for the checks on staging. It takes up part of "step 4" in `process/VERTICAL_TEXT.md`, now that we know Japanese fiction writers already type these marks.
 
 ## What an author sees today
 
@@ -70,7 +70,7 @@ In Djot, a heading made this way has no `<section>` and no id. The contents don'
 
 **In the app itself**, two small fixes, good for any book with readings:
 
-- **Headings.** The contents and the PDF's running header take a heading's text whole, so a chapter called 紅蓮 with the reading ヘルフレイム would be listed as 紅蓮（ヘルフレイム）. `headingLabel` and `chapterToSection` leave out `rt` and `rp`.
+- **Headings.** The contents and the PDF's running header take a heading's text whole, so a chapter called 紅蓮 with the reading ヘルフレイム would be listed as 紅蓮（ヘルフレイム）. `headingLabel` leaves out `rt` and `rp`, and `chapterToSection` uses it, so both show a heading the same way.
 - **The accessible PDF** would leave the dots out and not say so. It should list `text-emphasis` under "Not in this PDF yet", as it does vertical text.
 
 ## Tried already
@@ -90,7 +90,7 @@ One pull request. Changelog: "Japanese Manuscript, a new extension, reads a manu
 
 Splitting lines is more than was asked for, which was the notation and the wide marks. It is here because without it, pasting in an existing manuscript still fails.
 
-It ships as extensions do: a `SYNTAX.md` and an opening comment in the script, which the agent bridge reads, and its description translated in every catalog.
+It ships as extensions do: a `SYNTAX.md` and an opening comment in the script, which the agent bridge reads. Extension descriptions are in English only, so there is nothing to translate.
 
 ## Tests
 
