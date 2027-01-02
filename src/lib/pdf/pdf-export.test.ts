@@ -132,7 +132,8 @@ describe('buildPagedDocument preview bridge', () => {
 
 // Hostile-locale stand-in: every label comes back carrying the two characters
 // (& and <) that bare JSON.stringify leaves raw inside the inline script.
-vi.mock('../i18n/index.js', () => ({
+vi.mock('../i18n/index.js', async () => ({
+  documentDirection: (await import('svelte/store')).readable('ltr'),
   translate: (msgid: string) => `${msgid} & <hostile>`,
 }));
 
