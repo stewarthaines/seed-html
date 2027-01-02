@@ -100,6 +100,7 @@
     previewIncludeHead = DEFAULT_PREVIEW.includeHead,
     isFixedLayout = false,
     renditionViewport = undefined,
+    pageDirection = 'ltr',
     onSavePreviewData = undefined,
     getPagedStartPage = undefined,
     spineNeighbors = undefined,
@@ -168,6 +169,8 @@
     /** rendition:viewport string ("width=W, height=H") — drives the fixed-layout
      *  page box in the device presets. Defaults apply when absent or invalid. */
     renditionViewport?: string;
+    /** The direction the book's pages turn: in `rtl`, left is the next page. */
+    pageDirection?: 'ltr' | 'rtl';
     /** Persist per-chapter data a preview head.xml script saved via `window.seed`
      *  (process/PREVIEW_BRIDGE.md). The app owns the path (built from `idref`);
      *  the iframe supplies only the slot + text. */
@@ -1299,12 +1302,18 @@
     previewIncludeHead,
     isFixedLayout,
     renditionViewport,
+    pageDirection,
     onSavePreviewData,
     getPagedStartPage,
     readerTheme: previewTheme.current,
     fontStepIndex: fontStep.current,
     forceColors: forceColors.current,
   });
+
+  // The pager's buttons turn to the left and to the right; which of them is the
+  // next page depends on the book.
+  const leftTurnLabel = $derived(pageDirection === 'rtl' ? $t('Next page') : $t('Previous page'));
+  const rightTurnLabel = $derived(pageDirection === 'rtl' ? $t('Previous page') : $t('Next page'));
 
   // Whether the reader-mode controls apply: reflowable previews only (not the print
   // preset, not fixed-layout chapters — readers disable user theming/sizing there).
@@ -1722,8 +1731,8 @@
             class="orientation-toggle"
             onclick={() => surfaceFor(bar.which)?.readPageLeft()}
             disabled={!bar.pager.enabled}
-            aria-label={$t('Previous page')}
-            title={$t('Previous page')}
+            aria-label={leftTurnLabel}
+            title={leftTurnLabel}
           >
             <CaretLeft size={16} aria-hidden="true" />
           </button>
@@ -1748,8 +1757,8 @@
             class="orientation-toggle"
             onclick={() => surfaceFor(bar.which)?.readPageRight()}
             disabled={!bar.pager.enabled}
-            aria-label={$t('Next page')}
-            title={$t('Next page')}
+            aria-label={rightTurnLabel}
+            title={rightTurnLabel}
           >
             <CaretRight size={16} aria-hidden="true" />
           </button>

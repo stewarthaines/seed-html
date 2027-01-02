@@ -106,3 +106,18 @@ figure,
 blockquote {
   break-inside: avoid;
 }
+
+/*
+  Right-to-left books. Paged.js finds a page's end by text landing to the right
+  of it, so its page containers stay left to right, or the rest of the chapter is
+  laid out past the left edge. What is in them keeps the book's direction.
+  `!important`, since a book rule for every box would bring the fault back.
+*/
+.pagedjs_page_content,
+.pagedjs_footnote_inner_content {
+  direction: ltr !important;
+}
+html[dir='rtl'] .pagedjs_page_content > div,
+html[dir='rtl'] .pagedjs_footnote_inner_content > * {
+  direction: rtl;
+}

@@ -26,8 +26,6 @@
  * with). A missed call degrades to console noise, not a broken preview.
  */
 
-import { isRtlLanguage } from '../epub/language-direction.js';
-
 /** Reading flow of the foliate paginator ('paginated' = page spreads). */
 export type ReadFlow = 'paginated' | 'scrolled';
 /** Column cap: '1' forces a single column; '2' is the paginator's own default
@@ -97,8 +95,10 @@ export interface ReadDocumentOptions {
   sectionSize: number;
   flow: ReadFlow;
   maxColumnCount: ReadColumns;
-  /** Book language (BCP 47) — drives metadata.language and page direction. */
+  /** Chapter language (BCP 47) — drives metadata.language. */
   lang?: string;
+  /** The direction the book's pages turn, which goLeft and goRight follow. */
+  pageDirection: 'ltr' | 'rtl';
   /** postMessage payload sent to the parent after the first render. */
   doneMessage: string;
   /**
@@ -168,6 +168,7 @@ export function buildReadDocument(opts: ReadDocumentOptions): string {
     flow,
     maxColumnCount,
     lang,
+    pageDirection,
     doneMessage,
     relocateMessage,
     styles,
@@ -176,7 +177,6 @@ export function buildReadDocument(opts: ReadDocumentOptions): string {
   // Resolves under any base path the app is served from (same pattern as the
   // Paged.js polyfill src in pdf-export).
   const moduleSrc = new URL('foliate/view.js', document.baseURI).href;
-  const dir = isRtlLanguage(lang) ? 'rtl' : 'ltr';
   // All interpolated values go through JSON.stringify: they land inside an
   // inline script in an HTML document, and none may contain "</script" (blob
   // URLs and BCP 47 tags cannot; doneMessage is an app constant).
@@ -259,7 +259,7 @@ const book = {
     size: ${JSON.stringify(sectionSize)},
     linear: 'yes',
   }],
-  dir: ${JSON.stringify(dir)},
+  dir: ${JSON.stringify(pageDirection)},
   metadata: { language: ${JSON.stringify(lang ?? '')} },
   toc: [],
   resolveHref: (href) => ({ index: 0, anchor: (doc) => {

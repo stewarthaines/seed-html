@@ -7,7 +7,7 @@
 
 /// <reference lib="dom" />
 
-import { isRtlLanguage } from './language-direction.js';
+import { isRtlLanguage, pageProgression } from './language-direction.js';
 
 // Injected at build time from package.json (vite define); see vite.config.ts.
 declare const __VERSION__: string;
@@ -1215,13 +1215,9 @@ export class OPFUtils {
     // Spine page-progression-direction: honour an explicit choice from Metadata;
     // otherwise default to rtl for right-to-left-language books (and omit it
     // entirely for ltr/unset, letting the reading system decide).
-    const explicitPpd =
-      metadata.pageProgressionDirection && metadata.pageProgressionDirection !== 'default'
-        ? metadata.pageProgressionDirection
-        : '';
-    const pageProgression = explicitPpd || (bookIsRtl ? 'rtl' : '');
-    if (pageProgression) {
-      xml += `\n  <spine page-progression-direction="${escapeXML(pageProgression)}">`;
+    const progression = pageProgression(metadata.pageProgressionDirection, languageTags[0]);
+    if (progression) {
+      xml += `\n  <spine page-progression-direction="${escapeXML(progression)}">`;
     } else {
       xml += `\n  <spine>`;
     }
