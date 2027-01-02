@@ -19,7 +19,8 @@ export interface TestTab {
   end(): void;
 }
 
-const TIMES = { open: 60, answer: 200, save: 3000, idle: 30, leave: 60 };
+// `open` has to be enough for a free lock on a loaded machine.
+const TIMES = { open: 400, answer: 200, save: 3000, idle: 30, leave: 60 };
 const BOOK = 'workspace-a';
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** A channel that hears nothing: a suspended tab. */

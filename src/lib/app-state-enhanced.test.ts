@@ -317,6 +317,18 @@ describe('EnhancedAppState Integration Tests', () => {
       expect(appState.editedElsewhere).toBe(false);
     });
 
+    test('leaves text another tab has yet to save for that tab', async () => {
+      const key = 'seedhtml_unsaved/workspace-123/SOURCE/text/chapter1.txt';
+      localStorage.setItem(key, JSON.stringify({ text: 'typed there', time: 1 }));
+      appState.bookLocks = locks(false) as any;
+      await appState.loadWorkspace('workspace-123');
+      expect(localStorage.getItem(key)).not.toBeNull();
+
+      appState.bookLocks = locks(true) as any;
+      await appState.loadWorkspace('workspace-123');
+      expect(localStorage.getItem(key)).toBeNull();
+    });
+
     test('lets go of the book before when another is opened', async () => {
       const bookLocks = locks(true);
       appState.bookLocks = bookLocks as any;
