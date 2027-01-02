@@ -39,4 +39,10 @@ describe('headingLabel', () => {
   it('keeps a heading without a break, and its no-break spaces', () => {
     expect(label('The\n  Storm\u00a0!')).toBe('The Storm\u00a0!');
   });
+
+  it('leaves out the readings beside words', () => {
+    expect(label('<ruby>紅蓮<rp>（</rp><rt>ヘルフレイム</rt><rp>）</rp></ruby>の章')).toBe(
+      '紅蓮の章'
+    );
+  });
 });
